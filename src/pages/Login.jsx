@@ -18,7 +18,6 @@ function GeometricLines() {
       preserveAspectRatio="xMidYMid slice"
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Large diagonal rectangles (outlines) */}
       <rect
         x="60"
         y="-80"
@@ -63,7 +62,6 @@ function GeometricLines() {
         strokeWidth="0.9"
         transform="rotate(-15 420 560)"
       />
-      {/* Extra subtle lines */}
       <rect
         x="120"
         y="500"
@@ -83,7 +81,7 @@ export default function LoginPage() {
   const { login, admin } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState("admin@accelia.in");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -138,26 +136,11 @@ export default function LoginPage() {
         body { font-family: 'DM Sans', sans-serif; overflow-x: hidden; }
         #root { min-height: 100%; }
 
-        @keyframes fadeInLeft {
-          from { opacity: 0; transform: translateX(-40px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes fadeInRight {
-          from { opacity: 0; transform: translateX(40px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes fadeInDown {
-          from { opacity: 0; transform: translateY(-20px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(24px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes scaleIn {
-          from { opacity: 0; transform: scale(0.85); }
-          to   { opacity: 1; transform: scale(1); }
-        }
+        @keyframes fadeInLeft { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes fadeInRight { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
         @keyframes spin { to { transform: rotate(360deg); } }
         @keyframes waveHand {
           0%,100% { transform: rotate(0deg); transform-origin: 70% 70%; }
@@ -172,22 +155,8 @@ export default function LoginPage() {
           33%      { transform: translateY(-10px) rotate(3deg); }
           66%      { transform: translateY(-5px) rotate(-2deg); }
         }
-        @keyframes rotateLines {
-          from { transform: rotate(0deg); }
-          to   { transform: rotate(360deg); }
-        }
-        @keyframes shimmerBtn {
-          0%   { background-position: -200% center; }
-          100% { background-position: 200% center; }
-        }
-        @keyframes inputSlideIn {
-          from { opacity: 0; transform: translateX(-16px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes underlineGrow {
-          from { transform: scaleX(0); }
-          to   { transform: scaleX(1); }
-        }
+        @keyframes shimmerBtn { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+        @keyframes inputSlideIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: translateX(0); } }
         @keyframes badgePop {
           0%   { opacity: 0; transform: scale(0.7) translateY(10px); }
           70%  { transform: scale(1.05) translateY(-2px); }
@@ -215,19 +184,6 @@ export default function LoginPage() {
         }
         .login-input::placeholder { color: #c4c8d4; }
 
-        .input-wrap { position: relative; }
-        .input-underline {
-          position: absolute;
-          bottom: 0; left: 0;
-          height: 2px;
-          width: 100%;
-          background: #3b48d4;
-          transform: scaleX(0);
-          transform-origin: left center;
-          transition: transform 0.3s cubic-bezier(.22,1,.36,1);
-        }
-        .input-focused .input-underline { transform: scaleX(1); }
-
         .login-btn {
           width: 100%;
           padding: 16px 24px;
@@ -252,38 +208,13 @@ export default function LoginPage() {
         .login-btn:active:not(:disabled) { transform: translateY(0); }
         .login-btn:disabled { opacity: 0.65; cursor: not-allowed; animation: none; }
 
-        .left-panel { animation: fadeInLeft 0.8s cubic-bezier(.22,1,.36,1) both; }
+        .left-panel  { animation: fadeInLeft  0.8s cubic-bezier(.22,1,.36,1) both; }
         .right-panel { animation: fadeInRight 0.8s cubic-bezier(.22,1,.36,1) 0.1s both; }
-
-        .logo-anim  { animation: fadeInDown 0.6s cubic-bezier(.22,1,.36,1) 0.2s both; }
-        .hero-anim  { animation: fadeInUp   0.7s cubic-bezier(.22,1,.36,1) 0.35s both; }
-        .desc-anim  { animation: fadeInUp   0.7s cubic-bezier(.22,1,.36,1) 0.5s both; }
-        .foot-anim  { animation: fadeInUp   0.6s cubic-bezier(.22,1,.36,1) 0.65s both; }
-
-        .brand-anim   { animation: fadeInDown 0.5s ease 0.2s both; }
-        .title-anim   { animation: scaleIn   0.55s cubic-bezier(.22,1,.36,1) 0.3s both; }
-        .sub-anim     { animation: fadeInUp  0.5s ease 0.42s both; }
-        .field1-anim  { animation: inputSlideIn 0.5s cubic-bezier(.22,1,.36,1) 0.52s both; }
-        .field2-anim  { animation: inputSlideIn 0.5s cubic-bezier(.22,1,.36,1) 0.62s both; }
-        .btn-anim     { animation: fadeInUp  0.5s cubic-bezier(.22,1,.36,1) 0.72s both; }
-        .foot2-anim   { animation: badgePop  0.5s cubic-bezier(.22,1,.36,1) 0.85s both; }
-
+        .logo-anim   { animation: fadeInDown  0.6s cubic-bezier(.22,1,.36,1) 0.2s both; }
+        .hero-anim   { animation: fadeInUp    0.7s cubic-bezier(.22,1,.36,1) 0.35s both; }
+        .desc-anim   { animation: fadeInUp    0.7s cubic-bezier(.22,1,.36,1) 0.5s both; }
+        .foot-anim   { animation: fadeInUp    0.6s cubic-bezier(.22,1,.36,1) 0.65s both; }
         .asterisk-icon { animation: float 4s ease-in-out infinite; }
-
-        .trust-badge {
-          display: inline-flex; align-items: center; gap: 5px;
-          background: rgba(59,72,212,0.08);
-          border: 1px solid rgba(59,72,212,0.15);
-          border-radius: 20px;
-          padding: 5px 12px;
-          font-size: 11px;
-          color: #3b48d4;
-          font-weight: 600;
-          letter-spacing: 0.04em;
-          animation: badgePop 0.5s cubic-bezier(.22,1,.36,1) both;
-        }
-        .trust-badge:nth-child(2) { animation-delay: 0.95s; }
-        .trust-badge:nth-child(3) { animation-delay: 1.05s; }
 
         .forgot-link {
           color: #3b48d4; font-size: 13px; font-weight: 500;
@@ -296,7 +227,6 @@ export default function LoginPage() {
         .create-link:hover { color: #2130a8; }
       `}</style>
 
-      {/* Outer wrapper: scrollable on mobile, fixed row on desktop */}
       <div
         style={{
           display: "flex",
@@ -305,7 +235,6 @@ export default function LoginPage() {
           width: "100%",
           fontFamily: "'DM Sans', sans-serif",
           background: "#fff",
-          /* KEY FIX: let the page scroll naturally on mobile */
           overflowY: isMobile ? "auto" : "hidden",
           overflowX: "hidden",
         }}
@@ -323,14 +252,12 @@ export default function LoginPage() {
             padding: isMobile ? "40px 28px 36px" : "56px 64px",
             position: "relative",
             overflow: "hidden",
-            /* On mobile, let it shrink to content; no fixed minHeight that fights scroll */
             minHeight: isMobile ? "auto" : "100vh",
             height: isMobile ? "auto" : "100vh",
           }}
         >
           <GeometricLines />
 
-          {/* Logo */}
           <div
             className="logo-anim"
             style={{ position: "relative", zIndex: 1 }}
@@ -377,7 +304,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Headline */}
           <div style={{ position: "relative", zIndex: 1 }}>
             <h1
               className="hero-anim"
@@ -413,7 +339,6 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Footer */}
           <div
             className="foot-anim"
             style={{ position: "relative", zIndex: 1 }}
@@ -424,7 +349,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* ── RIGHT PANEL — LOGIN FORM ── */}
+        {/* ── RIGHT PANEL ── */}
         <div
           className="right-panel"
           style={{
@@ -438,13 +363,7 @@ export default function LoginPage() {
             position: "relative",
           }}
         >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: 400,
-            }}
-          >
-            {/* Brand name top */}
+          <div style={{ width: "100%", maxWidth: 400 }}>
             <p
               style={{
                 fontWeight: 800,
@@ -457,28 +376,22 @@ export default function LoginPage() {
               Accelia Clinical Solutions
             </p>
 
-            {/* Heading */}
-            <div className="form-field">
-              <h2
-                style={{
-                  fontSize: isMobile ? 30 : 36,
-                  fontWeight: 800,
-                  color: "#111827",
-                  letterSpacing: "-1px",
-                  marginBottom: 8,
-                  lineHeight: 1.1,
-                }}
-              >
-                Welcome Back!
-              </h2>
-              <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 36 }}>
-                Don't have an account?{" "}
-                <span className="create-link">Create a new account now.</span>{" "}
-                It's FREE! Takes less than a minute.
-              </p>
-            </div>
+            <h2
+              style={{
+                fontSize: isMobile ? 30 : 36,
+                fontWeight: 800,
+                color: "#111827",
+                letterSpacing: "-1px",
+                marginBottom: 8,
+                lineHeight: 1.1,
+              }}
+            >
+              Welcome Back!
+            </h2>
+            <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 36 }}>
+              Please sign in to access your dashboard.
+            </p>
 
-            {/* Error */}
             {error && (
               <div
                 style={{
@@ -504,7 +417,7 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit} noValidate>
               {/* EMAIL */}
-              <div className="form-field" style={{ marginBottom: 28 }}>
+              <div style={{ marginBottom: 28 }}>
                 <input
                   type="email"
                   value={email}
@@ -514,7 +427,7 @@ export default function LoginPage() {
                   }}
                   onFocus={() => setFocusedField("email")}
                   onBlur={() => setFocusedField(null)}
-                  placeholder="hisalim.ux@gmail.com"
+                  placeholder="Enter your email"
                   autoComplete="email"
                   className="login-input"
                   style={{
@@ -525,7 +438,7 @@ export default function LoginPage() {
               </div>
 
               {/* PASSWORD */}
-              <div className="form-field" style={{ marginBottom: 8 }}>
+              <div style={{ marginBottom: 8 }}>
                 <div style={{ position: "relative" }}>
                   <input
                     type={showPw ? "text" : "password"}
@@ -536,7 +449,7 @@ export default function LoginPage() {
                     }}
                     onFocus={() => setFocusedField("password")}
                     onBlur={() => setFocusedField(null)}
-                    placeholder="Password"
+                    placeholder="Enter your password"
                     autoComplete="current-password"
                     className="login-input"
                     style={{
@@ -590,8 +503,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* SUBMIT */}
-              <div className="form-field" style={{ marginTop: 32 }}>
+              <div style={{ marginTop: 32 }}>
                 <button type="submit" disabled={loading} className="login-btn">
                   {loading ? (
                     <span
@@ -623,13 +535,9 @@ export default function LoginPage() {
               </div>
             </form>
 
-            {/* Forgot password */}
-            <div
-              className="form-field"
-              style={{ marginTop: 20, textAlign: "center" }}
-            >
+            <div style={{ marginTop: 20, textAlign: "center" }}>
               <span style={{ color: "#6b7280", fontSize: 13 }}>
-                Forget password{" "}
+                Forgot password?{" "}
               </span>
               <button type="button" className="forgot-link">
                 Click here

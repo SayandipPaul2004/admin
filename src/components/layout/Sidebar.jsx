@@ -79,6 +79,7 @@ const Icons = {
       <path d="M18 14h-8M15 18h-5M10 6h8v4h-8z" />
     </svg>
   ),
+
   jobs: (
     <svg
       viewBox="0 0 24 24"
@@ -122,6 +123,7 @@ const Icons = {
       <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
     </svg>
   ),
+
   locations: (
     <svg
       viewBox="0 0 24 24"
@@ -148,6 +150,19 @@ const Icons = {
     >
       <circle cx="12" cy="12" r="10" />
       <path d="M12 16v-4M12 8h.01" />
+    </svg>
+  ),
+  expertise: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ width: 16, height: 16 }}
+    >
+      <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" />
     </svg>
   ),
   team: (
@@ -254,6 +269,7 @@ const navSections = [
       { id: "contacts", label: "Contacts", icon: Icons.contacts },
       { id: "locations", label: "Locations", icon: Icons.locations },
       { id: "aboutadmin", label: "About Us", icon: Icons.about },
+      { id: "expertise", label: "Expertise", icon: Icons.expertise },
     ],
   },
   {

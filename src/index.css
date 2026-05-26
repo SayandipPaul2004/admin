@@ -20,11 +20,6 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-/* ⚠️ REMOVE overflow hidden (it breaks scroll) */
-/* DO NOT USE:
-overflow: hidden;
-*/
-
 /* SCROLLBAR */
 ::-webkit-scrollbar {
   width: 4px;

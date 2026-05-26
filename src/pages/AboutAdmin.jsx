@@ -1,85 +1,22 @@
-/**
- * AboutAdmin.jsx — Accelia Admin Portal
- * Light theme · matches Jobs page reference aesthetic
- * Blue accent #2B3AE7 · white backgrounds · clean typography
- * FIX: scroll background bleed removed (solid topbar bg, isolated banner)
- */
-
 import { useState, useRef, useEffect, useCallback } from "react";
+const API_BASE = `${import.meta.env.VITE_API_URL}/api/about`;
 
-/* ══════════════════════════════════════════════════════
-   MOCK DATA
-══════════════════════════════════════════════════════ */
-const INITIAL_DATA = {
-  hero: {
-    badge: "About Accelia",
-    heading: "Who We Are",
-    subheading:
-      "Accelia is a full-service Site Management Organization (SMO) offering tailored support for biotechnology and pharmaceutical companies across all phases of clinical trials.",
-  },
-  story: {
-    badge: "Our Story",
-    heading: "Benchmark in Speed, Precision & Site Excellence",
-    body1:
-      "Accelia Clinical Solutions was founded with a singular mission: to transform clinical trial execution across India through operational excellence, regulatory precision, and unwavering commitment to patient safety.",
-    body2:
-      "Headquartered in Kolkata, we operate across all regions of West Bengal and have established a strong footprint in Assam, Bhubaneswar, Bihar, and Uttar Pradesh.",
-    image: null,
-  },
-  stats: [
-    { _id: "s1", value: "30+", label: "Clinical Trials Completed" },
-    { _id: "s2", value: "1.5 Yrs", label: "Company Age" },
-    { _id: "s3", value: "250+", label: "Clinician Network" },
-    { _id: "s4", value: "6+", label: "States Covered" },
-    { _id: "s5", value: "15+", label: "Therapy Areas" },
-    { _id: "s6", value: "100%", label: "GCP Compliant" },
-  ],
-  mission:
-    "To accelerate life-saving research by delivering world-class clinical trial management services that empower sponsors, protect patients, and uphold the highest standards of scientific integrity.",
-  vision:
-    "To be India's most trusted SMO — known for speed, precision, and unwavering commitment to transforming patient outcomes through clinical excellence.",
-  values: [
-    {
-      _id: "v1",
-      icon: "🔬",
-      title: "Scientific Rigour",
-      desc: "Every protocol followed with precision and data integrity at the core.",
-    },
-    {
-      _id: "v2",
-      icon: "🤝",
-      title: "Patient First",
-      desc: "Safety, dignity and well-being of participants guide every decision.",
-    },
-    {
-      _id: "v3",
-      icon: "⚡",
-      title: "Speed & Efficiency",
-      desc: "Faster timelines without compromising quality — that is our edge.",
-    },
-    {
-      _id: "v4",
-      icon: "🌐",
-      title: "Nationwide Reach",
-      desc: "A growing network spanning 6+ states and 250+ clinical investigators.",
-    },
-    {
-      _id: "v5",
-      icon: "📋",
-      title: "Regulatory Mastery",
-      desc: "Deep CDSCO expertise ensures smooth submissions every time.",
-    },
-    {
-      _id: "v6",
-      icon: "💡",
-      title: "Innovation",
-      desc: "Embracing technology and new methodologies to stay ahead of the curve.",
-    },
-  ],
+/* ── Generic fetch helpers ── */
+const apiFetch = async (path, method = "GET", body) => {
+  const opts = {
+    method,
+    headers: { "Content-Type": "application/json" },
+  };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API_BASE}${path}`, opts);
+  if (!res.ok) throw new Error(`API ${method} ${path} failed: ${res.status}`);
+  return res.json();
 };
 
-let _sid = 10,
-  _vid = 10;
+const apiGet = (path) => apiFetch(path);
+const apiPut = (path, body) => apiFetch(path, "PUT", body);
+const apiPost = (path, body) => apiFetch(path, "POST", body);
+const apiDelete = (path) => apiFetch(path, "DELETE");
 
 /* ── Icon helper ── */
 const Ic = ({ d, size = 16, sw = 1.6, col, fill = "none" }) => (
@@ -241,7 +178,6 @@ const GLOBAL_CSS = `
   .ab-grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
   .ab-grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
 
-  /* Tab active indicator */
   .ab-tab { position:relative; transition: color .2s; }
   .ab-tab::after {
     content:''; position:absolute; bottom:-1px; left:0; right:0; height:2px;
@@ -1005,7 +941,16 @@ function ValueItem({ val, onEdit, onDelete }) {
    MAIN PAGE
 ══════════════════════════════════════ */
 export default function AboutAdmin() {
-  const [data, setData] = useState(INITIAL_DATA);
+  /* ── State ── */
+  const [data, setData] = useState({
+    hero: { badge: "", heading: "", subheading: "" },
+    story: { badge: "", heading: "", body1: "", body2: "", image: null },
+    stats: [],
+    mission: "",
+    vision: "",
+    values: [],
+  });
+  const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toasts, setToasts] = useState([]);
@@ -1017,108 +962,250 @@ export default function AboutAdmin() {
   const imgRef = useRef();
   const tid = useRef(0);
 
+  /* ── Toast helper ── */
   const toast = useCallback((msg, type = "ok") => {
     const id = ++tid.current;
     setToasts((t) => [...t, { id, msg, type }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   }, []);
 
-  const updateHero = (k, v) => {
-    setData((d) => ({ ...d, hero: { ...d.hero, [k]: v } }));
-    toast("Hero updated");
+  /* ══════════════════════════════════════
+     FETCH on mount — load existing data
+  ══════════════════════════════════════ */
+  useEffect(() => {
+    apiGet("")
+      .then(({ data: d }) => {
+        if (d) setData(d);
+      })
+      .catch(() => toast("Failed to load About data", "err"))
+      .finally(() => setLoading(false));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ══════════════════════════════════════
+     HERO  — PUT /api/about/hero
+  ══════════════════════════════════════ */
+  const updateHero = async (k, v) => {
+    const updated = { ...data.hero, [k]: v };
+    // Optimistic update
+    setData((d) => ({ ...d, hero: updated }));
+    try {
+      await apiPut("/hero", updated);
+      toast("Hero updated");
+    } catch {
+      // Rollback on failure
+      setData((d) => ({ ...d, hero: data.hero }));
+      toast("Failed to update hero", "err");
+    }
   };
-  const updateStory = (k, v) => {
-    setData((d) => ({ ...d, story: { ...d.story, [k]: v } }));
-    toast("Story updated");
+
+  /* ══════════════════════════════════════
+     STORY  — PUT /api/about/story
+  ══════════════════════════════════════ */
+  const updateStory = async (k, v) => {
+    const updated = { ...data.story, [k]: v };
+    setData((d) => ({ ...d, story: updated }));
+    try {
+      await apiPut("/story", updated);
+      toast("Story updated");
+    } catch {
+      setData((d) => ({ ...d, story: data.story }));
+      toast("Failed to update story", "err");
+    }
   };
+
   const handleStoryImg = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const r = new FileReader();
-    r.onload = (ev) => {
-      setStoryImgPreview(ev.target.result);
-      updateStory("image", ev.target.result);
+    r.onload = async (ev) => {
+      const base64 = ev.target.result;
+      setStoryImgPreview(base64);
+      await updateStory("image", base64);
     };
     r.readAsDataURL(file);
   };
-  const editStat = (id, p) => {
-    setData((d) => ({
-      ...d,
-      stats: d.stats.map((s) => (s._id === id ? { ...s, ...p } : s)),
-    }));
-    toast("Stat updated");
-  };
-  const deleteStat = (id) => setConfirmDel({ type: "stat", id, label: "Stat" });
-  const addStat = (f) => {
-    setData((d) => ({
-      ...d,
-      stats: [...d.stats, { _id: `s${++_sid}`, ...f }],
-    }));
-    toast("Stat added");
-  };
-  const updateMission = (v) => {
+
+  /* ══════════════════════════════════════
+     MISSION & VISION  — PUT /api/about/mission-vision
+  ══════════════════════════════════════ */
+  const updateMission = async (v) => {
     setData((d) => ({ ...d, mission: v }));
-    toast("Mission updated");
+    try {
+      await apiPut("/mission-vision", { mission: v, vision: data.vision });
+      toast("Mission updated");
+    } catch {
+      toast("Failed to update mission", "err");
+    }
   };
-  const updateVision = (v) => {
+
+  const updateVision = async (v) => {
     setData((d) => ({ ...d, vision: v }));
-    toast("Vision updated");
+    try {
+      await apiPut("/mission-vision", { mission: data.mission, vision: v });
+      toast("Vision updated");
+    } catch {
+      toast("Failed to update vision", "err");
+    }
   };
-  const editValue = (id, p) => {
+
+  /* ══════════════════════════════════════
+     STATS
+     POST   /api/about/stats
+     PUT    /api/about/stats/:id
+     DELETE /api/about/stats/:id
+  ══════════════════════════════════════ */
+  const addStat = async (f) => {
+    try {
+      const { data: newStat } = await apiPost("/stats", f);
+      setData((d) => ({ ...d, stats: [...d.stats, newStat] }));
+      toast("Stat added");
+    } catch {
+      toast("Failed to add stat", "err");
+    }
+  };
+
+  const editStat = async (id, patch) => {
+    // Optimistic
     setData((d) => ({
       ...d,
-      values: d.values.map((v) => (v._id === id ? { ...v, ...p } : v)),
+      stats: d.stats.map((s) => (s._id === id ? { ...s, ...patch } : s)),
     }));
-    toast("Value updated");
+    try {
+      await apiPut(`/stats/${id}`, patch);
+      toast("Stat updated");
+    } catch {
+      toast("Failed to update stat", "err");
+    }
   };
+
+  const deleteStat = (id) => setConfirmDel({ type: "stat", id, label: "Stat" });
+
+  /* ══════════════════════════════════════
+     VALUES
+     POST   /api/about/values
+     PUT    /api/about/values/:id
+     DELETE /api/about/values/:id
+  ══════════════════════════════════════ */
+  const addValue = async (f) => {
+    try {
+      const { data: newVal } = await apiPost("/values", f);
+      setData((d) => ({ ...d, values: [...d.values, newVal] }));
+      toast("Value added");
+    } catch {
+      toast("Failed to add value", "err");
+    }
+  };
+
+  const editValue = async (id, patch) => {
+    setData((d) => ({
+      ...d,
+      values: d.values.map((v) => (v._id === id ? { ...v, ...patch } : v)),
+    }));
+    try {
+      await apiPut(`/values/${id}`, patch);
+      toast("Value updated");
+    } catch {
+      toast("Failed to update value", "err");
+    }
+  };
+
   const deleteValue = (id) =>
     setConfirmDel({ type: "value", id, label: "Value" });
-  const addValue = (f) => {
-    setData((d) => ({
-      ...d,
-      values: [...d.values, { _id: `v${++_vid}`, ...f }],
-    }));
-    toast("Value added");
-  };
-  const confirmDelete = () => {
+
+  /* ══════════════════════════════════════
+     CONFIRM DELETE
+  ══════════════════════════════════════ */
+  const confirmDelete = async () => {
     const { type, id } = confirmDel;
-    if (type === "stat")
-      setData((d) => ({ ...d, stats: d.stats.filter((s) => s._id !== id) }));
-    if (type === "value")
-      setData((d) => ({ ...d, values: d.values.filter((v) => v._id !== id) }));
-    toast("Deleted", "err");
     setConfirmDel(null);
+    try {
+      if (type === "stat") {
+        await apiDelete(`/stats/${id}`);
+        setData((d) => ({ ...d, stats: d.stats.filter((s) => s._id !== id) }));
+      }
+      if (type === "value") {
+        await apiDelete(`/values/${id}`);
+        setData((d) => ({
+          ...d,
+          values: d.values.filter((v) => v._id !== id),
+        }));
+      }
+      toast("Deleted", "err");
+    } catch {
+      toast("Failed to delete", "err");
+    }
   };
+
+  /* ══════════════════════════════════════
+     PUBLISH ALL  — PUT /api/about/full
+     (the "Publish Changes" button)
+  ══════════════════════════════════════ */
   const handlePublish = async () => {
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 1100));
-    setSaving(false);
-    setSaved(true);
-    toast("Changes published to public site ✓");
-    setTimeout(() => setSaved(false), 3000);
+    try {
+      await apiPut("/full", data);
+      setSaved(true);
+      toast("Changes published to public site ✓");
+      setTimeout(() => setSaved(false), 3000);
+    } catch {
+      toast("Publish failed — please try again", "err");
+    } finally {
+      setSaving(false);
+    }
   };
+
+  /* ── Loading screen ── */
+  if (loading) {
+    return (
+      <>
+        <style>{GLOBAL_CSS}</style>
+        <div
+          style={{
+            minHeight: "100vh",
+            background: T.bg,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexDirection: "column",
+            gap: 14,
+          }}
+        >
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: "50%",
+              border: `3px solid ${T.border}`,
+              borderTopColor: T.blue,
+              animation: "spinDot .7s linear infinite",
+            }}
+          />
+          <p style={{ color: T.text3, fontSize: 13, fontWeight: 600 }}>
+            Loading About data…
+          </p>
+        </div>
+      </>
+    );
+  }
 
   const totalStats = data.stats.length;
 
+  /* ══════════════════════════════════════
+     JSX — identical to original
+  ══════════════════════════════════════ */
   return (
     <>
       <style>{GLOBAL_CSS}</style>
 
-      {/*
-        KEY FIX: The root wrapper uses a solid #F4F5FA background with NO transparency.
-        This prevents the dark bleed artifact caused by backdrop-filter on the sticky bar
-        compositing with the gradient banner below it during scroll.
-      */}
       <div
         style={{ minHeight: "100vh", background: T.bg, isolation: "isolate" }}
       >
-        {/* ══ STICKY TOP BAR — solid bg, NO backdrop-filter ══ */}
+        {/* ══ STICKY TOP BAR ══ */}
         <div
           style={{
             position: "sticky",
             top: 0,
             zIndex: 40,
-            /* FIXED: solid color instead of rgba + backdropFilter which caused bleed */
             background: T.bg,
             borderBottom: `1px solid ${T.border}`,
             boxShadow: "0 1px 0 rgba(43,58,231,0.06)",
@@ -1137,7 +1224,6 @@ export default function AboutAdmin() {
               gap: 12,
             }}
           >
-            {/* Left */}
             <div
               style={{
                 display: "flex",
@@ -1156,9 +1242,7 @@ export default function AboutAdmin() {
                     color: T.blue,
                     marginBottom: 1,
                   }}
-                >
-                  About Page Manager
-                </div>
+                ></div>
                 <h1
                   style={{
                     fontSize: 20,
@@ -1172,7 +1256,6 @@ export default function AboutAdmin() {
                 </h1>
               </div>
             </div>
-            {/* Right */}
             <div
               style={{
                 display: "flex",
@@ -1280,10 +1363,7 @@ export default function AboutAdmin() {
           </div>
         </div>
 
-        {/* ══ HERO PREVIEW BANNER
-            FIX: wrapped in a div with background: T.bg so there's no bg gap
-            between the sticky bar and the banner. The gradient is self-contained
-            inside a card — it cannot bleed outside its border-radius. ══ */}
+        {/* ══ HERO PREVIEW BANNER ══ */}
         <div style={{ background: T.bg, paddingTop: 20, paddingBottom: 0 }}>
           <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 20px" }}>
             <div
@@ -1291,7 +1371,6 @@ export default function AboutAdmin() {
                 borderRadius: 20,
                 overflow: "hidden",
                 position: "relative",
-                /* FIXED: isolated compositing context so gradient never bleeds upward */
                 isolation: "isolate",
                 background: `linear-gradient(135deg,${T.blue} 0%,${T.blueMid} 100%)`,
                 padding: "28px 32px",
@@ -1299,7 +1378,6 @@ export default function AboutAdmin() {
                 animation: "fadeUp .45s ease both",
               }}
             >
-              {/* Decorative circles — clipped inside overflow:hidden, cannot leak */}
               <div
                 style={{
                   position: "absolute",
@@ -1428,7 +1506,7 @@ export default function AboutAdmin() {
           </div>
         </div>
 
-        {/* ══ MAIN CONTENT — always on T.bg ══ */}
+        {/* ══ MAIN CONTENT ══ */}
         <div
           style={{
             background: T.bg,
@@ -1443,7 +1521,6 @@ export default function AboutAdmin() {
           {/* ── TAB: CONTENT ── */}
           {activeTab === "content" && (
             <>
-              {/* Hero */}
               <SectionCard
                 title="Hero Section"
                 icon="🎯"
@@ -1472,7 +1549,6 @@ export default function AboutAdmin() {
                 </div>
               </SectionCard>
 
-              {/* Our Story */}
               <SectionCard
                 title="Our Story"
                 icon="📖"
@@ -1649,7 +1725,6 @@ export default function AboutAdmin() {
                 </div>
               </SectionCard>
 
-              {/* Mission & Vision */}
               <SectionCard
                 title="Mission & Vision"
                 icon="🎯"
@@ -1733,7 +1808,6 @@ export default function AboutAdmin() {
                 </div>
               </SectionCard>
 
-              {/* Raw JSON */}
               <SectionCard
                 title="Raw Data Preview"
                 icon="⚙️"

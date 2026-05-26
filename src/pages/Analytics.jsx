@@ -20,8 +20,6 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-
-/* ─── THEME ── light clinical, matching reference ─────────────────────── */
 const T = {
   pageBg: "#ffffff",
   cardBg: "#ffffff",
@@ -47,8 +45,6 @@ const T = {
   shadow: "0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(91,79,245,0.06)",
   shadowHover: "0 4px 12px rgba(0,0,0,0.08), 0 8px 32px rgba(91,79,245,0.12)",
 };
-
-/* ─── DATA ───────────────────────────────────────────────────────────── */
 const monthlyData = [
   {
     month: "Jan",
@@ -315,8 +311,6 @@ const KPIS = [
 
 const RANGES = ["6M", "1Y", "ALL"];
 const TABS = ["overview", "trials", "patients", "jobs"];
-
-/* ─── TOOLTIP ─────────────────────────────────────────────────────────── */
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
@@ -370,8 +364,6 @@ function CustomTooltip({ active, payload, label }) {
     </div>
   );
 }
-
-/* ─── CHART CARD ──────────────────────────────────────────────────────── */
 function ChartCard({
   title,
   subtitle,
@@ -439,8 +431,6 @@ function ChartCard({
     </motion.div>
   );
 }
-
-/* ─── KPI CARD ────────────────────────────────────────────────────────── */
 function KpiCard({ kpi, index }) {
   const [count, setCount] = useState(0);
   const numVal = parseInt(String(kpi.value).replace(/[^0-9]/g, ""));
@@ -567,8 +557,6 @@ function KpiCard({ kpi, index }) {
     </motion.div>
   );
 }
-
-/* ─── RANGE PICKER ────────────────────────────────────────────────────── */
 function RangePicker({ value, onChange }) {
   return (
     <div
@@ -608,8 +596,6 @@ function RangePicker({ value, onChange }) {
     </div>
   );
 }
-
-/* ─── PIE LEGEND ──────────────────────────────────────────────────────── */
 function PieLegend({ data }) {
   const total = data.reduce((a, d) => a + d.value, 0);
   return (
@@ -655,8 +641,6 @@ function PieLegend({ data }) {
     </div>
   );
 }
-
-/* ─── BAR FILL (CSS animation, no motion.div black bg bug) ────────────── */
 function BarFill({ pct, color, delay }) {
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -675,8 +659,6 @@ function BarFill({ pct, color, delay }) {
     />
   );
 }
-
-/* ─── MAIN ────────────────────────────────────────────────────────────── */
 export default function Analytics() {
   const [range, setRange] = useState("1Y");
   const [activeTab, setActiveTab] = useState("overview");
@@ -721,7 +703,6 @@ export default function Analytics() {
           padding: "clamp(20px,4vw,36px) clamp(16px,3vw,28px)",
         }}
       >
-        {/* ── Header ── */}
         <motion.div
           initial={{ opacity: 0, y: -14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -868,8 +849,6 @@ export default function Analytics() {
             <KpiCard key={i} kpi={k} index={i} />
           ))}
         </div>
-
-        {/* ── Main Area + Pie ── */}
         <div
           className="chart-main-row"
           style={{
@@ -879,7 +858,6 @@ export default function Analytics() {
             marginBottom: 16,
           }}
         >
-          {/* Enrollment trend */}
           <ChartCard
             title="Enrollment Trend"
             subtitle="Monthly patient enrollment vs trial count"
@@ -990,8 +968,6 @@ export default function Analytics() {
             </div>
           </ChartCard>
         </div>
-
-        {/* ── Middle Row ── */}
         <div
           className="chart-triple-row"
           style={{
@@ -1047,8 +1023,6 @@ export default function Analytics() {
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
-
-          {/* Phase distribution */}
           <ChartCard
             title="Trials by Phase"
             subtitle="Patient enrollment per phase"
@@ -1129,8 +1103,6 @@ export default function Analytics() {
             </ResponsiveContainer>
           </ChartCard>
         </div>
-
-        {/* ── Bottom Row ── */}
         <div
           className="chart-bottom-row"
           style={{
@@ -1140,7 +1112,6 @@ export default function Analytics() {
             marginBottom: 16,
           }}
         >
-          {/* Revenue / Solutions line */}
           <ChartCard
             title="Solutions Activity & Revenue"
             subtitle="Monthly revenue (K) and new solutions deployed"
@@ -1200,8 +1171,6 @@ export default function Analytics() {
               </LineChart>
             </ResponsiveContainer>
           </ChartCard>
-
-          {/* Solutions by category */}
           <ChartCard
             title="Solutions by Category"
             subtitle="Current portfolio breakdown"
@@ -1269,8 +1238,6 @@ export default function Analytics() {
             </div>
           </ChartCard>
         </div>
-
-        {/* ── Applications trend ── */}
         <ChartCard
           title="Job Applications Over Time"
           subtitle="Monthly application volume trends"
