@@ -1,18 +1,38 @@
 /**
  * Dashboard.jsx — Accelia Clinical Solutions
- * Full dark/light theme toggle integrated into the top bar.
- * All existing logic (useAuth, useNavigate, countUp, clock) unchanged.
+ * Fully responsive, mobile-first, all layout issues fixed.
  */
 
 import { useState, useEffect, createContext, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hook/useAuth";
 
-/* ══════════════════════════════════════════════════════
-   THEME CONTEXT — drop ThemeProvider in your App.jsx
-   <ThemeProvider><App /></ThemeProvider>
-   Then useTheme() anywhere for { dark, toggle }
-══════════════════════════════════════════════════════ */
+const API_URL = `${import.meta.env.VITE_API_URL}/api`;
+const getToken = () => localStorage.getItem("token");
+const getAuthHeaders = () => ({
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${getToken()}`,
+});
+
+/* ── helper: safely extract array from any response shape ── */
+function extractArray(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.result)) return data.result;
+  if (Array.isArray(data?.results)) return data.results;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.jobs)) return data.jobs;
+  if (Array.isArray(data?.contacts)) return data.contacts;
+  if (Array.isArray(data?.locations)) return data.locations;
+  if (Array.isArray(data?.news)) return data.news;
+  if (Array.isArray(data?.events)) return data.events;
+  if (Array.isArray(data?.team)) return data.team;
+  if (Array.isArray(data?.solutions)) return data.solutions;
+  if (Array.isArray(data?.expertise)) return data.expertise;
+  return [];
+}
+
+/* ══════════ THEME ══════════════════════════════════════════════════ */
 export const ThemeContext = createContext({ dark: false, toggle: () => {} });
 export const useTheme = () => useContext(ThemeContext);
 
@@ -39,361 +59,311 @@ export function ThemeProvider({ children }) {
   );
 }
 
-/* ─── data ─────────────────────────────────────────────────────── */
-const STATS = [
-  {
-    label: "Total Patients",
-    value: 1284,
-    change: "+24 this week",
-    up: true,
-    color: "#3b82f6",
-    bg: "#dbeafe",
-    darkBg: "rgba(59,130,246,0.15)",
-    icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M12 3a4 4 0 110 8 4 4 0 010-8z",
+/* ══════════ DESIGN TOKENS ══════════════════════════════════════════ */
+const T = {
+  light: {
+    bg: "#F0F2F8",
+    card: "#FFFFFF",
+    topbar: "#FFFFFF",
+    border: "#E4E7F0",
+    text: "#0A0E1A",
+    sub: "#5A6380",
+    muted: "#9BA3BC",
+    accent: "#4361EE",
+    accentSoft: "#EEF1FD",
+    shadow: "0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.07)",
+    shadowHover: "0 8px 24px rgba(0,0,0,.12)",
+    rowBorder: "#F3F4F8",
+    inputBg: "#F8F9FC",
   },
-  {
-    label: "Active Trials",
-    value: 12,
-    change: "+3 new",
-    up: true,
-    color: "#f59e0b",
-    bg: "#fef3c7",
-    darkBg: "rgba(245,158,11,0.15)",
-    icon: "M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18",
+  dark: {
+    bg: "#0E1117",
+    card: "#161B27",
+    topbar: "#161B27",
+    border: "rgba(255,255,255,.07)",
+    text: "#E8EDF8",
+    sub: "#8892A4",
+    muted: "#5A6278",
+    accent: "#7B9EF8",
+    accentSoft: "rgba(123,158,248,.12)",
+    shadow: "0 1px 4px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3)",
+    shadowHover: "0 8px 28px rgba(0,0,0,.5)",
+    rowBorder: "rgba(255,255,255,.05)",
+    inputBg: "rgba(255,255,255,.05)",
   },
-  {
-    label: "Open Jobs",
-    value: 8,
-    change: "+2 new today",
-    up: true,
-    color: "#10b981",
-    bg: "#d1fae5",
-    darkBg: "rgba(16,185,129,0.15)",
-    icon: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2",
-  },
-  {
-    label: "Pending Alerts",
-    value: 5,
-    change: "2 urgent",
-    up: false,
-    color: "#f43f5e",
-    bg: "#fee2e2",
-    darkBg: "rgba(244,63,94,0.15)",
-    icon: "M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0",
-  },
-  {
-    label: "Team Members",
-    value: 34,
-    change: "+6 joined",
-    up: true,
-    color: "#8b5cf6",
-    bg: "#ede9fe",
-    darkBg: "rgba(139,92,246,0.15)",
-    icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
-  },
-  {
-    label: "News Posts",
-    value: 23,
-    change: "+5 published",
-    up: true,
-    color: "#0ea5e9",
-    bg: "#e0f2fe",
-    darkBg: "rgba(14,165,233,0.15)",
-    icon: "M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z",
-  },
-];
-
-const TRIALS = [
-  {
-    name: "Neurological Disorder Study",
-    phase: "Phase I",
-    status: "Completed",
-    pi: "Dr. A. Shah",
-    enrolled: 48,
-    color: "#10b981",
-    statusBg: "#d1fae5",
-    statusDarkBg: "rgba(16,185,129,0.2)",
-    statusText: "#065f46",
-    statusDarkText: "#6ee7b7",
-  },
-  {
-    name: "Immunotherapy Research",
-    phase: "Phase II",
-    status: "Active",
-    pi: "Dr. R. Patel",
-    enrolled: 112,
-    color: "#3b82f6",
-    statusBg: "#dbeafe",
-    statusDarkBg: "rgba(59,130,246,0.2)",
-    statusText: "#1e40af",
-    statusDarkText: "#93c5fd",
-  },
-  {
-    name: "Diabetes Management Protocol",
-    phase: "Phase III",
-    status: "Pending",
-    pi: "Dr. M. Verma",
-    enrolled: 230,
-    color: "#f59e0b",
-    statusBg: "#fef3c7",
-    statusDarkBg: "rgba(245,158,11,0.2)",
-    statusText: "#92400e",
-    statusDarkText: "#fcd34d",
-  },
-  {
-    name: "Cardiovascular Prevention Trial",
-    phase: "Phase II",
-    status: "Active",
-    pi: "Dr. L. Chen",
-    enrolled: 89,
-    color: "#8b5cf6",
-    statusBg: "#ede9fe",
-    statusDarkBg: "rgba(139,92,246,0.2)",
-    statusText: "#5b21b6",
-    statusDarkText: "#c4b5fd",
-  },
-  {
-    name: "Oncology Biomarker Study",
-    phase: "Phase I",
-    status: "Recruiting",
-    pi: "Dr. K. Iyer",
-    enrolled: 21,
-    color: "#f43f5e",
-    statusBg: "#fee2e2",
-    statusDarkBg: "rgba(244,63,94,0.2)",
-    statusText: "#9f1239",
-    statusDarkText: "#fca5a5",
-  },
-];
-
-const TEAM = [
-  {
-    name: "Dr. Priya Mehta",
-    dept: "Neurology",
-    status: "Online",
-    color: "#8b5cf6",
-  },
-  {
-    name: "Dr. James Ford",
-    dept: "Immunology",
-    status: "In Meeting",
-    color: "#3b82f6",
-  },
-  {
-    name: "Dr. Emily Ross",
-    dept: "Biostatistics",
-    status: "Online",
-    color: "#10b981",
-  },
-  {
-    name: "Dr. Arjun Sharma",
-    dept: "Oncology",
-    status: "Away",
-    color: "#f59e0b",
-  },
-];
-
-const JOBS = [
-  {
-    title: "Senior Clinical Research Associate",
-    dept: "Cardiology",
-    type: "Full-time",
-    apps: 14,
-    posted: "2d ago",
-    color: "#3b82f6",
-  },
-  {
-    title: "Biostatistician",
-    dept: "Data Science",
-    type: "Full-time",
-    apps: 9,
-    posted: "4d ago",
-    color: "#10b981",
-  },
-  {
-    title: "Regulatory Affairs Specialist",
-    dept: "Compliance",
-    type: "Contract",
-    apps: 6,
-    posted: "1w ago",
-    color: "#f59e0b",
-  },
-  {
-    title: "Clinical Data Manager",
-    dept: "IT / Data",
-    type: "Full-time",
-    apps: 11,
-    posted: "3d ago",
-    color: "#8b5cf6",
-  },
-];
-
-const STATUS_COLOR = {
-  Online: "#10b981",
-  "In Meeting": "#f59e0b",
-  Away: "#94a3b8",
 };
 
-/* ─── Theme tokens ───────────────────────────────────────────────── */
-function getTokens(dark) {
-  return dark
-    ? {
-        pageBg: "#0d1117",
-        cardBg: "#161b22",
-        topBar: "#161b22",
-        border: "rgba(255,255,255,0.08)",
-        text1: "#e6edf3",
-        text2: "#8b949e",
-        text3: "#6e7681",
-        head: "#e6edf3",
-        accent: "#7c9ef8",
-        shadow: "0 1px 3px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25)",
-        shadowH: "0 4px 12px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.3)",
-        bannerBg:
-          "linear-gradient(135deg,rgba(124,158,248,0.08) 0%,rgba(139,92,246,0.08) 100%)",
-        bannerBorder: "rgba(124,158,248,0.2)",
-        rowBorder: "rgba(255,255,255,0.05)",
-        inputBg: "rgba(255,255,255,0.06)",
-        blobOpacity: 0.12,
-      }
-    : {
-        pageBg: "#f4f4f8",
-        cardBg: "#ffffff",
-        topBar: "#ffffff",
-        border: "#e8e8f0",
-        text1: "#0f0f23",
-        text2: "#52526e",
-        text3: "#9494b0",
-        head: "#0f0f23",
-        accent: "#4f7cff",
-        shadow: "0 1px 3px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.06)",
-        shadowH: "0 4px 12px rgba(0,0,0,.08), 0 16px 40px rgba(0,0,0,.10)",
-        bannerBg: "linear-gradient(135deg,#f0f4ff 0%,#faf0ff 100%)",
-        bannerBorder: "#dde4ff",
-        rowBorder: "#f0f0f6",
-        inputBg: "#ffffff",
-        blobOpacity: 0.55,
-      };
+function useTokens() {
+  const { dark } = useTheme();
+  return dark ? T.dark : T.light;
 }
 
-/* ─── Global CSS ─────────────────────────────────────────────────── */
-function buildCSS(T) {
-  return `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap');
-  html,body,#root { margin:0!important;padding:0!important;height:100%!important;width:100%!important;overflow:hidden!important; }
-  *,*::before,*::after { box-sizing:border-box; }
-  ::-webkit-scrollbar { width:4px; }
-  ::-webkit-scrollbar-track { background:transparent; }
-  ::-webkit-scrollbar-thumb { background:rgba(79,124,255,.18);border-radius:4px; }
+/* ══════════ PALETTE ════════════════════════════════════════════════ */
+const COLORS = [
+  "#4361EE",
+  "#10B981",
+  "#F59E0B",
+  "#EF4444",
+  "#8B5CF6",
+  "#EC4899",
+  "#0EA5E9",
+  "#14B8A6",
+];
+const pc = (i) => COLORS[i % COLORS.length];
 
-  @keyframes dashFadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }
-  @keyframes pulseDot   { 0%,100%{box-shadow:0 0 0 0 currentColor} 60%{box-shadow:0 0 0 5px transparent} }
-  @keyframes logoutPop  { 0%{transform:scale(1)} 40%{transform:scale(.82) rotate(12deg)} 100%{transform:scale(1) rotate(0)} }
-  @keyframes countUp    { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
-  @keyframes themeToggle { 0%{transform:scale(1)} 50%{transform:scale(0.85)} 100%{transform:scale(1)} }
-  @keyframes sunRise    { from{transform:rotate(-30deg) scale(0.7);opacity:0} to{transform:rotate(0) scale(1);opacity:1} }
-  @keyframes moonRise   { from{transform:rotate(30deg) scale(0.7);opacity:0} to{transform:rotate(0) scale(1);opacity:1} }
+/* ══════════ GLOBAL CSS ═════════════════════════════════════════════ */
+const GLOBAL_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap');
 
-  .d-card {
-    background:${T.cardBg};border:1.5px solid ${T.border};border-radius:16px;
-    box-shadow:${T.shadow};transition:border-color .22s,transform .22s,box-shadow .22s,background .3s;
-  }
-  .d-card:hover { border-color:${T.accent}30;transform:translateY(-3px);box-shadow:${T.shadowH}; }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body,#root{height:100%;width:100%;}
+body{overflow:hidden;}
 
-  .d-stat-card {
-    background:${T.cardBg};border:1.5px solid ${T.border};border-radius:16px;
-    padding:20px 18px 16px;box-shadow:${T.shadow};
-    transition:all .26s cubic-bezier(.34,1.56,.64,1),background .3s,border-color .3s;
-    cursor:default;position:relative;overflow:hidden;
-  }
-  .d-stat-card:hover { transform:translateY(-4px) scale(1.02);box-shadow:${T.shadowH}; }
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:rgba(67,97,238,.2);border-radius:4px;}
 
-  .d-topbar-btn {
-    width:36px;height:36px;border-radius:9px;border:1.5px solid ${T.border};
-    background:${T.inputBg};display:flex;align-items:center;justify-content:center;
-    cursor:pointer;color:${T.text3};transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.06);
-  }
-  .d-topbar-btn:hover { border-color:${T.accent};color:${T.accent}; }
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes countUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes sunIn{from{transform:rotate(-40deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes moonIn{from{transform:rotate(40deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
 
-  /* ── Theme toggle button ── */
-  .theme-toggle-btn {
-    display:flex;align-items:center;gap:8px;
-    padding:7px 14px 7px 10px;
-    border-radius:10px;
-    border:1.5px solid ${T.border};
-    background:${T.inputBg};
-    cursor:pointer;
-    transition:all .25s cubic-bezier(.34,1.56,.64,1);
-    box-shadow:0 1px 3px rgba(0,0,0,.06);
-    user-select:none;
-    position:relative;
-    overflow:hidden;
-  }
-  .theme-toggle-btn:hover {
-    border-color:${T.accent};
-    box-shadow:0 0 0 3px ${T.accent}20, 0 2px 8px rgba(0,0,0,.1);
-    transform:translateY(-1px);
-  }
-  .theme-toggle-btn:active { transform:scale(0.96); }
+/* ── Layout shell ── */
+.dash-wrap{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  font-family:'DM Sans',sans-serif;
+  overflow:hidden;
+  transition:background .25s;
+}
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+  height:60px;
+  flex-shrink:0;
+  border-bottom:1.5px solid;
+  transition:background .25s,border-color .25s;
+  gap:8px;
+}
+.scroll-body{
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:20px 20px 60px;
+}
 
-  /* pill track */
-  .tt-track {
-    width:32px;height:18px;border-radius:9px;
-    background:${T.border};position:relative;
-    transition:background .3s;
-    flex-shrink:0;
-  }
-  .tt-track.on { background:${T.accent}; }
-  .tt-knob {
-    position:absolute;top:2px;left:2px;
-    width:14px;height:14px;border-radius:7px;
-    background:#fff;
-    box-shadow:0 1px 4px rgba(0,0,0,.25);
-    transition:transform .3s cubic-bezier(.34,1.56,.64,1);
-  }
-  .tt-track.on .tt-knob { transform:translateX(14px); }
+/* ── Stat grid: 4 cols → 4 → 2 → 2 ── */
+.stat-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+  margin-bottom:16px;
+}
 
-  .d-logout-btn {
-    width:36px;height:36px;border-radius:9px;border:1.5px solid ${T.border};
-    background:${T.inputBg};display:flex;align-items:center;justify-content:center;
-    cursor:pointer;color:${T.text3};transition:all .22s cubic-bezier(.34,1.56,.64,1);
-    box-shadow:0 1px 3px rgba(0,0,0,.06);
-  }
-  .d-logout-btn:hover { border-color:#fca5a5;color:#f43f5e;background:${T.cardBg};transform:scale(1.08); }
+/* ── Main panels: 2-col → 1-col ── */
+.main-panels{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+  margin-bottom:14px;
+}
 
-  .d-view-all {
-    font-size:11px;font-weight:700;color:${T.accent};letter-spacing:.04em;
-    cursor:pointer;font-family:'Instrument Sans',sans-serif;
-    transition:color .15s;text-decoration:none;background:none;border:none;
-  }
-  .d-view-all:hover { opacity:0.75; }
+/* ── Bottom row: 3-col → 1-col ── */
+.bottom-row{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+}
 
-  .d-row-item {
-    display:flex;align-items:center;gap:10px;padding:10px 0;
-    transition:background .15s;
-  }
-  .d-row-item:not(:last-child) { border-bottom:1px solid ${T.rowBorder}; }
+/* ─── TABLET (≤900px) ─── */
+@media(max-width:900px){
+  .main-panels{grid-template-columns:1fr;}
+  .bottom-row{grid-template-columns:1fr 1fr;}
+}
 
-  @media(max-width:700px) {
-    .d-stats  { grid-template-columns:repeat(2,1fr)!important; }
-    .d-panels { grid-template-columns:1fr!important; }
-    .d-clock-wrap { display:none!important; }
-    .theme-label { display:none!important; }
+/* ─── MOBILE (≤640px) ─── */
+@media(max-width:640px){
+  .topbar{padding:0 14px;height:54px;}
+  .scroll-body{padding:14px 12px 80px;}
+  .stat-grid{
+    grid-template-columns:repeat(2,1fr);
+    gap:10px;
+    margin-bottom:12px;
   }
-  @media(max-width:440px) {
-    .d-stats { grid-template-columns:repeat(2,1fr)!important;gap:10px!important; }
+  .main-panels{
+    grid-template-columns:1fr;
+    gap:10px;
+    margin-bottom:10px;
   }
+  .bottom-row{
+    grid-template-columns:1fr;
+    gap:10px;
+  }
+  .clock-block{display:none!important;}
+  .theme-label{display:none!important;}
+  .admin-name{display:none!important;}
+}
+
+/* ─── SMALL MOBILE (≤380px) ─── */
+@media(max-width:380px){
+  .topbar{padding:0 10px;height:50px;}
+  .scroll-body{padding:10px 10px 80px;}
+  .stat-grid{gap:8px;}
+}
+
+/* ── Cards ── */
+.dash-card{
+  border-radius:16px;
+  border:1.5px solid;
+  transition:box-shadow .2s,transform .2s,border-color .2s,background .25s;
+}
+.dash-card:hover{transform:translateY(-2px);}
+
+.stat-card{
+  border-radius:14px;
+  border:1.5px solid;
+  padding:16px 14px 12px;
+  cursor:default;
+  position:relative;
+  overflow:hidden;
+  transition:all .22s cubic-bezier(.34,1.56,.64,1);
+}
+.stat-card:hover{transform:translateY(-3px) scale(1.02);}
+
+/* ── Row items ── */
+.row-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:9px 0;
+  border-bottom:1px solid;
+}
+.row-item:last-child{border-bottom:none;}
+
+/* ── Section header: never wraps ── */
+.section-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:12px;
+  flex-wrap:nowrap;
+}
+.section-title{
+  font-family:'Sora',sans-serif;
+  font-size:13px;
+  font-weight:700;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  min-width:0;
+  flex:1;
+}
+.view-all{
+  font-size:10.5px;
+  font-weight:700;
+  letter-spacing:.05em;
+  cursor:pointer;
+  background:none;
+  border:none;
+  font-family:'DM Sans',sans-serif;
+  transition:opacity .15s;
+  white-space:nowrap;
+  flex-shrink:0;
+  padding:0;
+}
+.view-all:hover{opacity:.65;}
+
+/* ── Expertise description: clamp to 2 lines max ── */
+.expertise-desc{
+  font-size:11px;
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  line-height:1.4;
+  word-break:break-word;
+}
+
+/* ── Toggle ── */
+.toggle-btn{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 10px 5px 7px;
+  border-radius:10px;
+  border:1.5px solid;
+  cursor:pointer;
+  transition:all .2s;
+  user-select:none;
+  font-family:'DM Sans',sans-serif;
+  flex-shrink:0;
+}
+.toggle-btn:hover{transform:translateY(-1px);}
+.tt-track{
+  width:28px;height:16px;border-radius:9px;
+  position:relative;transition:background .25s;flex-shrink:0;
+}
+.tt-knob{
+  position:absolute;top:2px;left:2px;
+  width:12px;height:12px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);
+  transition:transform .25s cubic-bezier(.34,1.56,.64,1);
+}
+.tt-on .tt-knob{transform:translateX(12px);}
+
+/* ── Misc ── */
+.action-btn{
+  width:32px;height:32px;border-radius:9px;border:1.5px solid;
+  background:transparent;display:flex;align-items:center;
+  justify-content:center;cursor:pointer;transition:all .2s;
+  flex-shrink:0;
+}
+.badge{
+  display:inline-flex;align-items:center;font-size:9.5px;
+  font-weight:700;padding:2px 8px;border-radius:999px;
+  font-family:'DM Sans',sans-serif;letter-spacing:.03em;
+  white-space:nowrap;flex-shrink:0;
+}
+
+/* ── Welcome banner responsive ── */
+.welcome-banner{
+  margin-bottom:16px;
+  padding:14px 18px;
+  border-radius:16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+  animation:fadeUp .4s ease both;
+}
+@media(max-width:480px){
+  .welcome-banner{padding:12px 14px;}
+  .welcome-banner .status-pill{font-size:10.5px;}
+}
+
+/* ── Truncate helpers ── */
+.truncate{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
 `;
-}
 
-/* ─── Helpers ────────────────────────────────────────────────────── */
+/* ══════════ HELPERS ════════════════════════════════════════════════ */
 function Icon({ d, size = 15 }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.8"
       style={{ width: size, height: size, flexShrink: 0 }}
     >
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
@@ -401,13 +371,79 @@ function Icon({ d, size = 15 }) {
   );
 }
 
+function Spinner({ size = 20 }) {
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        border: "2px solid #E5E7EB",
+        borderTopColor: "#4361EE",
+        borderRadius: "50%",
+        animation: "spin .7s linear infinite",
+        margin: "16px auto",
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+function Avatar({ name = "?", color = "#4361EE", size = 34 }) {
+  const letters =
+    name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase() || "?";
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        flexShrink: 0,
+        background: color + "1A",
+        border: `1.5px solid ${color}35`,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: size * 0.34,
+        fontWeight: 700,
+        color,
+        fontFamily: "'Sora',sans-serif",
+      }}
+    >
+      {letters}
+    </div>
+  );
+}
+
+function Empty({ msg = "No data found." }) {
+  const tok = useTokens();
+  return (
+    <p
+      style={{
+        fontSize: 12.5,
+        color: tok.muted,
+        textAlign: "center",
+        padding: "16px 0",
+        fontStyle: "italic",
+      }}
+    >
+      {msg}
+    </p>
+  );
+}
+
 function useCountUp(target, go) {
   const [n, setN] = useState(0);
   useEffect(() => {
-    if (!go) return;
+    if (!go || target === null) return;
     let raf;
     const t0 = performance.now(),
-      dur = 1500;
+      dur = 1200;
     const tick = (now) => {
       const p = Math.min((now - t0) / dur, 1);
       setN(Math.round((1 - Math.pow(1 - p, 3)) * target));
@@ -419,119 +455,231 @@ function useCountUp(target, go) {
   return n;
 }
 
-/* ─── Sun icon ───────────────────────────────────────────────────── */
-function SunIcon({ size = 15, color }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="2"
-      strokeLinecap="round"
-      style={{ animation: "sunRise .3s ease both", flexShrink: 0 }}
-    >
-      <circle cx="12" cy="12" r="5" />
-      <line x1="12" y1="1" x2="12" y2="3" />
-      <line x1="12" y1="21" x2="12" y2="23" />
-      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-      <line x1="1" y1="12" x2="3" y2="12" />
-      <line x1="21" y1="12" x2="23" y2="12" />
-      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-    </svg>
-  );
-}
+/* ══════════ STAT CONFIG ════════════════════════════════════════════ */
+const STATS = [
+  {
+    key: "events",
+    label: "Events",
+    color: "#F59E0B",
+    icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
+  },
+  {
+    key: "news",
+    label: "News",
+    color: "#0EA5E9",
+    icon: "M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z",
+  },
+  {
+    key: "jobs",
+    label: "Jobs",
+    color: "#10B981",
+    icon: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2",
+  },
+  {
+    key: "solutions",
+    label: "Solutions",
+    color: "#8B5CF6",
+    icon: "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0",
+  },
+  {
+    key: "contacts",
+    label: "Contacts",
+    color: "#EF4444",
+    icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M12 3a4 4 0 110 8 4 4 0 010-8z",
+  },
+  {
+    key: "locations",
+    label: "Locations",
+    color: "#EC4899",
+    icon: "M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z",
+  },
+  {
+    key: "expertise",
+    label: "Expertise",
+    color: "#14B8A6",
+    icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z",
+  },
+  {
+    key: "team",
+    label: "Team",
+    color: "#4361EE",
+    icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
+  },
+];
 
-/* ─── Moon icon ──────────────────────────────────────────────────── */
-function MoonIcon({ size = 15, color }) {
+/* ══════════ STAT CARD ══════════════════════════════════════════════ */
+function StatCard({ stat, value, idx, go }) {
+  const tok = useTokens();
+  const { dark } = useTheme();
+  const num = useCountUp(value ?? 0, go);
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="2"
-      strokeLinecap="round"
-      style={{ animation: "moonRise .3s ease both", flexShrink: 0 }}
+    <div
+      className="stat-card"
+      style={{
+        background: tok.card,
+        border: `1.5px solid ${tok.border}`,
+        boxShadow: tok.shadow,
+        animation: `fadeUp .45s ease ${idx * 55}ms both`,
+      }}
     >
-      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-    </svg>
-  );
-}
-
-/* ─── Theme Toggle Button ────────────────────────────────────────── */
-function ThemeToggleButton() {
-  const { dark, toggle } = useTheme();
-  const T = getTokens(dark);
-
-  return (
-    <button
-      className="theme-toggle-btn"
-      onClick={toggle}
-      title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      style={{ fontFamily: "'Instrument Sans',sans-serif" }}
-    >
-      {/* Icon */}
       <div
         style={{
-          width: 20,
-          height: 20,
+          position: "absolute",
+          top: -14,
+          right: -14,
+          width: 56,
+          height: 56,
+          borderRadius: "50%",
+          background: stat.color + (dark ? "22" : "18"),
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: 10,
+          background: stat.color + (dark ? "22" : "15"),
+          color: stat.color,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          marginBottom: 12,
         }}
       >
-        {dark ? (
-          <SunIcon size={16} color={T.accent} />
-        ) : (
-          <MoonIcon size={16} color={T.text2} />
-        )}
+        <Icon d={stat.icon} size={15} />
       </div>
-      {/* Label */}
-      <span
-        className="theme-label"
+      <div
         style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: T.text2,
-          transition: "color .3s",
-          whiteSpace: "nowrap",
+          fontFamily: "'Sora',sans-serif",
+          fontSize: 26,
+          fontWeight: 800,
+          color: tok.text,
+          lineHeight: 1,
+          letterSpacing: "-.5px",
+          animation: go ? "countUp .4s ease both" : "none",
         }}
       >
-        {dark ? "Light" : "Dark"}
-      </span>
-      {/* Toggle pill */}
-      <div className={`tt-track${dark ? " on" : ""}`}>
-        <div className="tt-knob" />
+        {value === null ? <Spinner size={16} /> : num.toLocaleString()}
       </div>
-    </button>
+      <div
+        style={{
+          fontSize: 10,
+          color: tok.muted,
+          marginTop: 4,
+          fontWeight: 600,
+          letterSpacing: ".06em",
+          textTransform: "uppercase",
+        }}
+      >
+        {stat.label}
+      </div>
+    </div>
   );
 }
 
-/* ─── AnalogClock ────────────────────────────────────────────────── */
-function AnalogClock({ t, T }) {
+/* ══════════ SECTION CARD ═══════════════════════════════════════════ */
+function SectionCard({ title, onViewAll, delay = 0, loading, children, minH }) {
+  const tok = useTokens();
+  return (
+    <div
+      className="dash-card"
+      style={{
+        background: tok.card,
+        border: `1.5px solid ${tok.border}`,
+        boxShadow: tok.shadow,
+        padding: "16px 16px 10px",
+        animation: `fadeUp .45s ease ${delay}ms both`,
+        minHeight: minH || "auto",
+      }}
+    >
+      <div className="section-header">
+        <span className="section-title" style={{ color: tok.text }}>
+          {title}
+        </span>
+        {onViewAll && (
+          <button
+            className="view-all"
+            onClick={onViewAll}
+            style={{ color: tok.accent }}
+          >
+            VIEW ALL →
+          </button>
+        )}
+      </div>
+      {loading ? <Spinner /> : children}
+    </div>
+  );
+}
+
+/* ══════════ STATUS BADGE ═══════════════════════════════════════════ */
+const STATUS_STYLES = {
+  Active: ["#10B981", "#D1FAE5", "rgba(16,185,129,.2)", "#065F46", "#6EE7B7"],
+  Completed: [
+    "#3B82F6",
+    "#DBEAFE",
+    "rgba(59,130,246,.2)",
+    "#1E40AF",
+    "#93C5FD",
+  ],
+  Pending: ["#F59E0B", "#FEF3C7", "rgba(245,158,11,.2)", "#92400E", "#FCD34D"],
+  Recruiting: [
+    "#EF4444",
+    "#FEE2E2",
+    "rgba(244,63,94,.2)",
+    "#991B1B",
+    "#FCA5A5",
+  ],
+  Published: [
+    "#10B981",
+    "#D1FAE5",
+    "rgba(16,185,129,.2)",
+    "#065F46",
+    "#6EE7B7",
+  ],
+  Draft: ["#F59E0B", "#FEF3C7", "rgba(245,158,11,.2)", "#92400E", "#FCD34D"],
+  Hidden: ["#94A3B8", "#F1F5F9", "rgba(148,163,184,.2)", "#475569", "#CBD5E1"],
+  Open: ["#10B981", "#D1FAE5", "rgba(16,185,129,.2)", "#065F46", "#6EE7B7"],
+  Closed: ["#EF4444", "#FEE2E2", "rgba(244,63,94,.2)", "#991B1B", "#FCA5A5"],
+};
+
+function StatusBadge({ status }) {
+  const { dark } = useTheme();
+  if (!status) return null;
+  const s = STATUS_STYLES[status] || [
+    "#94A3B8",
+    "#F1F5F9",
+    "rgba(148,163,184,.2)",
+    "#475569",
+    "#CBD5E1",
+  ];
+  return (
+    <span
+      className="badge"
+      style={{ color: dark ? s[4] : s[3], background: dark ? s[2] : s[1] }}
+    >
+      {status}
+    </span>
+  );
+}
+
+/* ══════════ ANALOG CLOCK ═══════════════════════════════════════════ */
+function AnalogClock({ t, tok }) {
   const h = t.getHours(),
     m = t.getMinutes(),
     s = t.getSeconds();
-  const hDeg = (h % 12) * 30 + m * 0.5,
-    mDeg = m * 6 + s * 0.1,
-    sDeg = s * 6;
   const arm = (deg, len) => ({
     x: 20 + len * Math.cos(((deg - 90) * Math.PI) / 180),
     y: 20 + len * Math.sin(((deg - 90) * Math.PI) / 180),
   });
   return (
-    <svg width="42" height="42" viewBox="0 0 40 40" style={{ flexShrink: 0 }}>
+    <svg width="38" height="38" viewBox="0 0 40 40" style={{ flexShrink: 0 }}>
       <circle
         cx="20"
         cy="20"
         r="18"
-        fill={T.inputBg}
-        stroke={T.border}
+        fill={tok.inputBg}
+        stroke={tok.border}
         strokeWidth="1.2"
       />
       {[...Array(12)].map((_, i) => {
@@ -544,7 +692,7 @@ function AnalogClock({ t, T }) {
             y1={20 + r1 * Math.sin(a)}
             x2={20 + 15 * Math.cos(a)}
             y2={20 + 15 * Math.sin(a)}
-            stroke={i % 3 === 0 ? T.accent : "#c8c8e8"}
+            stroke={i % 3 === 0 ? tok.accent : tok.border}
             strokeWidth={i % 3 === 0 ? 1.5 : 0.8}
           />
         );
@@ -552,218 +700,157 @@ function AnalogClock({ t, T }) {
       <line
         x1="20"
         y1="20"
-        x2={arm(hDeg, 7).x}
-        y2={arm(hDeg, 7).y}
-        stroke={T.head}
-        strokeWidth="2.2"
+        x2={arm((h % 12) * 30 + m * 0.5, 7).x}
+        y2={arm((h % 12) * 30 + m * 0.5, 7).y}
+        stroke={tok.text}
+        strokeWidth="2"
         strokeLinecap="round"
       />
       <line
         x1="20"
         y1="20"
-        x2={arm(mDeg, 11).x}
-        y2={arm(mDeg, 11).y}
-        stroke={T.accent}
-        strokeWidth="1.6"
+        x2={arm(m * 6 + s * 0.1, 11).x}
+        y2={arm(m * 6 + s * 0.1, 11).y}
+        stroke={tok.accent}
+        strokeWidth="1.5"
         strokeLinecap="round"
       />
       <line
         x1="20"
         y1="20"
-        x2={arm(sDeg, 12).x}
-        y2={arm(sDeg, 12).y}
-        stroke="#f43f5e"
-        strokeWidth="1"
+        x2={arm(s * 6, 12).x}
+        y2={arm(s * 6, 12).y}
+        stroke="#EF4444"
+        strokeWidth=".9"
         strokeLinecap="round"
       />
-      <circle cx="20" cy="20" r="2.2" fill={T.accent} />
+      <circle cx="20" cy="20" r="2" fill={tok.accent} />
     </svg>
   );
 }
 
-/* ─── StatCard ───────────────────────────────────────────────────── */
-function StatCard({ s, idx, go }) {
-  const { dark } = useTheme();
-  const T = getTokens(dark);
-  const num = useCountUp(s.value, go);
-  const iconBg = dark ? s.darkBg : s.bg;
+/* ══════════ THEME TOGGLE ═══════════════════════════════════════════ */
+function ThemeToggle() {
+  const { dark, toggle } = useTheme();
+  const tok = useTokens();
   return (
-    <div
-      className="d-stat-card"
-      style={{ animation: `dashFadeUp .5s ease ${idx * 70}ms both` }}
+    <button
+      className="toggle-btn"
+      onClick={toggle}
+      style={{ border: `1.5px solid ${tok.border}`, background: tok.inputBg }}
     >
       <div
         style={{
-          position: "absolute",
-          top: -18,
-          right: -18,
-          width: 72,
-          height: 72,
-          borderRadius: "50%",
-          background: dark ? s.darkBg : s.bg,
-          opacity: T.blobOpacity,
-          pointerEvents: "none",
-        }}
-      />
-      <div
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          background: iconBg,
-          color: s.color,
+          width: 16,
+          height: 16,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          marginBottom: 14,
         }}
       >
-        <Icon d={s.icon} size={17} />
-      </div>
-      <div
-        style={{
-          fontFamily: "'Plus Jakarta Sans',sans-serif",
-          fontSize: 30,
-          fontWeight: 800,
-          color: T.head,
-          lineHeight: 1,
-          letterSpacing: "-.5px",
-          animation: go ? "countUp .4s ease both" : "none",
-        }}
-      >
-        {num.toLocaleString()}
-      </div>
-      <div
-        style={{
-          fontSize: 11,
-          color: T.text3,
-          marginTop: 6,
-          fontWeight: 700,
-          letterSpacing: ".06em",
-          textTransform: "uppercase",
-          fontFamily: "'Instrument Sans',sans-serif",
-        }}
-      >
-        {s.label}
-      </div>
-      <div
-        style={{
-          fontSize: 11.5,
-          marginTop: 9,
-          color: s.up ? "#15803d" : "#b91c1c",
-          background: dark
-            ? s.up
-              ? "rgba(21,128,61,0.2)"
-              : "rgba(185,28,28,0.2)"
-            : s.up
-              ? "#dcfce7"
-              : "#fee2e2",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4,
-          padding: "2px 9px",
-          borderRadius: 999,
-          fontWeight: 600,
-          fontFamily: "'Instrument Sans',sans-serif",
-          color: s.up
-            ? dark
-              ? "#86efac"
-              : "#15803d"
-            : dark
-              ? "#fca5a5"
-              : "#b91c1c",
-        }}
-      >
-        {s.up ? "↑" : "↓"} {s.change}
-      </div>
-    </div>
-  );
-}
-
-/* ─── SectionCard ────────────────────────────────────────────────── */
-function SectionCard({ title, action, actionLabel, delay = 0, children }) {
-  const { dark } = useTheme();
-  const T = getTokens(dark);
-  return (
-    <div
-      className="d-card"
-      style={{
-        padding: "20px 20px 14px",
-        animation: `dashFadeUp .5s ease ${delay}ms both`,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 14,
-        }}
-      >
-        <span
-          style={{
-            fontFamily: "'Plus Jakarta Sans',sans-serif",
-            fontSize: 14,
-            fontWeight: 800,
-            color: T.head,
-          }}
-        >
-          {title}
-        </span>
-        {action && (
-          <button className="d-view-all" onClick={action}>
-            {actionLabel || "VIEW ALL →"}
-          </button>
+        {dark ? (
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={tok.accent}
+            strokeWidth="2"
+            strokeLinecap="round"
+            style={{ animation: "sunIn .3s ease both" }}
+          >
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        ) : (
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={tok.sub}
+            strokeWidth="2"
+            strokeLinecap="round"
+            style={{ animation: "moonIn .3s ease both" }}
+          >
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
         )}
       </div>
-      {children}
-    </div>
+      <span
+        className="theme-label"
+        style={{ fontSize: 11.5, fontWeight: 600, color: tok.sub }}
+      >
+        {dark ? "Light" : "Dark"}
+      </span>
+      <div
+        className={`tt-track${dark ? " tt-on" : ""}`}
+        style={{ background: dark ? tok.accent : tok.border }}
+      >
+        <div className="tt-knob" />
+      </div>
+    </button>
   );
 }
 
-/* ─── Avatar ─────────────────────────────────────────────────────── */
-function Avatar({ name, color, size = 32 }) {
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+/* ══════════ ICON BOX ═══════════════════════════════════════════════ */
+function IconBox({ color, iconPath, size = 30 }) {
   return (
     <div
       style={{
         width: size,
         height: size,
-        borderRadius: "50%",
+        borderRadius: 9,
         flexShrink: 0,
-        background: color + "20",
-        border: `1.5px solid ${color}40`,
+        background: color + "18",
+        border: `1.5px solid ${color}30`,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontSize: size * 0.33,
-        fontWeight: 800,
         color,
-        fontFamily: "'Plus Jakarta Sans',sans-serif",
       }}
     >
-      {initials}
+      <Icon d={iconPath} size={13} />
     </div>
   );
 }
 
-/* ─── Dashboard ──────────────────────────────────────────────────── */
+/* ══════════ DASHBOARD ══════════════════════════════════════════════ */
 export default function Dashboard() {
   const { admin, logout } = useAuth();
-  const { dark, toggle } = useTheme();
+  const { dark } = useTheme();
+  const tok = useTokens();
   const navigate = useNavigate();
-  const T = getTokens(dark);
 
   const [time, setTime] = useState(new Date());
   const [go, setGo] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [logoutAnim, setLogoutAnim] = useState(false);
+
+  const [counts, setCounts] = useState({
+    events: null,
+    news: null,
+    jobs: null,
+    solutions: null,
+    contacts: null,
+    locations: null,
+    expertise: null,
+    team: null,
+  });
+  const [events, setEvents] = useState(null);
+  const [news, setNews] = useState(null);
+  const [jobs, setJobs] = useState(null);
+  const [solutions, setSolutions] = useState(null);
+  const [contacts, setContacts] = useState(null);
+  const [locations, setLocations] = useState(null);
+  const [expertise, setExpertise] = useState(null);
+  const [team, setTeam] = useState(null);
 
   useEffect(() => {
     const id = setInterval(() => setTime(new Date()), 1000);
@@ -771,9 +858,34 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    setMounted(true);
-    const id = setTimeout(() => setGo(true), 300);
-    return () => clearTimeout(id);
+    const t = setTimeout(() => setGo(true), 400);
+    return () => clearTimeout(t);
+  }, []);
+
+  const loadEndpoint = async (path, setter, key) => {
+    try {
+      const res = await fetch(`${API_URL}/${path}`, {
+        headers: getAuthHeaders(),
+      });
+      const raw = await res.json();
+      const arr = extractArray(raw);
+      setter(arr);
+      setCounts((c) => ({ ...c, [key]: arr.length }));
+    } catch (e) {
+      setter([]);
+      setCounts((c) => ({ ...c, [key]: 0 }));
+    }
+  };
+
+  useEffect(() => {
+    loadEndpoint("events", setEvents, "events");
+    loadEndpoint("news", setNews, "news");
+    loadEndpoint("jobs", setJobs, "jobs");
+    loadEndpoint("solutions", setSolutions, "solutions");
+    loadEndpoint("contacts", setContacts, "contacts");
+    loadEndpoint("locations", setLocations, "locations");
+    loadEndpoint("expertise", setExpertise, "expertise");
+    loadEndpoint("team", setTeam, "team");
   }, []);
 
   const handleLogout = () => {
@@ -781,7 +893,7 @@ export default function Dashboard() {
     setTimeout(() => {
       logout();
       navigate("/login", { replace: true });
-    }, 650);
+    }, 600);
   };
 
   const timeStr = time.toLocaleTimeString("en-IN", {
@@ -792,179 +904,163 @@ export default function Dashboard() {
   });
   const dateStr = time.toLocaleDateString("en-IN", {
     weekday: "short",
-    year: "numeric",
-    month: "short",
     day: "numeric",
+    month: "short",
+    year: "numeric",
   });
   const firstName = admin?.name?.split(" ")[0] || "Admin";
 
+  const fmtDate = (val) => {
+    if (!val) return "";
+    try {
+      return new Date(val).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return "";
+    }
+  };
+
+  /* ─── job icon path ─── */
+  const JOB_ICON =
+    "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2";
+  const NEWS_ICON =
+    "M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z";
+  const SOL_ICON =
+    "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0";
+  const LOC_ICON =
+    "M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z";
+
   return (
     <>
-      <style>{buildCSS(T)}</style>
-
+      <style>{GLOBAL_CSS}</style>
       <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          height: "100%",
-          width: "100%",
-          fontFamily: "'Instrument Sans',sans-serif",
-          background: T.pageBg,
-          color: T.text1,
-          overflow: "hidden",
-          transition: "background .3s, color .3s",
-        }}
+        className="dash-wrap"
+        style={{ background: tok.bg, color: tok.text }}
       >
-        {/* ── TOP BAR ─────────────────────────────────────── */}
+        {/* ════ TOPBAR ════════════════════════════════════════════ */}
         <div
+          className="topbar"
           style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "0 24px",
-            height: 62,
-            flexShrink: 0,
-            background: T.topBar,
-            borderBottom: `1.5px solid ${T.border}`,
-            boxShadow: "0 1px 8px rgba(0,0,0,.06)",
-            gap: 12,
-            zIndex: 10,
-            transition: "background .3s, border-color .3s",
+            background: tok.topbar,
+            borderColor: tok.border,
+            boxShadow: "0 1px 0 " + tok.border,
           }}
         >
-          {/* Left — title */}
-          <div>
+          {/* Left */}
+          <div style={{ minWidth: 0, flex: "0 1 auto" }}>
             <div
               style={{
-                fontFamily: "'Plus Jakarta Sans',sans-serif",
-                fontSize: 20,
+                fontFamily: "'Sora',sans-serif",
+                fontSize: 17,
                 fontWeight: 800,
-                color: T.head,
+                color: tok.text,
                 lineHeight: 1,
                 letterSpacing: "-.3px",
-                transition: "color .3s",
               }}
             >
               Dashboard
             </div>
             <div
               style={{
-                fontSize: 11.5,
-                color: T.text3,
-                marginTop: 3,
+                fontSize: 10.5,
+                color: tok.muted,
+                marginTop: 2,
                 fontWeight: 500,
-                transition: "color .3s",
               }}
             >
               {dateStr}
             </div>
           </div>
 
-          {/* Centre — analog clock */}
+          {/* Centre clock */}
           <div
-            className="d-clock-wrap"
-            style={{ display: "flex", alignItems: "center", gap: 12 }}
+            className="clock-block"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              flex: "0 0 auto",
+            }}
           >
-            <AnalogClock t={time} T={T} />
+            <AnalogClock t={time} tok={tok} />
             <div>
               <div
                 style={{
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
-                  fontSize: 17,
+                  fontFamily: "'Sora',sans-serif",
+                  fontSize: 15,
                   fontWeight: 800,
-                  color: T.accent,
-                  letterSpacing: 0.4,
+                  color: tok.accent,
                   fontVariantNumeric: "tabular-nums",
-                  transition: "color .3s",
                 }}
               >
                 {timeStr}
               </div>
-              <div
-                style={{
-                  fontSize: 10.5,
-                  color: T.text3,
-                  marginTop: 1,
-                  transition: "color .3s",
-                }}
-              >
+              <div style={{ fontSize: 9.5, color: tok.muted, marginTop: 1 }}>
                 {dateStr}
               </div>
             </div>
           </div>
 
-          {/* Right — actions */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {/* ── THEME TOGGLE BUTTON ── */}
-            <ThemeToggleButton />
+          {/* Right */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              flex: "0 0 auto",
+            }}
+          >
+            <ThemeToggle />
 
-            {/* Bell */}
-            <div className="d-topbar-btn" style={{ position: "relative" }}>
-              <Icon d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
-              <div
-                style={{
-                  position: "absolute",
-                  top: 7,
-                  right: 7,
-                  width: 7,
-                  height: 7,
-                  borderRadius: "50%",
-                  background: "#f43f5e",
-                  border: "1.5px solid #fff",
-                }}
-              />
-            </div>
-
-            {/* Admin pill */}
+            {/* Admin chip */}
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 9,
-                padding: "5px 12px 5px 6px",
+                gap: 7,
+                padding: "4px 10px 4px 5px",
                 borderRadius: 10,
-                border: `1.5px solid ${T.border}`,
-                background: T.inputBg,
-                boxShadow: "0 1px 4px rgba(0,0,0,.06)",
-                transition: "background .3s, border-color .3s",
+                border: `1.5px solid ${tok.border}`,
+                background: tok.inputBg,
               }}
             >
               <div
                 style={{
-                  width: 28,
-                  height: 28,
+                  width: 26,
+                  height: 26,
                   borderRadius: "50%",
-                  background: "linear-gradient(135deg,#4f7cff,#8b5cf6)",
+                  background: "linear-gradient(135deg,#4361EE,#8B5CF6)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 10,
+                  fontSize: 9.5,
                   fontWeight: 800,
                   color: "#fff",
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
+                  fontFamily: "'Sora',sans-serif",
                 }}
               >
                 {(admin?.name || "AD").slice(0, 2).toUpperCase()}
               </div>
               <span
-                style={{
-                  fontSize: 13,
-                  color: T.text1,
-                  fontWeight: 600,
-                  transition: "color .3s",
-                }}
+                className="admin-name"
+                style={{ fontSize: 12.5, fontWeight: 600, color: tok.text }}
               >
                 {admin?.name || "Admin"}
               </span>
             </div>
 
             {/* Logout */}
-            <div
-              className="d-logout-btn"
+            <button
+              className="action-btn"
               onClick={handleLogout}
               title="Logout"
               style={{
-                animation: logoutAnim ? "logoutPop .65s ease forwards" : "none",
+                border: `1.5px solid ${tok.border}`,
+                color: tok.muted,
+                animation: logoutAnim ? "spin .6s ease" : "none",
               }}
             >
               <svg
@@ -972,7 +1068,7 @@ export default function Dashboard() {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                style={{ width: 15, height: 15 }}
+                style={{ width: 14, height: 14 }}
               >
                 <path
                   d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"
@@ -980,93 +1076,61 @@ export default function Dashboard() {
                   strokeLinejoin="round"
                 />
               </svg>
-            </div>
+            </button>
           </div>
         </div>
 
-        {/* ── SCROLLABLE BODY ───────────────────────────────── */}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            overflowX: "hidden",
-            width: "100%",
-            padding: "22px 24px 36px",
-            transition: "background .3s",
-          }}
-        >
+        {/* ════ BODY ══════════════════════════════════════════════ */}
+        <div className="scroll-body">
           {/* Welcome banner */}
           <div
+            className="welcome-banner"
             style={{
-              marginBottom: 22,
-              padding: "18px 22px",
-              background: T.bannerBg,
-              border: `1.5px solid ${T.bannerBorder}`,
-              borderRadius: 16,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: 12,
-              animation: mounted ? "dashFadeUp .5s ease both" : "none",
-              boxShadow: `0 2px 12px ${T.accent}12`,
-              transition: "background .3s, border-color .3s",
+              background: dark ? "rgba(67,97,238,.08)" : "#EEF1FD",
+              border: `1.5px solid ${dark ? "rgba(67,97,238,.2)" : "#D0D8FA"}`,
             }}
           >
             <div>
               <div
                 style={{
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
-                  fontSize: 16,
+                  fontFamily: "'Sora',sans-serif",
+                  fontSize: 14.5,
                   fontWeight: 800,
-                  color: T.head,
-                  letterSpacing: "-.2px",
-                  transition: "color .3s",
+                  color: tok.text,
                 }}
               >
                 Welcome back, {firstName} 👋
               </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: T.text2,
-                  marginTop: 4,
-                  fontWeight: 500,
-                  transition: "color .3s",
-                }}
-              >
-                Here's what's happening across your clinical network today.
+              <div style={{ fontSize: 12, color: tok.sub, marginTop: 3 }}>
+                Live overview of your clinical network
               </div>
             </div>
             <div
+              className="status-pill"
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 7,
-                padding: "7px 16px",
+                gap: 6,
+                padding: "5px 12px",
                 borderRadius: 999,
-                background: dark ? "rgba(16,185,129,0.15)" : "#dcfce7",
-                border: dark
-                  ? "1.5px solid rgba(16,185,129,0.3)"
-                  : "1.5px solid #bbf7d0",
+                background: dark ? "rgba(16,185,129,.15)" : "#D1FAE5",
+                border: `1.5px solid ${dark ? "rgba(16,185,129,.3)" : "#A7F3D0"}`,
               }}
             >
               <div
                 style={{
-                  width: 8,
-                  height: 8,
+                  width: 6,
+                  height: 6,
                   borderRadius: "50%",
-                  background: "#22c55e",
-                  animation: "pulseDot 2s infinite",
-                  color: "#22c55e",
+                  background: "#10B981",
+                  animation: "pulse 2s infinite",
                 }}
               />
               <span
                 style={{
-                  fontSize: 12,
-                  color: dark ? "#86efac" : "#15803d",
+                  fontSize: 11,
                   fontWeight: 700,
+                  color: dark ? "#6EE7B7" : "#065F46",
                 }}
               >
                 All systems operational
@@ -1074,253 +1138,464 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Stats grid */}
-          <div
-            className="d-stats"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
-              gap: 14,
-              marginBottom: 20,
-              width: "100%",
-            }}
-          >
+          {/* ── STAT GRID ── */}
+          <div className="stat-grid">
             {STATS.map((s, i) => (
-              <StatCard key={s.label} s={s} idx={i} go={go} />
+              <StatCard
+                key={s.key}
+                stat={s}
+                value={counts[s.key]}
+                idx={i}
+                go={go}
+              />
             ))}
           </div>
 
-          {/* Bottom panels */}
-          <div
-            className="d-panels"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 16,
-              width: "100%",
-              minWidth: 0,
-            }}
-          >
-            {/* Recent Trials */}
+          {/* ── ROW 1: Events + (Team + Jobs) ── */}
+          <div className="main-panels">
+            {/* Events */}
             <SectionCard
-              title="Recent Trials"
-              actionLabel="VIEW ALL →"
-              action={() => {}}
-              delay={350}
+              title="Events"
+              onViewAll={() => navigate("/events")}
+              delay={300}
+              loading={events === null}
+              minH={220}
             >
-              {TRIALS.map((t, i) => (
-                <div key={i} className="d-row-item">
+              {events?.length === 0 ? (
+                <Empty msg="No events found." />
+              ) : (
+                events?.slice(0, 5).map((e, i) => (
                   <div
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: "50%",
-                      background: t.color,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 12.5,
-                        color: T.head,
-                        fontWeight: 600,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        transition: "color .3s",
-                      }}
-                    >
-                      {t.name}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: T.text3,
-                        marginTop: 2,
-                        fontWeight: 500,
-                        transition: "color .3s",
-                      }}
-                    >
-                      {t.phase} · {t.pi} · {t.enrolled} enrolled
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      padding: "3px 10px",
-                      borderRadius: 999,
-                      flexShrink: 0,
-                      color: dark ? t.statusDarkText : t.statusText,
-                      background: dark ? t.statusDarkBg : t.statusBg,
-                      fontFamily: "'Instrument Sans',sans-serif",
-                      transition: "all .3s",
-                    }}
+                    key={e._id || i}
+                    className="row-item"
+                    style={{ borderColor: tok.rowBorder }}
                   >
-                    {t.status}
+                    <div
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: "50%",
+                        background: pc(i),
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="truncate"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: tok.text,
+                        }}
+                      >
+                        {e.title || e.name || "Event"}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 10.5,
+                          color: tok.muted,
+                          marginTop: 2,
+                        }}
+                      >
+                        {[
+                          e.location || e.venue || e.city,
+                          fmtDate(
+                            e.date || e.eventDate || e.startDate || e.createdAt,
+                          ),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                    {e.status && <StatusBadge status={e.status} />}
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </SectionCard>
 
-            {/* Right column */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 16,
-                minWidth: 0,
-              }}
-            >
-              {/* Team Members */}
+            {/* Right column: Team + Jobs stacked */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {/* Team */}
               <SectionCard
                 title="Team Members"
-                actionLabel="VIEW ALL →"
-                action={() => {}}
-                delay={450}
+                onViewAll={() => navigate("/team")}
+                delay={370}
+                loading={team === null}
               >
-                {TEAM.map((m, i) => (
-                  <div key={i} className="d-row-item">
-                    <Avatar name={m.name} color={m.color} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: 12.5,
-                          color: T.head,
-                          fontWeight: 600,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          transition: "color .3s",
-                        }}
-                      >
-                        {m.name}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 11,
-                          color: T.text3,
-                          fontWeight: 500,
-                          transition: "color .3s",
-                        }}
-                      >
-                        {m.dept}
-                      </div>
-                    </div>
+                {team?.length === 0 ? (
+                  <Empty msg="No team members found." />
+                ) : (
+                  team?.slice(0, 4).map((m, i) => (
                     <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 5,
-                        flexShrink: 0,
-                      }}
+                      key={m._id || i}
+                      className="row-item"
+                      style={{ borderColor: tok.rowBorder }}
                     >
-                      <div
-                        style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: "50%",
-                          background: STATUS_COLOR[m.status] || T.text3,
-                        }}
+                      <Avatar
+                        name={m.name || m.fullName || "?"}
+                        color={pc(i)}
+                        size={30}
                       />
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: STATUS_COLOR[m.status] || T.text3,
-                          fontFamily: "'Instrument Sans',sans-serif",
-                        }}
-                      >
-                        {m.status}
-                      </span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          className="truncate"
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            color: tok.text,
+                          }}
+                        >
+                          {m.name || m.fullName || "Member"}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: tok.muted }}>
+                          {m.department ||
+                            m.dept ||
+                            m.designation ||
+                            m.role ||
+                            m.position ||
+                            "—"}
+                        </div>
+                      </div>
+                      <StatusBadge
+                        status={
+                          m.status ||
+                          (m.isActive
+                            ? "Active"
+                            : m.isActive === false
+                              ? "Hidden"
+                              : null)
+                        }
+                      />
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </SectionCard>
 
-              {/* Open Jobs */}
+              {/* Jobs */}
               <SectionCard
                 title="Open Job Posts"
-                actionLabel="POST JOB →"
-                action={() => {}}
-                delay={540}
+                onViewAll={() => navigate("/jobs")}
+                delay={430}
+                loading={jobs === null}
               >
-                {JOBS.map((j, i) => (
-                  <div key={i} className="d-row-item">
+                {jobs?.length === 0 ? (
+                  <Empty msg="No jobs found." />
+                ) : (
+                  jobs?.slice(0, 4).map((j, i) => (
                     <div
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 9,
-                        flexShrink: 0,
-                        background: j.color + "18",
-                        border: `1.5px solid ${j.color}30`,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: j.color,
-                      }}
+                      key={j._id || i}
+                      className="row-item"
+                      style={{ borderColor: tok.rowBorder }}
                     >
-                      <Icon
-                        d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"
-                        size={13}
+                      <IconBox
+                        color={pc(i + 2)}
+                        iconPath={JOB_ICON}
+                        size={30}
                       />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontSize: 12.5,
-                          color: T.head,
-                          fontWeight: 600,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          transition: "color .3s",
-                        }}
-                      >
-                        {j.title}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          className="truncate"
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            color: tok.text,
+                          }}
+                        >
+                          {j.title || j.position || j.jobTitle || "Job Post"}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: tok.muted }}>
+                          {[
+                            j.department || j.dept || j.category,
+                            j.type || j.employmentType || j.jobType,
+                            fmtDate(j.createdAt),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </div>
                       </div>
-                      <div
-                        style={{
-                          fontSize: 11,
-                          color: T.text3,
-                          fontWeight: 500,
-                          transition: "color .3s",
-                        }}
-                      >
-                        {j.dept} · {j.type} · {j.posted}
-                      </div>
+                      {(j.applicants != null ||
+                        j.applications != null ||
+                        j.applicantCount != null) && (
+                        <div style={{ textAlign: "right", flexShrink: 0 }}>
+                          <span
+                            style={{
+                              fontFamily: "'Sora',sans-serif",
+                              fontSize: 13,
+                              fontWeight: 800,
+                              color: pc(i + 2),
+                            }}
+                          >
+                            {j.applicants ?? j.applications ?? j.applicantCount}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 9.5,
+                              color: tok.muted,
+                              marginLeft: 2,
+                            }}
+                          >
+                            apps
+                          </span>
+                        </div>
+                      )}
                     </div>
-                    <div
-                      style={{
-                        fontSize: 11.5,
-                        color: T.text3,
-                        flexShrink: 0,
-                        textAlign: "right",
-                        fontWeight: 500,
-                      }}
-                    >
-                      <span
-                        style={{
-                          color: j.color,
-                          fontWeight: 800,
-                          fontFamily: "'Plus Jakarta Sans',sans-serif",
-                          fontSize: 13,
-                        }}
-                      >
-                        {j.apps}
-                      </span>
-                      <span style={{ fontSize: 10.5, marginLeft: 2 }}>
-                        apps
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </SectionCard>
             </div>
           </div>
+
+          {/* ── ROW 2: News + Expertise ── */}
+          <div className="main-panels">
+            {/* News */}
+            <SectionCard
+              title="News & Events"
+              onViewAll={() => navigate("/news")}
+              delay={490}
+              loading={news === null}
+            >
+              {news?.length === 0 ? (
+                <Empty msg="No news found." />
+              ) : (
+                news?.slice(0, 5).map((n, i) => (
+                  <div
+                    key={n._id || i}
+                    className="row-item"
+                    style={{ borderColor: tok.rowBorder }}
+                  >
+                    <IconBox color={pc(i + 1)} iconPath={NEWS_ICON} size={30} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="truncate"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: tok.text,
+                        }}
+                      >
+                        {n.title || n.headline || "News"}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: tok.muted }}>
+                        {[
+                          n.category || n.type || n.tag,
+                          fmtDate(n.publishedAt || n.date || n.createdAt),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                    <StatusBadge
+                      status={
+                        n.isPublished === true
+                          ? "Published"
+                          : n.isPublished === false
+                            ? "Draft"
+                            : n.status || null
+                      }
+                    />
+                  </div>
+                ))
+              )}
+            </SectionCard>
+
+            {/* Expertise — description clamped, no overflow */}
+            <SectionCard
+              title="Expertise Areas"
+              onViewAll={() => navigate("/expertise")}
+              delay={550}
+              loading={expertise === null}
+            >
+              {expertise?.length === 0 ? (
+                <Empty msg="No expertise found." />
+              ) : (
+                expertise?.slice(0, 5).map((e, i) => (
+                  <div
+                    key={e._id || i}
+                    className="row-item"
+                    style={{
+                      borderColor: tok.rowBorder,
+                      alignItems: "flex-start",
+                      gap: 10,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: "50%",
+                        background: e.isActive ? "#10B981" : "#F59E0B",
+                        flexShrink: 0,
+                        marginTop: 5,
+                      }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="truncate"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: tok.text,
+                        }}
+                      >
+                        {e.title || e.name || "Expertise"}
+                      </div>
+                      {e.desc && (
+                        <div
+                          className="expertise-desc"
+                          style={{ color: tok.muted, marginTop: 2 }}
+                        >
+                          {e.desc}
+                        </div>
+                      )}
+                    </div>
+                    <StatusBadge status={e.isActive ? "Active" : "Hidden"} />
+                  </div>
+                ))
+              )}
+            </SectionCard>
+          </div>
+
+          {/* ── BOTTOM ROW: Solutions · Contacts · Locations ── */}
+          <div className="bottom-row">
+            {/* Solutions */}
+            <SectionCard
+              title="Solutions"
+              onViewAll={() => navigate("/solutions")}
+              delay={610}
+              loading={solutions === null}
+            >
+              {solutions?.length === 0 ? (
+                <Empty msg="No solutions found." />
+              ) : (
+                solutions?.slice(0, 4).map((s, i) => (
+                  <div
+                    key={s._id || i}
+                    className="row-item"
+                    style={{ borderColor: tok.rowBorder }}
+                  >
+                    <IconBox color={pc(i + 3)} iconPath={SOL_ICON} size={30} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="truncate"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: tok.text,
+                        }}
+                      >
+                        {s.title || s.name || "Solution"}
+                      </div>
+                      {(s.category || s.type) && (
+                        <div style={{ fontSize: 10.5, color: tok.muted }}>
+                          {s.category || s.type}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </SectionCard>
+
+            {/* Contacts */}
+            <SectionCard
+              title="Recent Contacts"
+              onViewAll={() => navigate("/contacts")}
+              delay={670}
+              loading={contacts === null}
+            >
+              {contacts?.length === 0 ? (
+                <Empty msg="No contacts found." />
+              ) : (
+                contacts?.slice(0, 4).map((c, i) => (
+                  <div
+                    key={c._id || i}
+                    className="row-item"
+                    style={{ borderColor: tok.rowBorder }}
+                  >
+                    <Avatar
+                      name={c.name || c.fullName || c.firstName || "?"}
+                      color={pc(i + 1)}
+                      size={28}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="truncate"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: tok.text,
+                        }}
+                      >
+                        {c.name ||
+                          c.fullName ||
+                          `${c.firstName || ""} ${c.lastName || ""}`.trim() ||
+                          "Contact"}
+                      </div>
+                      <div
+                        className="truncate"
+                        style={{ fontSize: 10.5, color: tok.muted }}
+                      >
+                        {c.email ||
+                          c.phone ||
+                          c.mobile ||
+                          c.organization ||
+                          c.company ||
+                          "—"}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </SectionCard>
+
+            {/* Locations */}
+            <SectionCard
+              title="Locations"
+              onViewAll={() => navigate("/locations")}
+              delay={730}
+              loading={locations === null}
+            >
+              {locations?.length === 0 ? (
+                <Empty msg="No locations found." />
+              ) : (
+                locations?.slice(0, 4).map((l, i) => (
+                  <div
+                    key={l._id || i}
+                    className="row-item"
+                    style={{ borderColor: tok.rowBorder }}
+                  >
+                    <IconBox color={pc(i + 5)} iconPath={LOC_ICON} size={30} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        className="truncate"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          color: tok.text,
+                        }}
+                      >
+                        {l.name ||
+                          l.title ||
+                          l.city ||
+                          l.locationName ||
+                          "Location"}
+                      </div>
+                      <div
+                        className="truncate"
+                        style={{ fontSize: 10.5, color: tok.muted }}
+                      >
+                        {[l.address || l.street, l.city, l.state, l.country]
+                          .filter(Boolean)
+                          .join(", ") || "—"}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </SectionCard>
+          </div>
         </div>
+        {/* end scroll-body */}
       </div>
     </>
   );

@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 
-// ── Constants ─────────────────────────────────────────────────────────────────
 const NEWS_CATS = [
   "Research",
   "Company News",
@@ -38,7 +37,6 @@ const EMPTY_NEWS = {
   body: "",
   date: new Date().toISOString().split("T")[0],
 };
-
 const EMPTY_EVENT = {
   title: "",
   type: "Conference",
@@ -48,9 +46,9 @@ const EMPTY_EVENT = {
   description: "",
   status: "Upcoming",
   imagePreview: null,
+  imageFile: null,
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 function str(val) {
   if (val == null) return "";
   if (typeof val === "string") return val;
@@ -84,7 +82,6 @@ function safeImageUrl(preview) {
   return preview;
 }
 
-// ── Design Tokens (Light Theme) ───────────────────────────────────────────────
 const T = {
   pageBg: "#f4f4f8",
   cardBg: "#ffffff",
@@ -106,12 +103,9 @@ const T = {
   shadowHov: "0 4px 12px rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,.10)",
 };
 
-// ── Global CSS ────────────────────────────────────────────────────────────────
 const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap');
-
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
   @keyframes fadeUp    { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
   @keyframes fadeIn    { from { opacity:0 } to { opacity:1 } }
   @keyframes scaleIn   { from { opacity:0; transform:scale(.96) translateY(8px) } to { opacity:1; transform:scale(1) translateY(0) } }
@@ -119,201 +113,46 @@ const CSS = `
   @keyframes slideDown { from { opacity:0; transform:translateY(-10px) } to { opacity:1; transform:translateY(0) } }
   @keyframes shimmer   { 0%,100% { opacity:.5 } 50% { opacity:.9 } }
   @keyframes toastIn   { from { opacity:0; transform:translateY(12px) scale(.96) } to { opacity:1; transform:translateY(0) scale(1) } }
-
   .n-page  { font-family: 'Instrument Sans', sans-serif; color: ${T.text1}; background: ${T.pageBg}; }
-
-  /* Cards */
-  .n-card {
-    background: ${T.cardBg};
-    border: 1.5px solid ${T.border};
-    border-radius: 16px;
-    box-shadow: ${T.shadow};
-    transition: border-color .22s, transform .22s, box-shadow .22s;
-  }
-  .n-card:hover {
-    border-color: #c8c8e0;
-    transform: translateY(-3px);
-    box-shadow: ${T.shadowHov};
-  }
-
-  /* Stat cards */
-  .n-stat-card {
-    background: #fff;
-    border: 1.5px solid ${T.border};
-    border-radius: 14px;
-    padding: 20px 18px 16px;
-    box-shadow: ${T.shadow};
-    transition: transform .2s, box-shadow .2s;
-    cursor: default;
-  }
+  .n-card { background: ${T.cardBg}; border: 1.5px solid ${T.border}; border-radius: 16px; box-shadow: ${T.shadow}; transition: border-color .22s, transform .22s, box-shadow .22s; }
+  .n-card:hover { border-color: #c8c8e0; transform: translateY(-3px); box-shadow: ${T.shadowHov}; }
+  .n-stat-card { background: #fff; border: 1.5px solid ${T.border}; border-radius: 14px; padding: 20px 18px 16px; box-shadow: ${T.shadow}; transition: transform .2s, box-shadow .2s; cursor: default; }
   .n-stat-card:hover { transform: translateY(-2px); box-shadow: ${T.shadowHov}; }
-
-  /* Buttons */
   .n-btn { transition: all .18s cubic-bezier(.4,0,.2,1); cursor: pointer; }
   .n-btn:hover:not(:disabled) { transform: translateY(-1px); }
   .n-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
   .n-btn:disabled { opacity: .55; cursor: not-allowed; }
-
-  .n-primary-btn {
-    background: ${T.accent};
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 22px;
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 13.5px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    box-shadow: 0 2px 8px rgba(79,124,255,.28);
-    transition: all .18s;
-  }
-  .n-primary-btn:hover:not(:disabled) {
-    background: ${T.accentHov};
-    box-shadow: 0 4px 16px rgba(79,124,255,.38);
-    transform: translateY(-1px);
-  }
+  .n-primary-btn { background: ${T.accent}; color: #fff; border: none; border-radius: 10px; padding: 10px 22px; font-family: 'Instrument Sans', sans-serif; font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 2px 8px rgba(79,124,255,.28); transition: all .18s; }
+  .n-primary-btn:hover:not(:disabled) { background: ${T.accentHov}; box-shadow: 0 4px 16px rgba(79,124,255,.38); transform: translateY(-1px); }
   .n-primary-btn.green { background: ${T.green}; box-shadow: 0 2px 8px rgba(34,197,94,.28); }
-  .n-primary-btn.green:hover:not(:disabled) { background: #16a34a; box-shadow: 0 4px 16px rgba(34,197,94,.38); }
+  .n-primary-btn.green:hover:not(:disabled) { background: #16a34a; }
   .n-primary-btn.purple { background: ${T.purple}; box-shadow: 0 2px 8px rgba(139,92,246,.28); }
-  .n-primary-btn.purple:hover:not(:disabled) { background: #7c3aed; box-shadow: 0 4px 16px rgba(139,92,246,.38); }
-
-  .n-ghost-btn {
-    background: #fff;
-    color: ${T.text2};
-    border: 1.5px solid ${T.border};
-    border-radius: 10px;
-    padding: 9px 20px;
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    transition: all .18s;
-  }
+  .n-primary-btn.purple:hover:not(:disabled) { background: #7c3aed; }
+  .n-ghost-btn { background: #fff; color: ${T.text2}; border: 1.5px solid ${T.border}; border-radius: 10px; padding: 9px 20px; font-family: 'Instrument Sans', sans-serif; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; transition: all .18s; }
   .n-ghost-btn:hover { border-color: #b0b0cc; color: ${T.text1}; background: #fafafe; }
-
-  .n-icon-btn {
-    background: #fff;
-    border: 1.5px solid ${T.border};
-    border-radius: 8px;
-    padding: 6px 13px;
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    color: ${T.text2};
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-    transition: all .18s;
-  }
+  .n-icon-btn { background: #fff; border: 1.5px solid ${T.border}; border-radius: 8px; padding: 6px 13px; font-family: 'Instrument Sans', sans-serif; font-size: 12px; font-weight: 600; color: ${T.text2}; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; transition: all .18s; }
   .n-icon-btn:hover { border-color: ${T.accent}; color: ${T.accent}; background: #f0f4ff; transform: translateY(-1px); }
-  .n-del-btn:hover  { border-color: ${T.red};    color: ${T.red};    background: #fff5f7; }
-
-  /* Tab */
-  .n-tab-switcher {
-    display: flex;
-    background: #eeeef6;
-    border-radius: 12px;
-    padding: 4px;
-    gap: 3px;
-  }
-  .n-tab-btn {
-    padding: 8px 20px;
-    border-radius: 9px;
-    border: none;
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all .2s;
-    white-space: nowrap;
-    background: transparent;
-    color: ${T.text2};
-  }
+  .n-del-btn:hover  { border-color: ${T.red}; color: ${T.red}; background: #fff5f7; }
+  .n-tab-switcher { display: flex; background: #eeeef6; border-radius: 12px; padding: 4px; gap: 3px; }
+  .n-tab-btn { padding: 8px 20px; border-radius: 9px; border: none; font-family: 'Instrument Sans', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s; white-space: nowrap; background: transparent; color: ${T.text2}; }
   .n-tab-btn.active { background: #fff; color: ${T.text1}; box-shadow: 0 1px 4px rgba(0,0,0,.10); }
-  .n-tab-btn:hover:not(.active) { color: ${T.text1}; }
-
-  /* Filter pills */
-  .n-filter-pill {
-    padding: 6px 16px;
-    border-radius: 999px;
-    border: 1.5px solid ${T.border};
-    background: #fff;
-    color: ${T.text2};
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all .18s;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
+  .n-filter-pill { padding: 6px 16px; border-radius: 999px; border: 1.5px solid ${T.border}; background: #fff; color: ${T.text2}; font-family: 'Instrument Sans', sans-serif; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .18s; white-space: nowrap; flex-shrink: 0; }
   .n-filter-pill:hover { border-color: ${T.accent}; color: ${T.accent}; }
   .n-filter-pill.active { border-color: ${T.accent}; color: ${T.accent}; background: #f0f4ff; }
-
-  /* Inputs */
-  .n-input {
-    background: ${T.inputBg};
-    border: 1.5px solid ${T.border};
-    border-radius: 10px;
-    color: ${T.text1};
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 14px;
-    padding: 10px 14px;
-    width: 100%;
-    transition: border-color .2s, box-shadow .2s;
-    outline: none;
-  }
+  .n-input { background: ${T.inputBg}; border: 1.5px solid ${T.border}; border-radius: 10px; color: ${T.text1}; font-family: 'Instrument Sans', sans-serif; font-size: 14px; padding: 10px 14px; width: 100%; transition: border-color .2s, box-shadow .2s; outline: none; }
   .n-input:focus { border-color: ${T.accent}; box-shadow: 0 0 0 3px rgba(79,124,255,.12); }
   .n-input::placeholder { color: #b0b0c8; }
-  select.n-input option { background: #fff; color: ${T.text1}; }
-  input[type=date].n-input::-webkit-calendar-picker-indicator,
-  input[type=time].n-input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .5; }
-
-  /* Status chips */
-  .n-status-chip {
-    padding: 7px 18px;
-    border-radius: 8px;
-    border: 1.5px solid ${T.border};
-    background: #fff;
-    font-family: 'Instrument Sans', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all .18s;
-    color: ${T.text2};
-  }
-
-  /* Skeleton */
+  .n-status-chip { padding: 7px 18px; border-radius: 8px; border: 1.5px solid ${T.border}; background: #fff; font-family: 'Instrument Sans', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .18s; color: ${T.text2}; }
   .n-skeleton { animation: shimmer 1.6s ease infinite; background: linear-gradient(90deg, #f0f0f6 25%, #e8e8f2 50%, #f0f0f6 75%); }
-
-  /* Overlays */
   .n-overlay  { animation: fadeIn .2s ease; }
   .n-modal    { animation: scaleIn .25s cubic-bezier(.34,1.4,.64,1); }
   .n-panel    { animation: slideDown .28s cubic-bezier(.4,0,.2,1); }
   .n-toast    { animation: toastIn .3s cubic-bezier(.34,1.4,.64,1); }
-
-  /* Image zoom */
   .n-img-zoom { transition: transform .4s ease; overflow: hidden; }
   .n-img-zoom:hover img { transform: scale(1.06); }
   .n-img-zoom img { transition: transform .4s ease; display: block; }
-
-  /* Read more */
-  .n-read-more { transition: color .15s; }
   .n-read-more:hover { color: ${T.accentHov} !important; }
-
-  /* Tag badge */
-  .n-tag { transition: background .15s; cursor: default; }
   .n-tag:hover { background: rgba(79,124,255,.14) !important; }
-
-  /* ── Grids ── */
   .n-stats-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
   .n-stats-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 28px; }
   .n-cards-grid   { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
@@ -322,34 +161,25 @@ const CSS = `
   .n-filter-row   { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; align-items: center; }
   .n-form-2col    { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   .n-tab-area     { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-
-  /* ── Responsive ── */
   @media (max-width: 900px) {
     .n-stats-grid-4 { grid-template-columns: repeat(2, 1fr) !important; }
     .n-stats-grid-3 { grid-template-columns: repeat(3, 1fr) !important; }
   }
   @media (max-width: 640px) {
-    .n-page          { padding: 18px 14px 80px !important; }
-    .n-stats-grid-4  { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; margin-bottom: 20px !important; }
-    .n-stats-grid-3  { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
-    .n-cards-grid    { grid-template-columns: 1fr !important; gap: 12px !important; }
-    .n-form-2col     { grid-template-columns: 1fr !important; }
-    .n-header-row    { flex-direction: column !important; align-items: flex-start !important; gap: 14px !important; margin-bottom: 22px !important; }
-    .n-tab-area      { width: 100% !important; }
-    .n-new-btn       { width: 100% !important; justify-content: center !important; }
-    .n-toolbar       { flex-direction: column !important; }
-    .n-toolbar > *   { width: 100% !important; }
-    .n-filter-row    { overflow-x: auto; padding-bottom: 4px; flex-wrap: nowrap !important; }
+    .n-page { padding: 18px 14px 80px !important; }
+    .n-stats-grid-4 { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+    .n-stats-grid-3 { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+    .n-cards-grid { grid-template-columns: 1fr !important; gap: 12px !important; }
+    .n-form-2col { grid-template-columns: 1fr !important; }
+    .n-header-row { flex-direction: column !important; align-items: flex-start !important; }
+    .n-tab-area { width: 100% !important; }
+    .n-new-btn { width: 100% !important; justify-content: center !important; }
+    .n-toolbar { flex-direction: column !important; }
+    .n-toolbar > * { width: 100% !important; }
+    .n-filter-row { overflow-x: auto; padding-bottom: 4px; flex-wrap: nowrap !important; }
     .n-filter-row::-webkit-scrollbar { display: none; }
-    .n-stat-card     { padding: 14px 12px !important; }
-  }
-  @media (max-width: 360px) {
-    .n-stats-grid-3 { grid-template-columns: repeat(2, 1fr) !important; }
-    .n-stats-grid-4 { grid-template-columns: repeat(2, 1fr) !important; }
   }
 `;
-
-// ── Sub-components ────────────────────────────────────────────────────────────
 
 function CategoryBadge({ label }) {
   const c = CAT_COLOR[label] || CAT_COLOR.General;
@@ -363,7 +193,6 @@ function CategoryBadge({ label }) {
         borderRadius: 999,
         fontSize: 11.5,
         fontWeight: 700,
-        letterSpacing: ".01em",
         background: c.bg,
         color: c.text,
         whiteSpace: "nowrap",
@@ -478,7 +307,6 @@ function Toast({ data }) {
         display: "flex",
         alignItems: "center",
         gap: 10,
-        color: T.text1,
         fontSize: 13.5,
         fontWeight: 600,
         boxShadow: "0 8px 32px rgba(0,0,0,.14)",
@@ -508,7 +336,7 @@ function Toast({ data }) {
   );
 }
 
-function ConfirmModal({ item, label = "title", onConfirm, onCancel }) {
+function ConfirmModal({ item, onConfirm, onCancel }) {
   if (!item) return null;
   return (
     <div
@@ -573,9 +401,9 @@ function ConfirmModal({ item, label = "title", onConfirm, onCancel }) {
           }}
         >
           <strong style={{ color: T.text1 }}>
-            {str(item[label] || item.title || item.name)}
+            {str(item.title || item.name)}
           </strong>{" "}
-          will be permanently removed and cannot be recovered.
+          will be permanently removed.
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
           <button onClick={onCancel} className="n-btn n-ghost-btn">
@@ -584,10 +412,7 @@ function ConfirmModal({ item, label = "title", onConfirm, onCancel }) {
           <button
             onClick={onConfirm}
             className="n-btn n-primary-btn"
-            style={{
-              background: T.red,
-              boxShadow: "0 2px 8px rgba(244,63,94,.28)",
-            }}
+            style={{ background: T.red }}
           >
             Delete
           </button>
@@ -603,7 +428,7 @@ function ImageUpload({ preview, onChange }) {
   function handle(file) {
     if (!file || !file.type.startsWith("image/")) return;
     const reader = new FileReader();
-    reader.onload = (e) => onChange(e.target.result);
+    reader.onload = (e) => onChange(e.target.result, file);
     reader.readAsDataURL(file);
   }
   return (
@@ -825,14 +650,10 @@ function SearchInput({ value, onChange, placeholder }) {
   );
 }
 
-// ════════════════════════════════════════════════════════════════════════
-//  MAIN COMPONENT
-// ════════════════════════════════════════════════════════════════════════
 export default function News() {
   const token = localStorage.getItem("token") || "";
   const [tab, setTab] = useState("news");
 
-  // ── News state ─────────────────────────────────────────────────────────
   const [posts, setPosts] = useState([]);
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsPanel, setNewsPanel] = useState(false);
@@ -844,7 +665,6 @@ export default function News() {
   const [newsSearch, setNewsSearch] = useState("");
   const [expandedId, setExpandedId] = useState(null);
 
-  // ── Events state ───────────────────────────────────────────────────────
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventPanel, setEventPanel] = useState(false);
@@ -862,23 +682,21 @@ export default function News() {
     setTimeout(() => setToast(null), 3200);
   }
 
-  // ── Fetch ──────────────────────────────────────────────────────────────
   async function fetchNews() {
     setNewsLoading(true);
     try {
-      const r = await fetch(getAPI("/api/news?limit=100&page=1"), {
+      const r = await fetch(getAPI("/api/news?limit=100&page=1&admin=true"), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const d = await r.json();
-      setPosts(
-        Array.isArray(d)
-          ? d
-          : Array.isArray(d.news)
-            ? d.news
-            : Array.isArray(d.data)
-              ? d.data
-              : [],
-      );
+      const raw = Array.isArray(d)
+        ? d
+        : Array.isArray(d.news)
+          ? d.news
+          : Array.isArray(d.data)
+            ? d.data
+            : [];
+      setPosts(raw.map((p) => ({ ...p, isActive: p.published })));
     } catch {
       setPosts([]);
     } finally {
@@ -889,7 +707,7 @@ export default function News() {
   async function fetchEvents() {
     setEventsLoading(true);
     try {
-      const r = await fetch(getAPI("/api/events?limit=100&page=1"), {
+      const r = await fetch(getAPI("/api/events?admin=true"), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const d = await r.json();
@@ -914,7 +732,6 @@ export default function News() {
     fetchEvents();
   }, []);
 
-  // ── News handlers ──────────────────────────────────────────────────────
   function openEditNews(post) {
     setNewsForm({
       title: str(post.title),
@@ -938,7 +755,6 @@ export default function News() {
       50,
     );
   }
-
   function closeNewsPanel() {
     setNewsPanel(false);
     setEditNewsId(null);
@@ -1002,7 +818,6 @@ export default function News() {
     }
   }
 
-  // ── Events handlers ────────────────────────────────────────────────────
   function openEditEvent(ev) {
     setEventForm({
       title: str(ev.title),
@@ -1015,6 +830,7 @@ export default function News() {
       description: str(ev.description),
       status: ev.isActive ? "Upcoming" : "Past",
       imagePreview: str(ev.imageUrl) || null,
+      imageFile: null,
     });
     setEditEventId(ev._id);
     setEventPanel(true);
@@ -1026,7 +842,6 @@ export default function News() {
       50,
     );
   }
-
   function closeEventPanel() {
     setEventPanel(false);
     setEditEventId(null);
@@ -1034,12 +849,8 @@ export default function News() {
   }
 
   async function saveEvent() {
-    if (!eventForm.title.trim()) {
-      showToast("Title is required", "error");
-      return;
-    }
-    if (!eventForm.date) {
-      showToast("Date is required", "error");
+    if (!eventForm.location.trim()) {
+      showToast("Location is required", "error");
       return;
     }
     setEventSaving(true);
@@ -1047,23 +858,30 @@ export default function News() {
       const url = editEventId
         ? getAPI(`/api/events/${editEventId}`)
         : getAPI("/api/events");
-      const payload = {
-        title: eventForm.title.trim(),
-        type: eventForm.type,
-        location: eventForm.location.trim(),
-        date: eventForm.date,
-        description: eventForm.description.trim(),
-        isActive: eventForm.status === "Upcoming",
-        imageUrl: safeImageUrl(eventForm.imagePreview),
-      };
-      if (eventForm.time?.trim()) payload.time = eventForm.time.trim();
+
+      const formData = new FormData();
+      formData.append("title", eventForm.title.trim());
+      formData.append("type", eventForm.type || "Conference");
+      formData.append("location", eventForm.location.trim());
+      const [month, day, year] = eventForm.date.includes("/")
+        ? eventForm.date.split("/")
+        : [null, null, null];
+      const dateVal = eventForm.date;
+      formData.append("date", dateVal);
+      formData.append("description", eventForm.description.trim());
+      formData.append("isActive", String(eventForm.status === "Upcoming"));
+      if (eventForm.time?.trim())
+        formData.append("time", eventForm.time.trim());
+      if (eventForm.imageFile) {
+        formData.append("image", eventForm.imageFile);
+      } else if (safeImageUrl(eventForm.imagePreview)) {
+        formData.append("imageUrl", safeImageUrl(eventForm.imagePreview));
+      }
+
       const r = await fetch(url, {
         method: editEventId ? "PUT" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
       });
       const d = await r.json();
       if (!r.ok) {
@@ -1073,8 +891,8 @@ export default function News() {
       showToast(editEventId ? "Event updated!" : "Event created!");
       closeEventPanel();
       fetchEvents();
-    } catch {
-      showToast("Network error", "error");
+    } catch (err) {
+      showToast("Network error: " + err.message, "error");
     } finally {
       setEventSaving(false);
     }
@@ -1096,7 +914,6 @@ export default function News() {
     }
   }
 
-  // ── Filtered data ──────────────────────────────────────────────────────
   const visibleNews = posts.filter((p) => {
     const q = newsSearch.toLowerCase();
     const matchQ =
@@ -1135,11 +952,9 @@ export default function News() {
     past: events.filter((e) => !e.isActive).length,
   };
 
-  // ── Render ─────────────────────────────────────────────────────────────
   return (
     <>
       <style>{CSS}</style>
-
       <div
         className="n-page"
         style={{
@@ -1150,7 +965,7 @@ export default function News() {
           overflowX: "hidden",
         }}
       >
-        {/* ── Page Header ── */}
+        {/* Header */}
         <div
           className="n-header-row"
           style={{ animation: "fadeUp .4s ease both" }}
@@ -1179,7 +994,6 @@ export default function News() {
               Manage publications, announcements and upcoming events
             </p>
           </div>
-
           <div
             className="n-tab-area"
             style={{ animation: "fadeUp .4s ease .06s both" }}
@@ -1226,10 +1040,9 @@ export default function News() {
           </div>
         </div>
 
-        {/* ══════════ NEWS TAB ══════════ */}
+        {/* ══ NEWS TAB ══ */}
         {tab === "news" && (
           <div style={{ animation: "fadeIn .25s ease" }}>
-            {/* Stats */}
             <div className="n-stats-grid-4">
               <StatCard
                 icon="📄"
@@ -1264,8 +1077,6 @@ export default function News() {
                 delay={180}
               />
             </div>
-
-            {/* Search + Filter */}
             <div
               className="n-toolbar"
               style={{ animation: "fadeUp .4s ease .2s both" }}
@@ -1276,7 +1087,6 @@ export default function News() {
                 placeholder="Search by title or author…"
               />
             </div>
-
             <div
               className="n-filter-row"
               style={{ animation: "fadeUp .4s ease .25s both" }}
@@ -1308,7 +1118,6 @@ export default function News() {
               ))}
             </div>
 
-            {/* News Form Panel */}
             {newsPanel && (
               <div
                 id="n-panel-top"
@@ -1322,7 +1131,6 @@ export default function News() {
                   boxShadow: "0 4px 20px rgba(0,0,0,.07)",
                 }}
               >
-                {/* Panel header */}
                 <div
                   style={{
                     display: "flex",
@@ -1384,9 +1192,7 @@ export default function News() {
                     ✕ Close
                   </button>
                 </div>
-
                 <div className="n-form-2col">
-                  {/* Title */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <FieldLabel label="Title" required />
                     <input
@@ -1398,8 +1204,6 @@ export default function News() {
                       }
                     />
                   </div>
-
-                  {/* Category */}
                   <div>
                     <FieldLabel label="Category" />
                     <select
@@ -1414,8 +1218,6 @@ export default function News() {
                       ))}
                     </select>
                   </div>
-
-                  {/* Tag */}
                   <div>
                     <FieldLabel label="Tag" />
                     <input
@@ -1427,8 +1229,6 @@ export default function News() {
                       }
                     />
                   </div>
-
-                  {/* Date */}
                   <div>
                     <FieldLabel label="Date" />
                     <input
@@ -1440,8 +1240,6 @@ export default function News() {
                       }
                     />
                   </div>
-
-                  {/* Status */}
                   <div>
                     <FieldLabel label="Status" />
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1478,8 +1276,6 @@ export default function News() {
                       ))}
                     </div>
                   </div>
-
-                  {/* Short Description */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <FieldLabel label="Short Description" />
                     <textarea
@@ -1492,8 +1288,6 @@ export default function News() {
                       }
                     />
                   </div>
-
-                  {/* Full Body */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <FieldLabel label="Full Body" required />
                     <textarea
@@ -1517,7 +1311,6 @@ export default function News() {
                     </div>
                   </div>
                 </div>
-
                 <div
                   style={{
                     display: "flex",
@@ -1550,7 +1343,6 @@ export default function News() {
               </div>
             )}
 
-            {/* Count */}
             <p
               style={{
                 fontSize: 13,
@@ -1565,7 +1357,6 @@ export default function News() {
               posts
             </p>
 
-            {/* Cards Grid */}
             {newsLoading ? (
               <div className="n-cards-grid">
                 {[1, 2, 3].map((i) => (
@@ -1602,7 +1393,6 @@ export default function News() {
                     post.author?.username ||
                     str(post.author);
                   const tag = str(post.tag);
-
                   return (
                     <div
                       key={post._id}
@@ -1615,7 +1405,6 @@ export default function News() {
                         animation: `fadeUp .35s ease ${i * 45}ms both`,
                       }}
                     >
-                      {/* Top row */}
                       <div
                         style={{
                           display: "flex",
@@ -1646,8 +1435,6 @@ export default function News() {
                           </button>
                         </div>
                       </div>
-
-                      {/* Title */}
                       <h3
                         style={{
                           fontFamily: "'Plus Jakarta Sans', sans-serif",
@@ -1660,8 +1447,6 @@ export default function News() {
                       >
                         {str(post.title)}
                       </h3>
-
-                      {/* Meta */}
                       <div
                         style={{
                           display: "flex",
@@ -1702,7 +1487,6 @@ export default function News() {
                         )}
                         {tag && (
                           <span
-                            className="n-tag"
                             style={{
                               fontSize: 11.5,
                               color: T.accent,
@@ -1727,8 +1511,6 @@ export default function News() {
                           </span>
                         )}
                       </div>
-
-                      {/* Description */}
                       {description && (
                         <>
                           <p
@@ -1768,8 +1550,6 @@ export default function News() {
                           )}
                         </>
                       )}
-
-                      {/* Bottom divider + date */}
                       <div
                         style={{
                           borderTop: `1px solid ${T.border}`,
@@ -1803,10 +1583,9 @@ export default function News() {
           </div>
         )}
 
-        {/* ══════════ EVENTS TAB ══════════ */}
+        {/* ══ EVENTS TAB ══ */}
         {tab === "events" && (
           <div style={{ animation: "fadeIn .25s ease" }}>
-            {/* Stats */}
             <div className="n-stats-grid-3">
               <StatCard
                 icon="📅"
@@ -1833,8 +1612,6 @@ export default function News() {
                 delay={120}
               />
             </div>
-
-            {/* Search + Filter */}
             <div
               className="n-toolbar"
               style={{ animation: "fadeUp .4s ease .2s both" }}
@@ -1845,7 +1622,6 @@ export default function News() {
                 placeholder="Search by title or location…"
               />
             </div>
-
             <div
               className="n-filter-row"
               style={{ animation: "fadeUp .4s ease .25s both" }}
@@ -1877,7 +1653,6 @@ export default function News() {
               ))}
             </div>
 
-            {/* Event Form Panel */}
             {eventPanel && (
               <div
                 id="n-event-panel-top"
@@ -1952,7 +1727,6 @@ export default function News() {
                     ✕ Close
                   </button>
                 </div>
-
                 <div className="n-form-2col">
                   <div style={{ gridColumn: "1/-1" }}>
                     <FieldLabel label="Event Title" required />
@@ -2070,45 +1844,58 @@ export default function News() {
                     <FieldLabel label="Event Banner Image" />
                     <ImageUpload
                       preview={eventForm.imagePreview}
-                      onChange={(p) =>
-                        setEventForm((f) => ({ ...f, imagePreview: p }))
+                      onChange={(preview, file) =>
+                        setEventForm((f) => ({
+                          ...f,
+                          imagePreview: preview,
+                          imageFile: file,
+                        }))
                       }
                     />
-                    {eventForm.imagePreview?.startsWith("data:") && (
+                    {eventForm.imageFile && (
                       <p
                         style={{
                           fontSize: 11.5,
-                          color: T.amber,
+                          color: T.green,
                           marginTop: 7,
                           display: "flex",
                           alignItems: "center",
                           gap: 5,
-                          fontWeight: 500,
+                          fontWeight: 600,
                         }}
                       >
-                        ⚠️ Preview only — paste a hosted URL below to save
-                        permanently.
+                        ✓ Image ready to upload to Cloudinary
                       </p>
                     )}
-                    <input
-                      className="n-input"
-                      style={{ marginTop: 10 }}
-                      placeholder="Or paste an image URL (https://…)"
-                      value={
-                        eventForm.imagePreview?.startsWith("data:")
-                          ? ""
-                          : eventForm.imagePreview || ""
-                      }
-                      onChange={(e) =>
-                        setEventForm((f) => ({
-                          ...f,
-                          imagePreview: e.target.value,
-                        }))
-                      }
-                    />
+                    {!eventForm.imageFile && (
+                      <>
+                        <p
+                          style={{
+                            fontSize: 11.5,
+                            color: T.text3,
+                            marginTop: 7,
+                            fontWeight: 500,
+                          }}
+                        >
+                          Or paste an image URL:
+                        </p>
+                        <input
+                          className="n-input"
+                          style={{ marginTop: 6 }}
+                          placeholder="https://…"
+                          value={safeImageUrl(eventForm.imagePreview)}
+                          onChange={(e) =>
+                            setEventForm((f) => ({
+                              ...f,
+                              imagePreview: e.target.value,
+                              imageFile: null,
+                            }))
+                          }
+                        />
+                      </>
+                    )}
                   </div>
                 </div>
-
                 <div
                   style={{
                     display: "flex",
@@ -2141,7 +1928,6 @@ export default function News() {
               </div>
             )}
 
-            {/* Count */}
             <p
               style={{
                 fontSize: 13,
@@ -2156,7 +1942,6 @@ export default function News() {
               events
             </p>
 
-            {/* Events Grid */}
             {eventsLoading ? (
               <div className="n-cards-grid">
                 {[1, 2, 3].map((i) => (
@@ -2186,7 +1971,6 @@ export default function News() {
                   const imgUrl = str(ev.imageUrl);
                   const location = str(ev.location);
                   const description = str(ev.description);
-
                   return (
                     <div
                       key={ev._id}
@@ -2199,7 +1983,6 @@ export default function News() {
                         animation: `fadeUp .35s ease ${i * 45}ms both`,
                       }}
                     >
-                      {/* Image banner */}
                       {imgUrl ? (
                         <div
                           className="n-img-zoom"
@@ -2218,19 +2001,18 @@ export default function News() {
                       ) : (
                         <div
                           style={{
-                            height: 80,
-                            background: `linear-gradient(135deg, #dbeafe 0%, #ede9fe 100%)`,
+                            height: 100,
+                            background:
+                              "linear-gradient(135deg, #0f2240 0%, #1a3a6b 60%, #3a9eaf 100%)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            fontSize: 28,
-                            color: T.accent,
+                            fontSize: 36,
                           }}
                         >
                           📅
                         </div>
                       )}
-
                       <div
                         style={{
                           padding: "18px 20px 20px",
@@ -2240,7 +2022,6 @@ export default function News() {
                           flex: 1,
                         }}
                       >
-                        {/* Top row */}
                         <div
                           style={{
                             display: "flex",
@@ -2288,8 +2069,6 @@ export default function News() {
                             </button>
                           </div>
                         </div>
-
-                        {/* Title */}
                         <h3
                           style={{
                             fontFamily: "'Plus Jakarta Sans', sans-serif",
@@ -2302,8 +2081,6 @@ export default function News() {
                         >
                           {str(ev.title)}
                         </h3>
-
-                        {/* Meta */}
                         <div
                           style={{
                             display: "flex",
@@ -2347,8 +2124,6 @@ export default function News() {
                             </span>
                           )}
                         </div>
-
-                        {/* Description */}
                         {description && (
                           <p
                             style={{
@@ -2365,8 +2140,6 @@ export default function News() {
                             {description}
                           </p>
                         )}
-
-                        {/* Footer */}
                         <div
                           style={{
                             borderTop: `1px solid ${T.border}`,
@@ -2402,7 +2175,6 @@ export default function News() {
         )}
       </div>
 
-      {/* ── Modals & Toast ── */}
       <ConfirmModal
         item={deleteNewsItem}
         onConfirm={confirmDeleteNews}
