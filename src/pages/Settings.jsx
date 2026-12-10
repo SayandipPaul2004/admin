@@ -426,6 +426,16 @@ export default function Settings() {
   const [toast, setToast] = useState(null);
   const toastTimer = useRef();
   const logoRef = useRef();
+  const tabsRef = useRef();
+
+  // Keep the active pill centered when the tab row scrolls (mobile)
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }, [activeTab]);
 
   const showToast = (msg, type = "success") => {
     clearTimeout(toastTimer.current);
@@ -574,8 +584,8 @@ export default function Settings() {
         </div>
       </header>
 
-      {/* Tabs */}
-      <div className="se-tabs" role="tablist">
+      {/* Tabs (pills) */}
+      <div className="se-tabs" role="tablist" ref={tabsRef}>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -608,15 +618,59 @@ export default function Settings() {
             </div>
 
             <Card
-              title="Organization info"
-              desc="Shown across your website and in emails."
+              title="Branding"
+              desc="How your organization appears across the platform."
             >
               <div className="se-card-body">
+                <div className="se-logo">
+                  <div className="se-logo-tile">
+                    {profile.logo ? (
+                      <img src={profile.logo} alt="Organization logo" />
+                    ) : (
+                      <span>{initials}</span>
+                    )}
+                  </div>
+                  <div className="se-logo-actions">
+                    <button
+                      className="se-btn se-btn-soft"
+                      onClick={() => logoRef.current?.click()}
+                    >
+                      <CameraIcon />{" "}
+                      {profile.logo ? "Change logo" : "Upload logo"}
+                    </button>
+                    {profile.logo && (
+                      <button
+                        className="se-btn se-btn-ghost"
+                        onClick={() => setProf("logo")(null)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <input
+                      ref={logoRef}
+                      type="file"
+                      accept="image/png,image/svg+xml,image/jpeg,image/webp"
+                      hidden
+                      onChange={onLogo}
+                    />
+                  </div>
+                  <p className="se-hint se-logo-hint">
+                    PNG or SVG, up to 2 MB.
+                  </p>
+                </div>
                 <Field
                   label="Organization name"
                   value={profile.orgName}
                   onChange={setProf("orgName")}
                 />
+              </div>
+            </Card>
+
+            <Card
+              title="Contact details"
+              desc="Used for emails and public contact info."
+            >
+              <div className="se-card-body">
                 <div className="se-two">
                   <Field
                     label="Admin email"
@@ -626,62 +680,37 @@ export default function Settings() {
                   />
                   <Field
                     label="Phone"
+                    type="tel"
                     value={profile.phone}
                     onChange={setProf("phone")}
                   />
                 </div>
                 <Field
                   label="Website"
+                  type="url"
                   value={profile.website}
                   onChange={setProf("website")}
                 />
-                <div className="se-field">
-                  <label>Bio / description</label>
-                  <textarea
-                    className="se-input se-textarea"
-                    rows={3}
-                    value={profile.bio}
-                    onChange={(e) => setProf("bio")(e.target.value)}
-                  />
-                </div>
               </div>
             </Card>
 
             <Card
-              title="Organization logo"
-              desc="PNG or SVG, up to 2 MB. Recommended 200×200."
+              title="About"
+              desc="A short description shown on your website."
             >
-              <div className="se-card-body se-logo">
-                <div className="se-logo-tile">
-                  {profile.logo ? (
-                    <img src={profile.logo} alt="Organization logo" />
-                  ) : (
-                    <span>{initials}</span>
-                  )}
-                </div>
-                <div className="se-logo-actions">
-                  <button
-                    className="se-btn se-btn-soft"
-                    onClick={() => logoRef.current?.click()}
-                  >
-                    <CameraIcon />{" "}
-                    {profile.logo ? "Change logo" : "Upload logo"}
-                  </button>
-                  {profile.logo && (
-                    <button
-                      className="se-btn se-btn-ghost"
-                      onClick={() => setProf("logo")(null)}
-                    >
-                      Remove
-                    </button>
-                  )}
-                  <input
-                    ref={logoRef}
-                    type="file"
-                    accept="image/png,image/svg+xml,image/jpeg,image/webp"
-                    hidden
-                    onChange={onLogo}
+              <div className="se-card-body">
+                <div className="se-field">
+                  <label>Bio / description</label>
+                  <textarea
+                    className="se-input se-textarea"
+                    rows={4}
+                    maxLength={300}
+                    value={profile.bio}
+                    onChange={(e) => setProf("bio")(e.target.value)}
                   />
+                  <span className="se-hint se-count">
+                    {profile.bio.length}/300
+                  </span>
                 </div>
               </div>
             </Card>
@@ -904,15 +933,15 @@ html, body, #root { min-height: 100%; }
 .se-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .se-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
 .se-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
-/* Tabs (segmented, same as the list/card switch) */
-.se-tabs { display: inline-flex; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 22px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* Tabs (pills) */
+.se-tabs { display: flex; gap: 8px; margin-bottom: 22px; padding: 2px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .se-tabs::-webkit-scrollbar { display: none; }
-.se-tabs button { height: 38px; padding: 0 18px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+.se-tabs button { flex-shrink: 0; height: 38px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; scroll-snap-align: center; transition: background .2s, color .2s, border-color .2s; }
 .se-tabs button:hover:not(.on) { background: var(--hover); color: var(--ink); }
-.se-tabs button.on { background: var(--solid); color: var(--on-solid); }
-.se-tabs button.is-danger:not(.on) { color: #DC2626; }
+.se-tabs button.on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.se-tabs button.is-danger:not(.on) { color: #DC2626; border-color: rgba(239,68,68,.3); }
 .se-tabs button.is-danger:hover:not(.on) { background: rgba(239,68,68,.1); }
-.se-tabs button.is-danger.on { background: #EF4444; color: #fff; }
+.se-tabs button.is-danger.on { background: #EF4444; border-color: #EF4444; color: #fff; }
 .se-tabs button:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
 .se-content { max-width: 880px; animation: seRise .35s cubic-bezier(.2,.7,.2,1) both; }
 /* Buttons */
@@ -930,10 +959,10 @@ html, body, #root { min-height: 100%; }
 .se-btn-danger:hover:not(:disabled) { background: #EF4444; color: #fff; }
 .se-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
 .se-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
-/* Stats (compact, static) */
+/* Stats */
 .se-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 .se-stat { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 18px; min-width: 190px; }
-.se-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.se-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c); flex-shrink: 0; }
 .se-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .se-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
 .se-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
@@ -977,11 +1006,13 @@ html, body, #root { min-height: 100%; }
 .se-eye:hover { color: var(--ink); background: var(--soft); }
 .se-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
 .se-hint { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.se-count { text-align: right; }
 /* Logo */
-.se-logo { flex-direction: row; align-items: center; gap: 20px; flex-wrap: wrap; }
+.se-logo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .se-logo-tile { width: 72px; height: 72px; border-radius: 20px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; font-size: 24px; font-weight: 700; overflow: hidden; box-shadow: 0 0 0 1px var(--line); flex-shrink: 0; }
 .se-logo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .se-logo-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.se-logo-hint { width: 100%; margin: -4px 0 0; }
 /* Password */
 .se-strength { display: flex; align-items: center; gap: 12px; margin-top: -4px; }
 .se-bars { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -1059,15 +1090,24 @@ html, body, #root { min-height: 100%; }
   .se-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: 150px; }
   .se-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
   .se-title { font-size: 21px; } .se-subtitle { display: none; }
-  .se-tabs { display: flex; width: 100%; margin-bottom: 18px; }
-  .se-tabs button { padding: 0 14px; flex-shrink: 0; }
-  .se-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .se-stat { min-width: 0; padding: 10px 12px; gap: 8px; border-radius: 14px; } .se-stat-ic { display: none; } .se-stat-label { font-size: 11.5px; } .se-stat-val { font-size: 20px; }
+  .se-tabs { margin: 0 calc(var(--pad-x) * -1) 18px; padding: 2px var(--pad-x); scroll-padding-inline: var(--pad-x);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .se-tabs button { height: 40px; padding: 0 16px; }
+  .se-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .se-stat { flex-direction: column; align-items: flex-start; min-width: 0; padding: 12px; gap: 10px; border-radius: 16px; }
+  .se-stat-ic { display: grid; width: 30px; height: 30px; border-radius: 10px; }
+  .se-stat-ic svg { width: 15px; height: 15px; }
+  .se-stat-text { gap: 2px; }
+  .se-stat-label { font-size: 11.5px; }
+  .se-stat-val { font-size: 20px; }
   .se-card { border-radius: 18px; }
   .se-card-head { padding: 16px 18px 12px; }
   .se-card-body { padding: 18px; }
   .se-row { padding: 14px 18px; gap: 14px; }
   .se-two { grid-template-columns: 1fr; }
+  .se-card-body > .se-two { gap: 18px; }
+  .se-input { font-size: 16px; }
   .se-banner { margin: 0 18px 18px; }
   .se-savebar { padding: 0 10px 12px; }
   .se-savebar-inner { padding: 10px 10px 10px 16px; gap: 10px; }

@@ -16,135 +16,95 @@ const LOC_API = () => getAPI("/api/locations");
 const getToken = () => localStorage.getItem("token") || "";
 
 /* ───────────── Location artwork (shown when there is no photo) ───────────── */
+const Art = ({ children }) => (
+  <svg
+    viewBox="0 0 48 48"
+    aria-hidden="true"
+    style={{ width: "100%", height: "100%", display: "block" }}
+  >
+    <ellipse cx="24" cy="44" rx="17" ry="2.5" fill="#0F172A" opacity=".14" />
+    {children}
+  </svg>
+);
+
 const ICONS = {
   pin: (
-    <svg
-      viewBox="0 0 40 48"
-      fill="none"
-      style={{ width: "100%", height: "100%" }}
-    >
-      <ellipse cx="20" cy="45" rx="8" ry="3" fill="rgba(79,70,229,0.15)" />
-      <circle cx="20" cy="18" r="16" fill="#4F46E5" />
-      <circle cx="20" cy="18" r="9" fill="white" fillOpacity=".15" />
-      <circle cx="20" cy="18" r="5" fill="white" fillOpacity=".9" />
-      <line
-        x1="20"
-        y1="34"
-        x2="20"
-        y2="43"
-        stroke="#4F46E5"
-        strokeWidth="3"
+    <Art>
+      <path
+        d="M24 3C15.7 3 9 9.6 9 17.8 9 28.5 24 44 24 44s15-15.5 15-26.2C39 9.6 32.3 3 24 3z"
+        fill="#EA4335"
+      />
+      <path
+        d="M24 3c8.3 0 15 6.6 15 14.8C39 28.5 24 44 24 44z"
+        fill="#C5221F"
+      />
+      <circle cx="24" cy="18" r="6.5" fill="#fff" />
+      <path
+        d="M14 15c1-4 4-6.8 8-7.5"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity=".55"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
-    </svg>
+    </Art>
   ),
   building: (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      style={{ width: "100%", height: "100%" }}
-    >
-      <rect
-        x="8"
-        y="10"
-        width="32"
-        height="34"
-        rx="3"
-        fill="#4F46E5"
-        opacity=".15"
+    <Art>
+      <path d="M10 8h20v36H10z" fill="#5B7FA8" />
+      <path d="M30 14l9 4v26h-9z" fill="#3F5D80" />
+      <path d="M8 5h24v4H8z" fill="#2F4764" />
+      <path
+        d="M13 12h5v5h-5zM22 12h5v5h-5zM13 20h5v5h-5zM22 20h5v5h-5zM13 28h5v5h-5zM22 28h5v5h-5z"
+        fill="#CDE7FF"
       />
-      <rect
-        x="10"
-        y="12"
-        width="28"
-        height="30"
-        rx="2"
-        fill="#4F46E5"
-        opacity=".25"
-      />
-      <rect x="14" y="16" width="6" height="6" rx="1" fill="#818cf8" />
-      <rect x="28" y="16" width="6" height="6" rx="1" fill="#818cf8" />
-      <rect x="14" y="26" width="6" height="6" rx="1" fill="#818cf8" />
-      <rect x="28" y="26" width="6" height="6" rx="1" fill="#818cf8" />
-      <rect x="19" y="34" width="10" height="8" rx="1" fill="#818cf8" />
-      <rect
-        x="18"
-        y="6"
-        width="12"
-        height="8"
-        rx="2"
-        fill="#4F46E5"
-        opacity=".6"
-      />
-    </svg>
+      <path d="M33 21l3 1.3v4L33 25zM33 29l3 1.3v4L33 33z" fill="#A9CBEA" />
+      <path d="M16 36h8v8h-8z" fill="#22344A" />
+      <path d="M20 36v8" stroke="#8FB6DC" strokeWidth="1" />
+    </Art>
   ),
   office: (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      style={{ width: "100%", height: "100%" }}
-    >
-      <rect
-        x="6"
-        y="14"
-        width="36"
-        height="26"
-        rx="3"
-        fill="#4F46E5"
-        opacity=".12"
+    <Art>
+      <path d="M6 18h36v26H6z" fill="#E9D8BC" />
+      <path d="M4 13h40v6H4z" fill="#B5653B" />
+      <path d="M14 7h20v6H14z" fill="#9A5230" />
+      <path
+        d="M10 23h7v6h-7zM20.5 23h7v6h-7zM31 23h7v6h-7zM10 33h7v6h-7zM31 33h7v6h-7z"
+        fill="#4A90C2"
       />
-      <rect
-        x="8"
-        y="16"
-        width="32"
-        height="22"
-        rx="2"
-        fill="#4F46E5"
-        opacity=".2"
+      <path
+        d="M10 23h7l-7 5zM20.5 23h7l-7 5zM31 23h7l-7 5zM10 33h7l-7 5zM31 33h7l-7 5z"
+        fill="#A8D4F0"
       />
-      <rect x="13" y="21" width="5" height="5" rx="1" fill="#818cf8" />
-      <rect x="22" y="21" width="5" height="5" rx="1" fill="#818cf8" />
-      <rect x="30" y="21" width="5" height="5" rx="1" fill="#818cf8" />
-      <rect x="13" y="30" width="5" height="5" rx="1" fill="#818cf8" />
-      <rect x="22" y="30" width="5" height="5" rx="1" fill="#818cf8" />
-      <rect x="30" y="30" width="5" height="5" rx="1" fill="#818cf8" />
-      <rect
-        x="12"
-        y="10"
-        width="24"
-        height="8"
-        rx="2"
-        fill="#4F46E5"
-        opacity=".45"
-      />
-    </svg>
+      <path d="M20 33h8v11h-8z" fill="#6B4A32" />
+      <circle cx="26" cy="39" r="1" fill="#F5C84B" />
+    </Art>
   ),
   lab: (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      style={{ width: "100%", height: "100%" }}
-    >
+    <Art>
       <path
-        d="M18 8v16L9 36a5 5 0 004.5 7h21A5 5 0 0039 36L30 24V8"
-        stroke="#4F46E5"
-        strokeWidth="2.5"
-        strokeLinecap="round"
+        d="M18 7h12v13l10 18c2 3.2-.3 6-3.5 6h-25C8.3 44 6 41.2 8 38l10-18z"
+        fill="#DDF1FA"
+        stroke="#4B7F99"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
-      <line
-        x1="15"
-        y1="8"
-        x2="33"
-        y2="8"
-        stroke="#4F46E5"
-        strokeWidth="2.5"
+      <path
+        d="M13.5 30h21L39 38.5c1.1 2.1-.2 3.8-2.5 3.8h-25c-2.3 0-3.6-1.7-2.5-3.8z"
+        fill="#14B8A6"
+      />
+      <path d="M16 5h16v4H16z" fill="#4B7F99" />
+      <circle cx="19" cy="36" r="2.3" fill="#fff" opacity=".8" />
+      <circle cx="28" cy="34" r="1.4" fill="#fff" opacity=".8" />
+      <circle cx="26" cy="25" r="1.8" fill="#14B8A6" />
+      <path
+        d="M21 12v9l-5 9"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="18" cy="34" r="2.5" fill="#818cf8" opacity=".8" />
-      <circle cx="26" cy="38" r="1.5" fill="#818cf8" opacity=".6" />
-      <circle cx="32" cy="34" r="2" fill="#818cf8" opacity=".7" />
-    </svg>
+    </Art>
   ),
 };
 
@@ -247,49 +207,154 @@ const PauseIcon = ({ size = 18 }) => (
   </Icon>
 );
 
+const MoreIcon = () => (
+  <Icon size={18}>
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+  </Icon>
+);
+const PhoneIcon = () => (
+  <Icon size={14}>
+    <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />
+  </Icon>
+);
+const MailIcon = () => (
+  <Icon size={14}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M4 7.5l8 6 8-6" />
+  </Icon>
+);
+const StarIcon = () => (
+  <Icon size={14}>
+    <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7l-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z" />
+  </Icon>
+);
+
+/* ───────────── "⋯" menu ───────────── */
+function CardMenu({ loc, onEdit, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const run = (fn) => () => {
+    setOpen(false);
+    fn(loc);
+  };
+
+  return (
+    <div className="lc-menu-wrap" ref={ref}>
+      <button
+        type="button"
+        className="lc-kebab"
+        aria-label={`Actions for ${loc.city}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreIcon />
+      </button>
+      {open && (
+        <div className="lc-menu" role="menu">
+          <button type="button" role="menuitem" onClick={run(onEdit)}>
+            <EditIcon /> Edit
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="danger"
+            onClick={run(onDelete)}
+          >
+            <TrashIcon /> Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ───────────── Location card ───────────── */
 function LocationCard({ loc, index, onEdit, onDelete }) {
+  const [brokenSrc, setBrokenSrc] = useState(null);
+  const showImage = !!loc.image && brokenSrc !== loc.image;
+
   return (
     <article
-      className={`lc-card ${loc.isHQ ? "is-hq" : ""}`}
+      className={`lc-card ${loc.isHQ ? "is-hq" : ""} ${loc.status === "Inactive" ? "is-off" : ""}`}
       style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
     >
-      <div className={`lc-media ${loc.image ? "has-img" : ""}`}>
-        {loc.image ? (
-          <img src={loc.image} alt={loc.city} />
-        ) : (
-          <div className="lc-art">{ICONS[loc.icon] || ICONS.pin}</div>
-        )}
-        <div className="lc-badges">
-          {loc.isHQ ? <span className="lc-hq">Headquarters</span> : <span />}
-          <span className={`lc-status ${STATUS_CLASS[loc.status] || "st-off"}`}>
-            <span className="lc-dot" />
-            {loc.status}
-          </span>
+      <div className="lc-card-head">
+        <div className="lc-avatar">
+          <span>{ICONS[loc.icon] || ICONS.pin}</span>
         </div>
+        <div className="lc-head-text">
+          <h3 className="lc-city">{loc.city}</h3>
+          <p className="lc-state">{loc.state}</p>
+        </div>
+        <CardMenu loc={loc} onEdit={onEdit} onDelete={onDelete} />
       </div>
 
+      {showImage && (
+        <div className="lc-media">
+          <img
+            src={loc.image}
+            alt={loc.city}
+            onError={() => setBrokenSrc(loc.image)}
+          />
+        </div>
+      )}
+
       <div className="lc-body">
-        <h3 className="lc-city">{loc.city}</h3>
-        <p className="lc-state">
-          <PinIcon />
-          {loc.state}
-        </p>
         <p className="lc-tag">
           {loc.tagline || <span className="lc-muted">No description</span>}
         </p>
+        {(loc.address || loc.phone || loc.email) && (
+          <ul className="lc-info">
+            {loc.address && (
+              <li>
+                <PinIcon />
+                <span>{loc.address}</span>
+              </li>
+            )}
+            {loc.phone && (
+              <li>
+                <PhoneIcon />
+                <a href={`tel:${loc.phone.replace(/\s+/g, "")}`}>{loc.phone}</a>
+              </li>
+            )}
+            {loc.email && (
+              <li>
+                <MailIcon />
+                <a href={`mailto:${loc.email}`}>{loc.email}</a>
+              </li>
+            )}
+          </ul>
+        )}
       </div>
 
-      <div className="lc-actions">
-        <button
-          className="lc-btn lc-btn-soft lc-grow"
-          onClick={() => onEdit(loc)}
-        >
-          <EditIcon /> Edit
-        </button>
-        <button className="lc-btn lc-btn-danger" onClick={() => onDelete(loc)}>
-          <TrashIcon /> Delete
-        </button>
+      <div className="lc-meta">
+        <span className={`lc-status ${STATUS_CLASS[loc.status] || "st-off"}`}>
+          <span className="lc-dot" />
+          {loc.status}
+        </span>
+        {loc.isHQ && (
+          <span className="lc-hq">
+            <StarIcon /> Headquarters
+          </span>
+        )}
       </div>
     </article>
   );
@@ -347,6 +412,18 @@ function ConfirmModal({ target, onConfirm, onClose, loading }) {
   );
 }
 
+function Heading({ icon, title, hint }) {
+  return (
+    <div className="lc-head">
+      <span className="lc-head-ic">{icon}</span>
+      <div>
+        <h3>{title}</h3>
+        {hint && <p>{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
 /* ───────────── Add / Edit drawer ───────────── */
 function Drawer({ open, onClose, onSave, initial }) {
   const [form, setForm] = useState(EMPTY);
@@ -379,6 +456,11 @@ function Drawer({ open, onClose, onSave, initial }) {
   const handleImage = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setErrs((er) => ({ ...er, image: "Photo must be 5 MB or smaller." }));
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => set("image")(ev.target.result);
     reader.readAsDataURL(file);
@@ -443,8 +525,12 @@ function Drawer({ open, onClose, onSave, initial }) {
 
         <div className="lc-drawer-body">
           {/* Photo */}
-          <div className="lc-field">
-            <label>Location photo</label>
+          <div className="lc-section">
+            <Heading
+              icon={<ImageIcon />}
+              title="Location photo"
+              hint="Wide (16:9) photos fit best."
+            />
             {form.image ? (
               <div className="lc-photo">
                 <img src={form.image} alt="Preview" />
@@ -485,11 +571,16 @@ function Drawer({ open, onClose, onSave, initial }) {
               hidden
               onChange={handleImage}
             />
+            {errs.image && <span className="lc-error">{errs.image}</span>}
           </div>
 
           {/* Icon style */}
-          <div className="lc-field">
-            <label>Icon style</label>
+          <div className="lc-section">
+            <Heading
+              icon={<StarIcon />}
+              title="Icon style"
+              hint="Shown beside the city name on the card."
+            />
             <div className="lc-icons">
               {ICON_OPTIONS.map((ic) => (
                 <button
@@ -503,14 +594,11 @@ function Drawer({ open, onClose, onSave, initial }) {
                 </button>
               ))}
             </div>
-            <small className="lc-hint">
-              Shown on the card when there is no photo.
-            </small>
           </div>
 
           {/* Details */}
           <div className="lc-section">
-            <h4>Location details</h4>
+            <Heading icon={<PinIcon size={20} />} title="Location details" />
             <div className="lc-two">
               <div className="lc-field">
                 <label>
@@ -520,7 +608,7 @@ function Drawer({ open, onClose, onSave, initial }) {
                   className={`lc-input ${errs.city ? "has-error" : ""}`}
                   value={form.city}
                   onChange={text("city")}
-                  placeholder="e.g. Kolkata"
+                  placeholder="Enter city or area name"
                 />
                 {errs.city && <span className="lc-error">{errs.city}</span>}
               </div>
@@ -532,7 +620,7 @@ function Drawer({ open, onClose, onSave, initial }) {
                   className={`lc-input ${errs.state ? "has-error" : ""}`}
                   value={form.state}
                   onChange={text("state")}
-                  placeholder="e.g. West Bengal"
+                  placeholder="Enter state name"
                 />
                 {errs.state && <span className="lc-error">{errs.state}</span>}
               </div>
@@ -543,7 +631,7 @@ function Drawer({ open, onClose, onSave, initial }) {
                 className="lc-input"
                 value={form.tagline}
                 onChange={text("tagline")}
-                placeholder="e.g. Headquarters – Strategic Hub"
+                placeholder="Enter a short line about this location"
               />
             </div>
             <div className="lc-field">
@@ -552,22 +640,23 @@ function Drawer({ open, onClose, onSave, initial }) {
                 className="lc-input"
                 value={form.address}
                 onChange={text("address")}
-                placeholder="123, Park Street, Kolkata"
+                placeholder="Building, street, area and PIN code"
               />
             </div>
           </div>
 
           {/* Contact */}
           <div className="lc-section">
-            <h4>Contact (optional)</h4>
+            <Heading icon={<PhoneIcon />} title="Contact" hint="Optional" />
             <div className="lc-two">
               <div className="lc-field">
                 <label>Phone</label>
                 <input
                   className="lc-input"
+                  type="tel"
                   value={form.phone}
                   onChange={text("phone")}
-                  placeholder="+91 00000 00000"
+                  placeholder="Enter office phone number"
                 />
               </div>
               <div className="lc-field">
@@ -577,15 +666,15 @@ function Drawer({ open, onClose, onSave, initial }) {
                   type="email"
                   value={form.email}
                   onChange={text("email")}
-                  placeholder="kolkata@accelia.com"
+                  placeholder="Enter office email address"
                 />
               </div>
             </div>
           </div>
 
           {/* Status */}
-          <div className="lc-field">
-            <label>Status</label>
+          <div className="lc-section">
+            <Heading icon={<CheckCircleIcon size={20} />} title="Status" />
             <div className="lc-pills">
               {STATUS_OPTIONS.map((s) => (
                 <button
@@ -822,7 +911,10 @@ export default function Locations() {
           </p>
         </div>
         <button className="lc-btn lc-btn-primary lc-add" onClick={openAdd}>
-          <PlusIcon /> Add location
+          <span className="lc-add-ic">
+            <PlusIcon />
+          </span>
+          Add location
         </button>
       </header>
 
@@ -1013,7 +1105,8 @@ html, body, #root { min-height: 100%; }
 .lc-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
 .lc-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
 .lc-btn-primary:active:not(:disabled) { transform: scale(.98); }
-.lc-add { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; flex-shrink: 0; }
+.lc-add { height: 48px; padding: 0 20px 0 6px; gap: 10px; font-size: 14px; border-radius: 999px; flex-shrink: 0; }
+.lc-add-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.18); }
 .lc-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
 .lc-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 .lc-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
@@ -1026,11 +1119,11 @@ html, body, #root { min-height: 100%; }
 .lc-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
 .lc-link:hover { text-decoration: underline; }
 /* Stats */
-.lc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
+.lc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
 .lc-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s; }
 .lc-stat:hover { border-color: var(--ink-3); }
 .lc-stat.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-.lc-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.lc-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c); flex-shrink: 0; }
 .lc-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .lc-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
 .lc-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
@@ -1056,36 +1149,49 @@ html, body, #root { min-height: 100%; }
 .lc-count { font-size: 13px; color: var(--ink-3); font-weight: 500; }
 .lc-count strong { color: var(--ink-2); }
 /* Grid + cards */
-.lc-grid { display: grid; grid-template-columns: repeat(auto-fill, 340px); justify-content: start; gap: 20px; align-items: stretch; }
-.lc-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px 10px 18px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .2s; animation: lcRise .45s cubic-bezier(.2,.7,.2,1) both; }
-.lc-card:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
-.lc-card.is-hq { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
-.lc-media { position: relative; height: 150px; border-radius: 14px; overflow: hidden; background: var(--soft); display: grid; place-items: center; }
-.lc-card.is-hq .lc-media:not(.has-img) { background: var(--brand-tint); }
-.lc-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s ease; }
-.lc-card:hover .lc-media img { transform: scale(1.04); }
-.lc-media.has-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(15,23,42,.28), transparent 45%); pointer-events: none; }
-.lc-art { width: 64px; height: 64px; transition: transform .3s ease; }
-.lc-card:hover .lc-art { transform: scale(1.08); }
-.lc-badges { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; justify-content: space-between; z-index: 1; pointer-events: none; }
-.lc-hq { font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--brand); color: #fff; box-shadow: 0 4px 10px -2px rgba(79,70,229,.5); }
-.lc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--card); box-shadow: 0 2px 8px -2px rgba(15,23,42,.25); }
+.lc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 340px)); justify-content: start; gap: 20px; align-items: stretch; }
+.lc-card { position: relative; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 14px; transition: box-shadow .25s ease, border-color .25s ease; animation: lcRise .45s cubic-bezier(.2,.7,.2,1) backwards; }
+.lc-card:hover { border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
+.lc-card:has(.lc-menu) { z-index: 6; }
+.lc-card.is-hq { border-color: color-mix(in srgb, var(--brand) 55%, var(--line)); }
+.lc-card.is-off .lc-avatar, .lc-card.is-off .lc-head-text, .lc-card.is-off .lc-media, .lc-card.is-off .lc-body { opacity: .6; }
+.lc-card-head { display: flex; align-items: center; gap: 12px; }
+.lc-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-tint); display: grid; place-items: center; flex-shrink: 0; }
+.lc-avatar > span { width: 24px; height: 24px; display: block; }
+.lc-head-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lc-city { font-size: 16px; font-weight: 800; letter-spacing: -0.005em; line-height: 1.3; color: var(--ink); }
+.lc-state { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-top: 2px; }
+.lc-media { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--soft); flex-shrink: 0; }
+.lc-media img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.lc-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lc-tag { font-size: 13.5px; line-height: 1.6; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lc-muted { color: var(--ink-3); font-style: italic; font-size: 13px; }
+.lc-info { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.lc-info li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.5; font-weight: 500; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.lc-info li > span, .lc-info li > a { min-width: 0; }
+.lc-info svg { color: var(--ink-3); flex-shrink: 0; margin-top: 2px; }
+.lc-info a { color: inherit; text-decoration: none; }
+.lc-info a:hover { color: var(--ink); text-decoration: underline; }
+.lc-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+.lc-status, .lc-hq { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lc-hq { color: var(--brand); }
 .lc-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .st-active { color: #15803D; } .st-soon { color: #B45309; } .st-off { color: var(--ink-2); }
-.lc-body { flex: 1; padding: 0 12px; display: flex; flex-direction: column; gap: 6px; }
-.lc-city { font-size: 17px; font-weight: 700; letter-spacing: -0.005em; line-height: 1.3; color: var(--ink); }
-.lc-state { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.lc-state svg { color: var(--ink-3); }
-.lc-tag { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lc-muted { color: var(--ink-3); font-style: italic; font-size: 13px; }
-.lc-actions { display: flex; gap: 8px; padding-top: 14px; margin: 0 12px; border-top: 1px solid var(--line-2); }
-.lc-actions .lc-btn { height: 38px; font-size: 13px; border-radius: 10px; }
+/* "⋯" menu */
+.lc-menu-wrap { position: relative; flex-shrink: 0; margin-right: -6px; }
+.lc-kebab { width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
+.lc-kebab:hover, .lc-kebab[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
+.lc-kebab:focus-visible, .lc-menu button:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.lc-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 160px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.35); z-index: 40; animation: lcFade .12s ease both; }
+.lc-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 10px; border: 0; background: transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; }
+.lc-menu button:hover { background: var(--soft); color: var(--ink); }
+.lc-menu button.danger { color: #EF4444; }
+.lc-menu button.danger:hover { background: rgba(239,68,68,.1); }
 .lc-add-card { min-height: 280px; border-radius: 20px; border: 1.5px dashed var(--line); background: transparent; color: var(--ink-3); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: border-color .2s, color .2s, background .2s; animation: lcRise .45s ease both; }
 .lc-add-card span { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; }
 .lc-add-card:hover { border-color: var(--ink-3); background: var(--card); color: var(--ink); }
 /* States */
-.lc-skel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px 10px 18px; display: flex; flex-direction: column; gap: 12px; }
-.lc-skel > :not(:first-child) { margin-left: 12px; margin-right: 12px; }
+.lc-skel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .lc-shimmer { background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%); background-size: 200% 100%; animation: lcShimmer 1.4s infinite; border-radius: 10px; }
 .lc-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 20px; background: var(--card); border: 1px dashed var(--line); border-radius: 22px; }
 .lc-empty-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 16px; }
@@ -1138,7 +1244,7 @@ html, body, #root { min-height: 100%; }
 .lc-drop-icon { width: 48px; height: 48px; border-radius: 14px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 6px; }
 .lc-drop strong { font-size: 14px; color: var(--ink); font-weight: 700; }
 .lc-drop small { font-size: 12.5px; font-weight: 500; }
-.lc-photo { position: relative; height: 160px; border-radius: 16px; overflow: hidden; }
+.lc-photo { position: relative; aspect-ratio: 16 / 9; flex-shrink: 0; border-radius: 16px; overflow: hidden; }
 .lc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lc-photo-actions { position: absolute; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; gap: 10px; opacity: 0; transition: opacity .2s; }
 .lc-photo:hover .lc-photo-actions, .lc-photo:focus-within .lc-photo-actions { opacity: 1; }
@@ -1164,6 +1270,39 @@ html, body, #root { min-height: 100%; }
 .lc-switch.on { background: var(--solid); }
 .lc-switch span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
 .lc-switch.on span { transform: translateX(20px); }
+/* Drawer form */
+.lc-btn { border-radius: 999px; }
+.lc-drawer { width: min(580px, 100vw); height: 100dvh; }
+.lc-drawer-head { background: var(--card); align-items: center; }
+.lc-drawer-head h2 { font-size: 23px; font-weight: 800; }
+.lc-close { border-radius: 50%; width: 40px; height: 40px; }
+.lc-drawer-body { background: var(--bg); gap: 14px; padding: 18px 22px; overscroll-behavior: contain; }
+.lc-drawer-body > * { flex-shrink: 0; }
+.lc-section { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; gap: 16px; }
+.lc-head { display: flex; align-items: center; gap: 12px; }
+.lc-head-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--brand-tint); color: var(--brand); }
+.lc-head-ic svg { width: 20px; height: 20px; }
+.lc-head h3 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; color: var(--ink); }
+.lc-head p { font-size: 12.5px; font-weight: 500; color: var(--ink-2); margin-top: 2px; }
+.lc-field label { font-size: 14px; font-weight: 700; }
+.lc-input { height: 50px; border-radius: 14px; font-size: 16px; }
+.lc-input::placeholder { font-size: 14px; }
+.lc-section .lc-input { background: var(--hover); }
+.lc-section .lc-input:focus { background: var(--card); }
+.lc-drop { aspect-ratio: 16 / 9; justify-content: center; gap: 6px; padding: 12px; }
+.lc-drop-icon { width: 54px; height: 54px; border-radius: 50%; background: var(--brand-tint); color: var(--brand); }
+.lc-drop strong { font-size: 16px; font-weight: 800; }
+.lc-chip { border-radius: 999px; height: 40px; padding: 0 18px; }
+.lc-icons { gap: 10px; }
+.lc-icons button { gap: 8px; padding: 14px 4px 12px; border-radius: 18px; font-size: 13px; font-weight: 700; color: var(--ink-2); min-width: 0; }
+.lc-icons button.on { border: 2px solid var(--brand); background: var(--brand-tint); color: var(--ink); padding: 13.5px 3.5px 11.5px; }
+.lc-icons-art { width: 44px; height: 44px; }
+.lc-pills button { height: 46px; border-radius: 999px; min-width: 0; font-weight: 700; }
+.lc-switch-row { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+.lc-switch-row strong { font-size: 16px; font-weight: 800; }
+.lc-drawer-foot { background: var(--card); padding: 14px 22px max(16px, env(safe-area-inset-bottom)); }
+.lc-drawer-foot .lc-btn { height: 52px; font-size: 15px; font-weight: 700; min-width: 0; }
+.lc-avatar > span { width: 28px; height: 28px; }
 /* Dark mode */
 :root[data-theme="dark"] .lc-page, :root[data-theme="dark"] .lc-overlay, :root[data-theme="dark"] .lc-drawer {
   --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373; --line: #2C2C2C; --line-2: #242424;
@@ -1171,10 +1310,9 @@ html, body, #root { min-height: 100%; }
   --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
   --solid: #F2F2F2; --on-solid: #0A0A0A; --modal-foot: #111111;
 }
-:root[data-theme="dark"] .lc-btn-primary, :root[data-theme="dark"] .lc-hq { background: #6366F1; }
+:root[data-theme="dark"] .lc-btn-primary { background: #6366F1; }
+:root[data-theme="dark"] .lc-avatar { background: var(--soft); }
 :root[data-theme="dark"] .lc-btn-primary:hover:not(:disabled) { background: #5558E6; }
-:root[data-theme="dark"] .lc-btn-danger { background: rgba(239,68,68,.12); }
-:root[data-theme="dark"] .lc-btn-danger:hover:not(:disabled) { background: #EF4444; }
 :root[data-theme="dark"] .lc-toast { background: #262626; }
 :root[data-theme="dark"] .lc-overlay, :root[data-theme="dark"] .lc-scrim { background: rgba(0,0,0,.65); }
 :root[data-theme="dark"] .lc-card:hover { box-shadow: 0 16px 32px -20px rgba(0,0,0,.8); }
@@ -1192,29 +1330,44 @@ html, body, #root { min-height: 100%; }
 @keyframes lcToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes lcShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 /* Responsive */
-@media (max-width: 1024px) { .lc-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 1024px) { .lc-page { --pad-x: 24px; --pad-t: 28px; } .lc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  .lc-page { --pad-x: 14px; --pad-t: 16px; }
-  .lc-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
-  .lc-title { font-size: 21px; } .lc-subtitle { display: none; }
-  .lc-add { height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
-  .lc-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
-  .lc-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; } .lc-stat-ic { display: none; } .lc-stat-label { font-size: 11.5px; } .lc-stat-val { font-size: 20px; }
-  .lc-search { height: 48px; border-radius: 14px; }
-  .lc-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad-x) * -1); padding: 2px var(--pad-x) 6px; scrollbar-width: none; }
-  .lc-chips::-webkit-scrollbar { display: none; }
-  .lc-grid { grid-template-columns: 1fr; gap: 14px; }
-  .lc-card { border-radius: 18px; }
-  .lc-add-card { min-height: 120px; }
-  .lc-countrow { flex-direction: column; align-items: flex-start; }
+  .lc-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .lc-header { flex-wrap: wrap; gap: 10px; padding-top: 14px; padding-bottom: 12px; margin-bottom: 14px; }
+  .lc-title { font-size: 21px; font-weight: 800; } .lc-subtitle { display: none; }
+  .lc-add { height: 42px; padding: 0 16px 0 5px; gap: 8px; font-size: 13px; margin-left: auto; }
+  .lc-add-ic { width: 32px; height: 32px; }
+  .lc-stats { gap: 8px; margin-bottom: 14px; }
+  .lc-stat { padding: 10px; gap: 10px; border-radius: 14px; }
+  .lc-stat-ic { width: 34px; height: 34px; border-radius: 50%; }
+  .lc-stat-label { font-size: 11.5px; } .lc-stat-val { font-size: 19px; font-weight: 800; }
+  .lc-toolbar { gap: 10px; margin-bottom: 10px; }
+  .lc-search { height: 46px; border-radius: 14px; }
+  .lc-chips { gap: 6px; }
+  .lc-chips button { height: 34px; font-size: 12.5px; gap: 6px; padding: 0 6px 0 12px; }
+  .lc-countrow { min-height: 0; margin-bottom: 12px; }
+  .lc-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .lc-card { padding: 14px; border-radius: 16px; }
+  .lc-add-card { min-height: 52px; flex-direction: row; border-radius: 14px; gap: 8px; }
+  .lc-add-card span { width: 28px; height: 28px; border-radius: 9px; }
   .lc-overlay { align-items: flex-end; padding: 0; }
   .lc-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: lcSheet; }
   .lc-modal-head, .lc-modal-body, .lc-modal-foot { padding-left: 20px; padding-right: 20px; }
   .lc-modal-foot .lc-btn { flex: 1; }
-  .lc-drawer { width: 100vw; }
-  .lc-drawer-head, .lc-drawer-body, .lc-drawer-foot { padding-left: 18px; padding-right: 18px; }
+  .lc-drawer { width: 100vw; height: 100dvh; }
+  .lc-drawer-head, .lc-drawer-body, .lc-drawer-foot { padding-left: 14px; padding-right: 14px; }
   .lc-two { grid-template-columns: 1fr; }
+  .lc-drawer-body { padding-top: 12px; padding-bottom: 12px; gap: 12px; }
+  .lc-section, .lc-switch-row { padding: 14px; border-radius: 18px; }
+  .lc-icons { gap: 6px; }
+  .lc-icons-art { width: 38px; height: 38px; }
+  .lc-pills { gap: 6px; }
   .lc-pills button { font-size: 12px; gap: 5px; padding: 0 4px; }
+}
+@media (max-width: 380px) {
+  .lc-icons { grid-template-columns: repeat(2, 1fr); }
+  .lc-pills button { font-size: 11.5px; }
+  .lc-pills .lc-dot { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lc-page *, .lc-overlay *, .lc-drawer *, .lc-scrim { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 `;

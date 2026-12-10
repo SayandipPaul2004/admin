@@ -757,7 +757,10 @@ export default function AdminExpertise() {
             className="ex-btn ex-btn-primary ex-add"
             onClick={() => setShowAdd(true)}
           >
-            <PlusIcon /> Add expertise
+            <span className="ex-add-ic">
+              <PlusIcon />
+            </span>
+            Add expertise
           </button>
         </div>
       </header>
@@ -1013,6 +1016,8 @@ html, body, #root { min-height: 100%; }
 .ex-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
 .ex-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
 
+.ex-add-ic { display: contents; }
+
 /* Stats (compact, clickable filters) */
 .ex-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
 .ex-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s; }
@@ -1195,28 +1200,78 @@ html, body, #root { min-height: 100%; }
   .ex-preview { padding: 0; width: 46px; }
 }
 @media (max-width: 640px) {
-  .ex-page { --pad-x: 14px; --pad-t: 16px; }
-  .ex-header { flex-direction: column; align-items: stretch; gap: 12px; padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
-  .ex-title { font-size: 21px; }
+  .ex-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Header: bold title, compact controls */
+  .ex-header { flex-direction: column; align-items: stretch; gap: 12px; padding-top: 14px; padding-bottom: 12px; margin-bottom: 14px; }
+  .ex-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
   .ex-subtitle { display: none; }
-  .ex-header-right { justify-content: space-between; }
-  .ex-add { flex: 1; }
-  .ex-stats { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-  .ex-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; }
+  .ex-header-right { gap: 8px; }
+  .ex-view { height: 40px; padding: 3px; border-radius: 12px; }
+  .ex-view button { width: 34px; border-radius: 9px; }
+  .ex-preview { width: 40px; height: 40px; border-radius: 12px; }
+  /* "Add expertise": floating pill above the bottom nav */
+  .ex-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg); }
+  .ex-add { position: fixed; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); height: 48px; padding: 0 20px 0 6px; gap: 10px; font-size: 14px; border-radius: 999px; box-shadow: 0 10px 24px -6px rgba(79,70,229,.5); }
+  .ex-btn-primary.ex-add:hover:not(:disabled), .ex-btn-primary.ex-add:active:not(:disabled) { transform: none; }
+  .ex-add-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.18); }
+  .ex-page:has(.ex-menu) .ex-add { visibility: hidden; }
+
+  /* Stats and toolbar */
+  .ex-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .ex-stat { justify-content: center; text-align: center; padding: 9px 8px; border-radius: 12px; }
   .ex-stat-ic { display: none; }
+  .ex-stat-text { align-items: center; }
   .ex-stat-label { font-size: 11.5px; }
-  .ex-stat-val { font-size: 20px; }
-  .ex-toolbar { flex-direction: column; gap: 10px; }
-  .ex-search { height: 48px; border-radius: 14px; flex: none; }
-  .ex-sort { width: 100%; height: 46px; border-radius: 14px; }
-  .ex-grid { grid-template-columns: 1fr; gap: 14px; }
-  .ex-card { padding: 18px; border-radius: 18px; }
-  .ex-row { padding: 12px; border-radius: 14px; }
+  .ex-stat-val { font-size: 19px; font-weight: 800; }
+  .ex-toolbar { flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .ex-search { height: 44px; border-radius: 12px; flex: none; gap: 10px; padding: 0 14px; }
+  .ex-sort { width: 100%; height: 42px; border-radius: 12px; }
+  .ex-count { font-size: 12px; margin-bottom: 12px; }
+
+  /* Cards: avatar, title and actions on one line */
+  .ex-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ex-card { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 10px; padding: 14px; border-radius: 16px; }
+  .ex-card:hover { transform: none; }
+  .ex-card-head, .ex-card-body { display: contents; }
+  .ex-card .ex-monogram { grid-area: 1 / 1; }
+  .ex-card .ex-card-title { grid-area: 1 / 2; margin: 0; overflow-wrap: anywhere; }
+  .ex-head-right { grid-area: 1 / 3; margin: 0 -6px 0 0; }
+  .ex-card-desc { grid-area: 2 / 1 / 3 / -1; font-size: 13px; line-height: 1.55; -webkit-line-clamp: 2; }
+  .ex-meta { grid-area: 3 / 1 / 4 / -1; padding-top: 10px; }
+  .ex-card.is-hidden .ex-card-title, .ex-card.is-hidden .ex-card-desc { opacity: .6; }
+  .ex-card-title { font-size: 15.5px; font-weight: 800; }
+  .ex-monogram, .ex-monogram-sm { width: 42px; height: 42px; border-radius: 50%; font-size: 17px; font-weight: 800; background: var(--brand-tint); color: var(--brand); box-shadow: none; }
+  .ex-status, .ex-meta-item { font-size: 12px; }
+  .ex-kebab { opacity: 1; width: 32px; }
+  .ex-grip { width: 24px; }
+
+  /* "+ Add" placeholder: slim row instead of a tall box */
+  .ex-card-add { flex-direction: row; min-height: 0; height: 52px; padding: 0 16px; gap: 10px; border-radius: 14px; }
+  .ex-card-add-ic { width: 28px; height: 28px; border-radius: 9px; margin: 0; }
+  .ex-card-add strong { font-size: 13.5px; }
+  .ex-card-add > span:last-child { display: none; }
+  .ex-add-row { height: 52px; border-radius: 14px; }
+
+  /* List view: tidy two-line rows */
+  .ex-row { display: grid; grid-template-columns: auto 42px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 2px; padding: 12px; border-radius: 14px; }
+  .ex-row > .ex-grip { grid-area: 1 / 1 / 3 / 2; }
+  .ex-row > .ex-monogram { grid-area: 1 / 2 / 3 / 3; }
+  .ex-row-main { grid-area: 1 / 3; min-width: 0; }
+  .ex-row > .ex-status { grid-area: 2 / 3; }
+  .ex-row > .ex-menu-wrap { grid-area: 1 / 4 / 3 / 5; }
+
+  /* Modals open as bottom sheets */
   .ex-overlay { align-items: flex-end; padding: 0; }
   .ex-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: exSheet; }
   .ex-two { grid-template-columns: 1fr; }
   .ex-modal-head, .ex-modal-body, .ex-modal-foot { padding-left: 20px; padding-right: 20px; }
   .ex-modal-foot .ex-btn { flex: 1; }
+}
+@media (max-width: 640px) {
+  :root[data-theme="dark"] .ex-page .ex-monogram { background: var(--soft); }
+  :root[data-theme="dark"] .ex-page .ex-card:not(.is-hidden) .ex-monogram,
+  :root[data-theme="dark"] .ex-page .ex-row:not(.is-hidden) .ex-monogram { color: var(--ink); }
 }
 @media (max-width: 380px) {
   .ex-stat-val { font-size: 18px; }
