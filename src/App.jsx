@@ -15,7 +15,6 @@ import News from "./pages/News";
 import Solutions from "./pages/Solutions";
 import Settings from "./pages/Settings";
 import Team from "./pages/Team";
-import Trails from "./pages/Trails";
 import Sidebar from "./components/layout/Sidebar";
 import Locations from "./pages/Locations";
 import Analytics from "./pages/Analytics";
@@ -26,7 +25,6 @@ import Gallery from "./pages/Gallery";
 
 const PAGE_ROUTES = {
   dashboard: "/dashboard",
-  trials: "/trails",
   solutions: "/solutions",
   analytics: "/analytics",
   appointments: "/appointments",
@@ -119,7 +117,6 @@ export default function App() {
 
         <Route element={<ProtectedLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/trails" element={<Trails />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/news" element={<News />} />
           <Route path="/solutions" element={<Solutions />} />
