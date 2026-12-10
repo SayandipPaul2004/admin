@@ -43,10 +43,7 @@ const Icons = {
 const navSections = [
   {
     label: "Main Menu",
-    items: [
-      { id: "dashboard", label: "Dashboard", icon: Icons.dashboard },
-      { id: "trials", label: "Clinical Trials", icon: Icons.trials },
-    ],
+    items: [{ id: "dashboard", label: "Dashboard", icon: Icons.dashboard }],
   },
   {
     label: "Content",

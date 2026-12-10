@@ -21,13 +21,6 @@ const EMPTY_FORM = {
   status: "Active",
 };
 
-const TYPE_CLASS = {
-  "Full-time": "dp-blue",
-  "Part-time": "dp-violet",
-  Contract: "dp-amber",
-  Internship: "dp-green",
-};
-
 const APP_STATUS = {
   new: { label: "New", cls: "a-new" },
   reviewing: { label: "Reviewing", cls: "a-reviewing" },
@@ -50,10 +43,11 @@ const tintFor = (name = "") => {
   for (let i = 0; i < name.length; i++) h += name.charCodeAt(i);
   return AVATAR_TINTS[h % AVATAR_TINTS.length];
 };
+const TITLES = /^(mr|mrs|ms|miss|mx|dr|prof|sri|shri|smt)\.?$/i;
 const initials = (name) =>
   name
     ?.split(" ")
-    .filter(Boolean)
+    .filter((w) => w && !TITLES.test(w))
     .map((w) => w[0])
     .join("")
     .slice(0, 2)
@@ -67,6 +61,28 @@ const fmtDate = (iso, opts) => {
     "en-IN",
     opts || { day: "numeric", month: "short", year: "numeric" },
   );
+};
+
+// "Today" / "Yesterday" / "26 Nov 2026"
+const fmtDay = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d)) return "—";
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const diff = Math.round((start(new Date()) - start(d)) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return fmtDate(iso);
+};
+const fmtTime = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 };
 
 const hasCV = (app) => !!(app?.cv?.filename || app?.cv?.size);
@@ -117,29 +133,38 @@ const TrashIcon = ({ size = 15 }) => (
     <path d="M10 11v6M14 11v6" />
   </Icon>
 );
-const BuildingIcon = () => (
-  <Icon size={15}>
-    <rect x="4" y="3" width="16" height="18" rx="2" />
-    <path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" />
+const PhoneIcon = ({ size = 14 }) => (
+  <Icon size={size}>
+    <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z" />
   </Icon>
 );
-const PinIcon = () => (
-  <Icon size={15}>
-    <path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" />
-    <circle cx="12" cy="10" r="2.5" />
+const CalendarIcon = ({ size = 14 }) => (
+  <Icon size={size}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
   </Icon>
 );
-const ClockIcon = ({ size = 15 }) => (
+const ClockIcon = ({ size = 14 }) => (
   <Icon size={size}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
   </Icon>
 );
-const UsersIcon = ({ size = 15 }) => (
+const LinkedInIcon = ({ size = 16 }) => (
   <Icon size={size}>
-    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+    <rect x="3" y="3" width="18" height="18" rx="4" />
+    <path d="M8 11v5M8 8v.01M12 16v-5M12 13a2 2 0 014 0v3" />
+  </Icon>
+);
+const ExternalIcon = ({ size = 15 }) => (
+  <Icon size={size}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
+  </Icon>
+);
+const EyeIcon = ({ size = 15 }) => (
+  <Icon size={size}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
   </Icon>
 );
 const MailIcon = ({ size = 16 }) => (
@@ -559,67 +584,53 @@ function CVPanel({ appId, filename, token, onClose, onError }) {
   );
 }
 
-/* ───────────── Job card ───────────── */
-function JobCard({ job, index, onEdit, onDelete }) {
+/* ───────────── Job card (minimal) ───────────── */
+function JobCard({ job, index, onEdit, onDelete, onViewApps }) {
   const active = !!job.isActive;
+  const count = job.applications || 0;
+  const meta = [job.dept, job.location, job.type].filter(Boolean);
+
   return (
     <article
       className={`jb-card ${active ? "" : "is-off"}`}
       style={{ animationDelay: `${Math.min(index, 12) * 45}ms` }}
     >
       <div className="jb-card-top">
-        <span className={`jb-dept ${TYPE_CLASS[job.type] || "dp-blue"}`}>
-          {job.type}
-        </span>
-        <div className="jb-head-right">
-          <span className={`jb-status ${active ? "st-on" : "st-off"}`}>
-            <span className="jb-dot" />
-            {active ? "Active" : "Closed"}
-          </span>
-          <RowMenu
-            label={job.title}
-            onEdit={() => onEdit(job)}
-            onDelete={() => onDelete(job._id)}
-          />
-        </div>
-      </div>
-
-      <div className="jb-card-body">
-        <h3 className="jb-job-title">{job.title}</h3>
-        {job.description && <p className="jb-desc">{job.description}</p>}
-      </div>
-
-      <div className="jb-meta">
-        <div className="jb-meta-grid">
-          <div className="jb-meta-item">
-            <BuildingIcon />
-            <span>{job.dept}</span>
-          </div>
-          <div className="jb-meta-item">
-            <PinIcon />
-            <span>{job.location}</span>
-          </div>
-          {job.experience && (
-            <div className="jb-meta-item">
-              <ClockIcon />
-              <span>{job.experience}</span>
-            </div>
-          )}
-          {job.salary && (
-            <div className="jb-meta-item">
-              <strong>₹</strong>
-              <span>{job.salary}</span>
-            </div>
-          )}
-          {job.applications > 0 && (
-            <div className="jb-meta-item">
-              <UsersIcon />
-              <span>
-                <strong>{job.applications}</strong> applied
+        <div className="jb-card-head">
+          <h3 className="jb-job-title">{job.title}</h3>
+          <p className="jb-job-sub">
+            {meta.map((m, i) => (
+              <span key={i} className="jb-sub-item">
+                {i > 0 && <span className="jb-sep" />}
+                {m}
               </span>
-            </div>
-          )}
+            ))}
+          </p>
         </div>
+        <RowMenu
+          label={job.title}
+          onEdit={() => onEdit(job)}
+          onDelete={() => onDelete(job._id)}
+        />
+      </div>
+
+      <div className="jb-card-foot">
+        <button
+          type="button"
+          className="jb-applicants"
+          onClick={() => onViewApps(job._id)}
+          disabled={!count}
+          aria-label={`View ${count} applicants for ${job.title}`}
+        >
+          <span className="jb-applicants-n">{count}</span>
+          <span className="jb-applicants-l">
+            {count === 1 ? "applicant" : "applicants"}
+          </span>
+        </button>
+        <span className={`jb-status ${active ? "st-on" : "st-off"}`}>
+          <span className="jb-dot" />
+          {active ? "Active" : "Closed"}
+        </span>
       </div>
     </article>
   );
@@ -641,26 +652,46 @@ function AppCard({ app, index, selected, onClick }) {
       className={`jb-app ${app.status === "new" ? "is-new" : ""} ${selected ? "is-selected" : ""}`}
       style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
     >
-      <div className="jb-app-head">
-        <Avatar name={app.name} size={52} />
+      <div className="jb-app-main">
+        <Avatar name={app.name} size={48} />
         <div className="jb-app-id">
           <h3>{app.name}</h3>
-          <p>{app.email}</p>
+          <p className="jb-app-role">{app.job?.title || "Unknown job"}</p>
         </div>
-        <span className="jb-time">
-          {fmtDate(app.createdAt, { day: "numeric", month: "short" })}
-        </span>
+        <AppBadge status={app.status} />
       </div>
-      <div className="jb-meta">
-        <div className="jb-meta-item">
-          <BriefcaseIcon size={15} />
-          <span>{app.job?.title || "Unknown job"}</span>
+
+      <div className="jb-app-info">
+        <div className="jb-app-row">
+          <span className="jb-app-cell">
+            <MailIcon size={14} />
+            <span className="ell">{app.email}</span>
+          </span>
         </div>
-        <div className="jb-app-foot">
-          <AppBadge status={app.status} />
+        {app.phone && (
+          <div className="jb-app-row">
+            <span className="jb-app-cell">
+              <PhoneIcon />
+              <span className="ell">{app.phone}</span>
+            </span>
+          </div>
+        )}
+        <div className="jb-app-row">
+          <span className="jb-app-when">
+            <span className="jb-app-cell">
+              <CalendarIcon />
+              {fmtDay(app.createdAt)}
+            </span>
+            {fmtTime(app.createdAt) && (
+              <span className="jb-app-cell">
+                <ClockIcon />
+                {fmtTime(app.createdAt)}
+              </span>
+            )}
+          </span>
           {hasCV(app) && (
-            <span className="jb-meta-item">
-              <FileIcon size={14} /> Resume
+            <span className="jb-cv-chip">
+              <FileIcon size={13} /> Resume
             </span>
           )}
         </div>
@@ -879,18 +910,23 @@ function AppDrawer({
   onResume,
   onDelete,
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
   const [noteEdit, setNoteEdit] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
 
   useEffect(() => {
     setNoteEdit(false);
+    setLetterOpen(false);
   }, [app?._id]);
 
-  const copyEmail = () => {
-    navigator.clipboard.writeText(app.email);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const copy = (key, text) => {
+    navigator.clipboard.writeText(text);
+    setCopied(key);
+    setTimeout(() => setCopied(""), 1600);
   };
+
+  const longLetter = (app?.coverLetter?.length || 0) > 280;
+  const time = fmtTime(app?.createdAt);
 
   return (
     <>
@@ -908,13 +944,16 @@ function AppDrawer({
         {app && (
           <>
             <div className="jb-drawer-head jb-app-drawer-head">
-              <Avatar name={app.name} size={54} />
+              <Avatar name={app.name} size={56} />
               <div className="jb-drawer-id">
                 <h2>{app.name}</h2>
-                <p>{app.email}</p>
+                <p>{app.job?.title || "Unknown job"}</p>
                 <div className="jb-drawer-meta">
                   <AppBadge status={app.status} />
-                  <span>Applied {fmtDate(app.createdAt)}</span>
+                  <span>
+                    Applied {fmtDay(app.createdAt)}
+                    {time && ` · ${time}`}
+                  </span>
                 </div>
               </div>
               <button className="jb-close" onClick={onClose} aria-label="Close">
@@ -923,117 +962,196 @@ function AppDrawer({
             </div>
 
             <div className="jb-drawer-body">
-              <div className="jb-action-row">
-                <button className="jb-btn jb-btn-ghost" onClick={onEmail}>
-                  <MailIcon size={15} /> Send email
-                </button>
-                <button className="jb-btn jb-btn-ghost" onClick={copyEmail}>
-                  {copied ? <CheckIcon /> : <CopyIcon />}{" "}
-                  {copied ? "Copied" : "Copy email"}
-                </button>
-                <button
-                  className="jb-btn jb-btn-ghost jb-span2"
-                  onClick={onResume}
-                  disabled={!hasCV(app)}
-                >
-                  <FileIcon size={15} />{" "}
-                  {hasCV(app) ? "View resume" : "No resume uploaded"}
-                </button>
-              </div>
+              {/* Contact & documents */}
+              <section className="jb-ad-sec">
+                <h4 className="jb-sec">Contact</h4>
+                <div className="jb-list">
+                  <div className="jb-list-row">
+                    <span className="jb-list-ic">
+                      <MailIcon size={16} />
+                    </span>
+                    <span className="jb-list-val">{app.email}</span>
+                    <div className="jb-list-actions">
+                      <button
+                        className="jb-icon-btn"
+                        onClick={() => copy("email", app.email)}
+                        aria-label="Copy email"
+                        title="Copy email"
+                      >
+                        {copied === "email" ? <CheckIcon /> : <CopyIcon />}
+                      </button>
+                    </div>
+                  </div>
 
-              <h4 className="jb-sec">Details</h4>
-              <div className="jb-info">
-                <div>
-                  <span>Applied for</span>
-                  <p>{app.job?.title || "—"}</p>
+                  <div className="jb-list-row">
+                    <span className="jb-list-ic">
+                      <PhoneIcon size={16} />
+                    </span>
+                    <span className={`jb-list-val ${app.phone ? "" : "muted"}`}>
+                      {app.phone || "Not provided"}
+                    </span>
+                    {app.phone && (
+                      <div className="jb-list-actions">
+                        <button
+                          className="jb-icon-btn"
+                          onClick={() => copy("phone", app.phone)}
+                          aria-label="Copy phone number"
+                          title="Copy number"
+                        >
+                          {copied === "phone" ? <CheckIcon /> : <CopyIcon />}
+                        </button>
+                        <a
+                          className="jb-icon-btn"
+                          href={`tel:${app.phone}`}
+                          aria-label="Call"
+                          title="Call"
+                        >
+                          <PhoneIcon size={15} />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="jb-list-row">
+                    <span className="jb-list-ic">
+                      <LinkedInIcon />
+                    </span>
+                    <span
+                      className={`jb-list-val ${app.linkedin ? "" : "muted"}`}
+                    >
+                      {app.linkedin ? "LinkedIn profile" : "No LinkedIn added"}
+                    </span>
+                    {app.linkedin && (
+                      <div className="jb-list-actions">
+                        <a
+                          className="jb-icon-btn"
+                          href={app.linkedin}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label="Open LinkedIn profile"
+                          title="Open profile"
+                        >
+                          <ExternalIcon />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="jb-list-row">
+                    <span className="jb-list-ic">
+                      <FileIcon size={16} />
+                    </span>
+                    <span
+                      className={`jb-list-val ${hasCV(app) ? "" : "muted"}`}
+                    >
+                      {hasCV(app)
+                        ? app.cv?.filename || "Resume"
+                        : "No resume uploaded"}
+                    </span>
+                    {hasCV(app) && (
+                      <div className="jb-list-actions">
+                        <button className="jb-view-btn" onClick={onResume}>
+                          <EyeIcon /> View
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <span>Phone</span>
-                  <p>{app.phone || "—"}</p>
-                </div>
-                <div className="full">
-                  <span>LinkedIn</span>
-                  {app.linkedin ? (
-                    <a href={app.linkedin} target="_blank" rel="noreferrer">
-                      View profile ↗
-                    </a>
-                  ) : (
-                    <p>—</p>
-                  )}
-                </div>
-              </div>
+              </section>
 
               {app.coverLetter && (
-                <>
+                <section className="jb-ad-sec">
                   <h4 className="jb-sec">Cover letter</h4>
-                  <div className="jb-letter">{app.coverLetter}</div>
-                </>
+                  <div className="jb-letter">
+                    <p
+                      className={`jb-letter-text ${longLetter && !letterOpen ? "is-clamped" : ""}`}
+                    >
+                      {app.coverLetter}
+                    </p>
+                  </div>
+                  {longLetter && (
+                    <button
+                      className="jb-link jb-more"
+                      onClick={() => setLetterOpen((o) => !o)}
+                    >
+                      {letterOpen ? "Show less" : "Read full letter"}
+                    </button>
+                  )}
+                </section>
               )}
 
-              <h4 className="jb-sec">Update status</h4>
-              <div className="jb-status-grid">
-                {APP_STATUSES.map((s) => (
-                  <button
-                    key={s}
-                    className={`${APP_STATUS[s].cls} ${app.status === s ? "on" : ""}`}
-                    onClick={() => onStatus(app._id, s)}
-                    disabled={updatingStatus}
-                  >
-                    <span className="jb-dot" />
-                    {APP_STATUS[s].label}
-                  </button>
-                ))}
-              </div>
+              <section className="jb-ad-sec">
+                <h4 className="jb-sec">Status</h4>
+                <div className="jb-status-grid">
+                  {APP_STATUSES.map((s) => (
+                    <button
+                      key={s}
+                      className={`${APP_STATUS[s].cls} ${app.status === s ? "on" : ""}`}
+                      onClick={() => onStatus(app._id, s)}
+                      disabled={updatingStatus || app.status === s}
+                      aria-pressed={app.status === s}
+                    >
+                      <span className="jb-dot" />
+                      {APP_STATUS[s].label}
+                    </button>
+                  ))}
+                </div>
+              </section>
 
-              <div className="jb-note-head">
-                <h4 className="jb-sec" style={{ margin: 0 }}>
-                  Admin notes
-                </h4>
-                {!noteEdit && (
-                  <button className="jb-link" onClick={() => setNoteEdit(true)}>
-                    <EditIcon size={13} /> Edit
-                  </button>
-                )}
-              </div>
-              {noteEdit ? (
-                <>
-                  <textarea
-                    className="jb-input jb-textarea"
-                    style={{ minHeight: 100 }}
-                    placeholder="Add internal notes about this candidate…"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    autoFocus
-                  />
-                  <div className="jb-note-actions">
+              <section className="jb-ad-sec">
+                <div className="jb-note-head">
+                  <h4 className="jb-sec">Admin notes</h4>
+                  {!noteEdit && (
                     <button
-                      className="jb-btn jb-btn-ghost jb-sm"
-                      onClick={() => {
-                        setNote(app.note || "");
-                        setNoteEdit(false);
-                      }}
+                      className="jb-link"
+                      onClick={() => setNoteEdit(true)}
                     >
-                      Cancel
+                      <EditIcon size={13} /> {app.note ? "Edit" : "Add note"}
                     </button>
-                    <button
-                      className="jb-btn jb-btn-primary jb-sm"
-                      disabled={savingNote}
-                      onClick={async () => {
-                        const ok = await onSaveNote();
-                        if (ok) setNoteEdit(false);
-                      }}
-                    >
-                      {savingNote ? "Saving…" : "Save note"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="jb-note-view">
-                  {app.note || (
-                    <span className="jb-muted">No notes added yet.</span>
                   )}
                 </div>
-              )}
+                {noteEdit ? (
+                  <>
+                    <textarea
+                      className="jb-input jb-textarea"
+                      style={{ minHeight: 100 }}
+                      placeholder="Add internal notes about this candidate…"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      autoFocus
+                    />
+                    <div className="jb-note-actions">
+                      <button
+                        className="jb-btn jb-btn-ghost jb-sm"
+                        onClick={() => {
+                          setNote(app.note || "");
+                          setNoteEdit(false);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="jb-btn jb-btn-primary jb-sm"
+                        disabled={savingNote}
+                        onClick={async () => {
+                          const ok = await onSaveNote();
+                          if (ok) setNoteEdit(false);
+                        }}
+                      >
+                        {savingNote ? "Saving…" : "Save note"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="jb-note-view">
+                    {app.note || (
+                      <span className="jb-muted">
+                        Only admins can see notes.
+                      </span>
+                    )}
+                  </div>
+                )}
+              </section>
             </div>
 
             <div className="jb-drawer-foot">
@@ -1047,6 +1165,7 @@ function AppDrawer({
                 className="jb-btn jb-btn-danger jb-square"
                 onClick={() => onDelete(app._id)}
                 aria-label="Delete application"
+                title="Delete application"
               >
                 <TrashIcon size={17} />
               </button>
@@ -1171,6 +1290,15 @@ export default function Jobs() {
   const closePanel = () => {
     setPanelOpen(false);
     setEditId(null);
+  };
+
+  // Jump from a job card to that job's applications
+  const viewJobApps = (jobId) => {
+    setAppSearch("");
+    setAppStatus("all");
+    setAppJob(jobId);
+    setTab("applications");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const splitList = (s) =>
@@ -1430,40 +1558,6 @@ export default function Jobs() {
       Ic: SlashIcon,
     },
   ];
-  const appStatCards = [
-    {
-      key: "all",
-      label: "Applications",
-      short: "All",
-      val: apps.length,
-      tone: "neutral",
-      Ic: InboxIcon,
-    },
-    {
-      key: "new",
-      label: "New",
-      short: "New",
-      val: appCount("new"),
-      tone: "sky",
-      Ic: UsersIcon,
-    },
-    {
-      key: "shortlisted",
-      label: "Shortlisted",
-      short: "Shortlisted",
-      val: appCount("shortlisted"),
-      tone: "green",
-      Ic: CheckCircleIcon,
-    },
-    {
-      key: "rejected",
-      label: "Rejected",
-      short: "Rejected",
-      val: appCount("rejected"),
-      tone: "red",
-      Ic: SlashIcon,
-    },
-  ];
 
   const appTabs = [
     { key: "all", label: "All", n: apps.length },
@@ -1506,7 +1600,7 @@ export default function Jobs() {
       {/* Header (sticky) */}
       <header className="jb-header">
         <div className="jb-header-text">
-          <h1 className="jb-title">Jobs &amp; applications</h1>
+          <h1 className="jb-title">Jobs &amp; Applications</h1>
           <p className="jb-subtitle">
             Post openings and review your candidate pipeline.
           </p>
@@ -1631,19 +1725,15 @@ export default function Jobs() {
                 <div key={i} className="jb-skel">
                   <div
                     className="jb-shimmer"
-                    style={{ height: 24, width: "40%" }}
+                    style={{ height: 18, width: "75%" }}
                   />
                   <div
                     className="jb-shimmer"
-                    style={{ height: 16, width: "70%" }}
+                    style={{ height: 12, width: "55%" }}
                   />
                   <div
                     className="jb-shimmer"
-                    style={{ height: 12, width: "90%" }}
-                  />
-                  <div
-                    className="jb-shimmer"
-                    style={{ height: 38, marginTop: 8 }}
+                    style={{ height: 30, marginTop: 14 }}
                   />
                 </div>
               ))}
@@ -1685,6 +1775,7 @@ export default function Jobs() {
                   index={i}
                   onEdit={openEdit}
                   onDelete={setDeleteConfirm}
+                  onViewApps={viewJobApps}
                 />
               ))}
               {showAddPlaceholder && (
@@ -1708,34 +1799,6 @@ export default function Jobs() {
       {/* ═════ APPLICATIONS ═════ */}
       {tab === "applications" && (
         <>
-          <section className="jb-stats cols-4">
-            {appStatCards.map(({ key, label, short, val, tone, Ic }) => {
-              const on = key !== "all" && appStatus === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={on}
-                  className={`jb-stat tone-${tone} ${on ? "on" : ""} ${val === 0 ? "is-zero" : ""}`}
-                  onClick={() =>
-                    setAppStatus(on || key === "all" ? "all" : key)
-                  }
-                >
-                  <span className="jb-stat-ic">
-                    <Ic size={18} />
-                  </span>
-                  <span className="jb-stat-text">
-                    <span className="jb-stat-label">
-                      <span className="lbl-full">{label}</span>
-                      <span className="lbl-short">{short}</span>
-                    </span>
-                    <span className="jb-stat-val">{val}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </section>
-
           <section className="jb-toolbar">
             <div className="jb-toolbar-row">
               <div className="jb-search">
@@ -1810,7 +1873,7 @@ export default function Jobs() {
                 <div key={i} className="jb-skel">
                   <div
                     className="jb-shimmer"
-                    style={{ width: 52, height: 52, borderRadius: 16 }}
+                    style={{ width: 48, height: 48, borderRadius: "50%" }}
                   />
                   <div
                     className="jb-shimmer"
@@ -1965,24 +2028,25 @@ html, body, #root { min-height: 100%; }
 .jb-header {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px;
-  padding: 20px var(--pad-x) 16px;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
+  margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 18px;
+  padding: 22px var(--pad-x) 14px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 .jb-header-text { min-width: 0; }
-.jb-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 0; line-height: 1.2; color: var(--ink); }
+.jb-title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1.2; color: var(--ink); }
 .jb-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
 .jb-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
 /* Main tabs (segmented) */
-.jb-maintabs { display: inline-flex; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 20px; }
-.jb-maintabs button { display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-3); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background .2s, color .2s; }
-.jb-maintabs button span { font-size: 11.5px; font-weight: 700; background: var(--chip); color: var(--ink-2); border-radius: 999px; padding: 1px 8px; }
-.jb-maintabs button:hover:not(.on) { background: var(--hover); color: var(--ink); }
-.jb-maintabs button.on { background: var(--solid); color: var(--on-solid); }
-.jb-maintabs button.on span { background: rgba(127,127,127,.28); color: var(--on-solid); }
+.jb-maintabs { display: flex; gap: 10px; margin-bottom: 20px; }
+.jb-maintabs button { display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 8px 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background .2s, color .2s, border-color .2s; }
+.jb-maintabs button svg { color: var(--ink-3); transition: color .2s; }
+.jb-maintabs button span { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--chip); color: var(--ink-2); }
+.jb-maintabs button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink); }
+.jb-maintabs button.on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.jb-maintabs button.on svg { color: var(--on-solid); }
+.jb-maintabs button.on span { background: rgba(127,127,127,.3); color: var(--on-solid); }
 
 /* Buttons */
 .jb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 16px; height: 40px; white-space: nowrap; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
@@ -1991,7 +2055,8 @@ html, body, #root { min-height: 100%; }
 .jb-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
 .jb-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
 .jb-btn-primary:active:not(:disabled) { transform: scale(.98); }
-.jb-add { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; }
+.jb-add { height: 46px; padding: 0 20px 0 6px; gap: 10px; font-size: 14px; border-radius: 999px; }
+.jb-add > svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: rgba(255,255,255,.2); flex-shrink: 0; }
 .jb-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
 .jb-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 .jb-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
@@ -2050,32 +2115,39 @@ html, body, #root { min-height: 100%; }
 .jb-card, .jb-app { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, opacity .2s, background .2s; animation: jbRise .45s cubic-bezier(.2,.7,.2,1) both; }
 .jb-card:hover, .jb-app:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
 .jb-card:has(.jb-menu) { z-index: 6; }
-.jb-card.is-off .jb-card-body { opacity: .65; }
-.jb-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.jb-head-right { display: flex; align-items: center; gap: 6px; margin-right: -6px; }
-.jb-card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; transition: opacity .2s; }
-.jb-job-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.005em; color: var(--ink); line-height: 1.3; }
-.jb-desc { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* Status (dot + text) */
-.jb-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.st-on { color: #15803D; } .st-off { color: #B91C1C; }
+/* Job card — minimal: title → meta line → applicants + status */
+.jb-card { gap: 20px; padding: 20px 20px 16px; }
+.jb-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.jb-card-top .jb-menu-wrap { margin: -6px -8px 0 0; }
+.jb-card-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.jb-job-title { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 1.35; letter-spacing: -0.005em; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jb-job-sub { margin: 0; display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.jb-sub-item { display: inline-flex; align-items: center; white-space: nowrap; }
+.jb-sep { width: 3px; height: 3px; border-radius: 50%; background: currentColor; margin: 0 8px; opacity: .8; }
+.jb-card.is-off .jb-job-title { color: var(--ink-2); }
+
+.jb-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.jb-applicants { display: inline-flex; align-items: baseline; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink-3); -webkit-tap-highlight-color: transparent; }
+.jb-applicants-n { font-size: 20px; font-weight: 700; line-height: 1; color: var(--ink); }
+.jb-applicants:hover:not(:disabled) .jb-applicants-l { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.jb-applicants:disabled { cursor: default; }
+.jb-applicants:disabled .jb-applicants-n { color: var(--ink-3); }
+.jb-applicants:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 4px; border-radius: 6px; }
+
+/* Status pill */
+.jb-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.st-on { background: #ECFDF3; color: #15803D; }
+.st-off { background: var(--chip); color: var(--ink-3); }
 .jb-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 
-/* Type badge */
-.jb-dept { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--ink-2); white-space: nowrap; }
-.dp-violet { background: #EDE9FE; color: #6D28D9; }
-.dp-blue { background: #DBEAFE; color: #1D4ED8; }
-.dp-green { background: #D1FAE5; color: #047857; }
-.dp-amber { background: #FEF3C7; color: #B45309; }
-
-/* Meta */
+/* Meta (application cards) */
 .jb-meta { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-2); }
 .jb-meta-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; min-width: 0; }
 .jb-meta-item svg { color: var(--ink-2); flex-shrink: 0; }
 .jb-meta-item strong { color: var(--ink); font-weight: 700; }
 .jb-meta-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jb-meta-grid { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 
 /* "⋯" menu */
 .jb-menu-wrap { position: relative; }
@@ -2091,24 +2163,30 @@ html, body, #root { min-height: 100%; }
 .jb-menu-sep { height: 1px; background: var(--line-2); margin: 4px 2px; }
 
 /* "+ Post a new job" placeholder */
-.jb-card-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; padding: 24px; background: transparent; border: 1.5px dashed var(--line); border-radius: 20px; color: var(--ink-2); cursor: pointer; text-align: center; transition: border-color .2s, background .2s, color .2s; animation: jbRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.jb-card-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 140px; padding: 24px; background: transparent; border: 1.5px dashed var(--line); border-radius: 20px; color: var(--ink-2); cursor: pointer; text-align: center; transition: border-color .2s, background .2s, color .2s; animation: jbRise .45s cubic-bezier(.2,.7,.2,1) both; }
 .jb-card-add:hover { border-color: var(--ink-3); background: var(--card); color: var(--ink); }
 .jb-card-add strong { font-size: 14.5px; font-weight: 700; color: var(--ink); }
 .jb-card-add > span:last-child { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
 .jb-card-add-ic { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; margin-bottom: 6px; }
 
 /* Application card */
-.jb-avatar { border-radius: 16px; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; color: var(--av); background: color-mix(in srgb, var(--av) 14%, var(--card)); box-shadow: 0 0 0 1px var(--line); }
-.jb-app { cursor: pointer; gap: 14px; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-.jb-app.is-new::before { content: ""; position: absolute; left: 0; top: 20px; bottom: 20px; width: 3px; border-radius: 0 4px 4px 0; background: var(--ink); }
-.jb-app.is-selected { background: var(--hover); border-color: var(--ink-2); }
-.jb-app-head { display: flex; align-items: flex-start; gap: 12px; }
-.jb-app-id { flex: 1; min-width: 0; padding-top: 4px; }
-.jb-app-id h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-avatar { border-radius: 50%; display: grid; place-items: center; font-weight: 700; letter-spacing: .02em; flex-shrink: 0; color: var(--av); background: color-mix(in srgb, var(--av) 12%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--av) 22%, transparent); }
+.jb-app { cursor: pointer; padding: 0; gap: 0; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.jb-app.is-selected { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
+.jb-app-main { display: flex; align-items: center; gap: 14px; padding: 18px 18px 16px; }
+.jb-app-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.jb-app-id h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.005em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jb-app.is-new .jb-app-id h3 { font-weight: 700; }
-.jb-app-id p { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jb-time { font-size: 12.5px; color: var(--ink-3); font-weight: 500; white-space: nowrap; padding-top: 4px; }
-.jb-app-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.jb-app-role { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-app-main .jb-badge { align-self: flex-start; margin-top: 2px; }
+.jb-app-info { margin: auto 10px 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; background: var(--hover); border: 1px solid var(--line-2); border-radius: 14px; }
+.jb-app-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.jb-app-cell { display: inline-flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
+.jb-app-cell svg { color: var(--ink-3); flex-shrink: 0; }
+.jb-app-cell .ell { overflow: hidden; text-overflow: ellipsis; }
+.jb-app-when { display: inline-flex; align-items: center; gap: 14px; min-width: 0; }
+.jb-cv-chip { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); }
+.jb-cv-chip svg { color: var(--ink-3); }
 
 .jb-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
 .a-new { background: #E0E7FF; color: #4338CA; }
@@ -2183,12 +2261,13 @@ html, body, #root { min-height: 100%; }
 .jb-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 26px 18px; border-bottom: 1px solid var(--line-2); flex-shrink: 0; }
 .jb-drawer-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .jb-drawer-head p { margin: 0; font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
-.jb-app-drawer-head { align-items: center; gap: 14px; background: var(--hover); }
+.jb-app-drawer-head { align-items: flex-start; gap: 14px; background: var(--card); padding-bottom: 20px; }
 .jb-drawer-id { flex: 1; min-width: 0; }
 .jb-drawer-id h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; }
-.jb-drawer-id p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 10px; }
+.jb-drawer-id h2 { margin: 2px 0 2px; }
+.jb-drawer-id p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 12px; font-size: 14px; color: var(--ink-2); }
 .jb-drawer-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
-.jb-drawer-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.jb-drawer-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 20px 26px 24px; display: flex; flex-direction: column; gap: 22px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .jb-drawer-body::-webkit-scrollbar { width: 6px; }
 .jb-drawer-body::-webkit-scrollbar-track { background: transparent; }
 .jb-drawer-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
@@ -2196,30 +2275,41 @@ html, body, #root { min-height: 100%; }
 .jb-drawer-foot .jb-btn { height: 46px; flex: 1; }
 .jb-drawer-foot .jb-square { flex: none; }
 
-.jb-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.jb-span2 { grid-column: 1 / -1; }
-.jb-action-row .jb-btn { height: 44px; }
-.jb-sec { margin: 6px 0 -6px; font-size: 14px; font-weight: 700; color: var(--ink); }
-.jb-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.jb-info > div { background: var(--hover); border: 1px solid var(--line-2); border-radius: 16px; padding: 14px 16px; min-width: 0; }
-.jb-info > .full { grid-column: 1 / -1; }
-.jb-info span { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 6px; }
-.jb-info p { margin: 0; font-size: 14.5px; font-weight: 600; word-break: break-word; }
-.jb-info a { font-size: 14.5px; font-weight: 600; color: var(--ink); text-decoration: none; }
-.jb-info a:hover { text-decoration: underline; }
-.jb-letter { background: var(--hover); border: 1px solid var(--line-2); border-radius: 16px; padding: 16px 18px; font-size: 14px; line-height: 1.75; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
-.jb-status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.jb-status-grid button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--hover); color: var(--ink-3); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .2s; }
-.jb-status-grid button:hover:not(.on):not(:disabled) { border-color: var(--ink-3); color: var(--ink-2); }
-.jb-status-grid button:disabled { cursor: not-allowed; opacity: .7; }
-.jb-status-grid button.on { border-color: currentColor; }
+.jb-ad-sec { display: flex; flex-direction: column; gap: 10px; }
+.jb-sec { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: .005em; }
+
+.jb-list { background: var(--hover); border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; }
+.jb-list-row { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 8px 8px 12px; }
+.jb-list-row + .jb-list-row { border-top: 1px solid var(--line-2); }
+.jb-list-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; background: var(--card); border: 1px solid var(--line-2); color: var(--ink-2); }
+.jb-list-val { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-list-val.muted { color: var(--ink-3); font-weight: 500; }
+.jb-list-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.jb-icon-btn { width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s; }
+.jb-icon-btn:hover { background: var(--card); color: var(--ink); }
+.jb-view-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s; }
+.jb-view-btn:hover { border-color: var(--ink-3); }
+.jb-icon-btn:focus-visible, .jb-view-btn:focus-visible, .jb-link:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+
+.jb-letter { background: var(--hover); border: 1px solid var(--line-2); border-radius: 16px; padding: 14px 16px; font-size: 13.5px; line-height: 1.65; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+.jb-letter-text { margin: 0; }
+.jb-letter-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-height: calc(1.65em * 5); }
+.jb-more { align-self: flex-start; color: var(--brand); }
+
+.jb-status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.jb-status-grid button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.jb-status-grid button .jb-dot { opacity: .45; }
+.jb-status-grid button:hover:not(.on):not(:disabled) { border-color: var(--ink-3); color: var(--ink); }
+.jb-status-grid button:disabled { cursor: default; }
+.jb-status-grid button.on { border-color: transparent; }
+.jb-status-grid button.on .jb-dot { opacity: 1; }
 .jb-status-grid button.on.a-new { background: #E0E7FF; color: #4338CA; }
 .jb-status-grid button.on.a-reviewing { background: #FEF3C7; color: #B45309; }
 .jb-status-grid button.on.a-shortlisted { background: #DCFCE7; color: #15803D; }
 .jb-status-grid button.on.a-rejected { background: #FEE2E2; color: #B91C1C; }
-.jb-note-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: -6px; }
-.jb-note-view { background: var(--hover); border: 1px solid var(--line-2); border-radius: 14px; padding: 14px 16px; min-height: 54px; font-size: 14px; line-height: 1.7; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
-.jb-note-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: -6px; }
+.jb-note-head { display: flex; align-items: center; justify-content: space-between; }
+.jb-note-view { background: var(--hover); border: 1px solid var(--line-2); border-radius: 14px; padding: 14px 16px; min-height: 52px; font-size: 14px; line-height: 1.65; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+.jb-note-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Resume panel */
 .jb-overlay-right { justify-content: flex-end; padding: 0; align-items: stretch; }
@@ -2255,12 +2345,8 @@ html, body, #root { min-height: 100%; }
 :root[data-theme="dark"] .tone-amber { --c: #FBBF24; }
 :root[data-theme="dark"] .tone-red { --c: #F87171; }
 :root[data-theme="dark"] .tone-sky { --c: #7DD3FC; }
-:root[data-theme="dark"] .st-on { color: #4ADE80; }
-:root[data-theme="dark"] .st-off { color: #F87171; }
-:root[data-theme="dark"] .dp-violet { background: rgba(139,92,246,.18); color: #C4B5FD; }
-:root[data-theme="dark"] .dp-blue { background: rgba(59,130,246,.18); color: #93C5FD; }
-:root[data-theme="dark"] .dp-green { background: rgba(16,185,129,.16); color: #6EE7B7; }
-:root[data-theme="dark"] .dp-amber { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .st-on { background: rgba(34,197,94,.12); color: #4ADE80; }
+:root[data-theme="dark"] .st-off { background: var(--chip); color: var(--ink-3); }
 :root[data-theme="dark"] .a-new { background: rgba(129,140,248,.18); color: #A5B4FC; }
 :root[data-theme="dark"] .a-reviewing { background: rgba(245,158,11,.14); color: #FBBF24; }
 :root[data-theme="dark"] .a-shortlisted { background: rgba(34,197,94,.14); color: #4ADE80; }
@@ -2292,13 +2378,15 @@ html, body, #root { min-height: 100%; }
 @media (max-width: 640px) {
   .jb-page { --pad-x: 14px; --pad-t: 16px; }
   .jb-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
-  .jb-title { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-title { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .jb-subtitle { display: none; }
-  .jb-add { height: 40px; padding: 0 14px; font-size: 13px; border-radius: 12px; box-shadow: none; }
+  .jb-add { height: 42px; padding: 0 16px 0 5px; gap: 8px; font-size: 13.5px; box-shadow: 0 4px 12px -4px rgba(79,70,229,.45); }
+  .jb-add > svg { width: 32px; height: 32px; padding: 8px; }
   .jb-add .lbl-full, .jb-stat .lbl-full { display: none; }
   .jb-add .lbl-short, .jb-stat .lbl-short { display: inline; }
-  .jb-maintabs { display: flex; width: 100%; margin-bottom: 16px; }
-  .jb-maintabs button { flex: 1; justify-content: center; padding: 0 8px; gap: 7px; }
+  .jb-maintabs { gap: 8px; margin-bottom: 16px; }
+  .jb-maintabs button { flex: 1; justify-content: center; height: 46px; padding: 0 6px 0 12px; gap: 8px; font-size: 13.5px; }
+  .jb-maintabs button span { min-width: 26px; height: 26px; }
   .jb-stats { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
   .jb-stats.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .jb-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; }
@@ -2328,7 +2416,7 @@ html, body, #root { min-height: 100%; }
   .jb-modal-foot .jb-btn { flex: 1; }
   .jb-drawer { width: 100vw; }
   .jb-drawer-head, .jb-drawer-body, .jb-drawer-foot { padding-left: 18px; padding-right: 18px; }
-  .jb-two:not(.jb-two-keep), .jb-info { grid-template-columns: 1fr; }
+  .jb-two:not(.jb-two-keep) { grid-template-columns: 1fr; }
   .jb-two-keep { gap: 10px; }
   .jb-cv-head { padding: 12px 14px; }
 }
@@ -2341,22 +2429,24 @@ html, body, #root { min-height: 100%; }
 
 /* ── Mobile polish (last, so it wins over the card rules above) ── */
 @media (max-width: 640px) {
-  .jb-card, .jb-app { padding: 16px; gap: 12px; border-radius: 18px; }
+  .jb-app { border-radius: 18px; }
+  .jb-app-main { padding: 16px 16px 14px; gap: 12px; }
+  .jb-card { padding: 16px 16px 14px; gap: 16px; border-radius: 18px; }
   .jb-card:hover, .jb-app:hover { transform: none; }
   .jb-job-title { font-size: 16px; }
-  .jb-desc { font-size: 13.5px; -webkit-line-clamp: 2; }
+  .jb-card-top .jb-menu-wrap { margin: -8px -10px 0 0; }
   .jb-meta { padding-top: 12px; gap: 8px; }
   .jb-kebab { width: 40px; height: 40px; opacity: 1; color: var(--ink-2); }
-  .jb-head-right { margin-right: -10px; margin-top: -6px; margin-bottom: -6px; }
-  .jb-card-add { min-height: 120px; padding: 18px; }
+  .jb-card-add { min-height: 100px; padding: 18px; }
   /* 16px stops iOS Safari zooming into focused fields */
   .jb-input, .jb-search input, .jb-textarea { font-size: 16px; }
   .jb-drawer-head:not(.jb-app-drawer-head) { padding-top: 18px; padding-bottom: 12px; }
   .jb-drawer-head:not(.jb-app-drawer-head) p { display: none; }
-  .jb-drawer-body { gap: 14px; padding-top: 16px; padding-bottom: 16px; }
+  .jb-drawer-body { gap: 20px; padding-top: 16px; padding-bottom: 20px; }
   .jb-drawer-foot .jb-btn-primary { box-shadow: none; }
   .jb-modal-foot .jb-btn-primary, .jb-modal-foot .jb-btn-delete { box-shadow: none; }
-  .jb-info > div { padding: 12px 14px; }
+  .jb-app-drawer-head { padding-top: 18px; padding-bottom: 16px; }
+  .jb-list-row { min-height: 52px; }
 }
 /* Hide the page-level scrollbar on touch-width screens */
 @media (max-width: 767px) {
