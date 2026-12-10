@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   FlaskConical,
   Newspaper,
-  Images,
   Briefcase,
   Lightbulb,
   Contact,
@@ -27,7 +26,6 @@ const Icons = {
   dashboard: ic(LayoutDashboard),
   trials: ic(FlaskConical),
   news: ic(Newspaper),
-  gallery: ic(Images),
   jobs: ic(Briefcase),
   solutions: ic(Lightbulb),
   contacts: ic(Contact),
@@ -54,7 +52,6 @@ const navSections = [
     label: "Content",
     items: [
       { id: "news", label: "News & Events", icon: Icons.news },
-      { id: "gallery", label: "Gallery", icon: Icons.gallery },
       { id: "jobs", label: "Jobs", icon: Icons.jobs },
       { id: "solutions", label: "Solutions", icon: Icons.solutions },
       { id: "contacts", label: "Contacts", icon: Icons.contacts },
@@ -72,11 +69,12 @@ const navSections = [
   },
 ];
 
+// Bottom bar: the most-used pages. Everything else lives behind "More".
 const mobileItems = [
   { id: "dashboard", label: "Home", icon: Icons.dashboard },
-  { id: "trials", label: "Trials", icon: Icons.trials },
   { id: "news", label: "News", icon: Icons.news },
-  { id: "gallery", label: "Gallery", icon: Icons.gallery },
+  { id: "jobs", label: "Jobs", icon: Icons.jobs },
+  { id: "solutions", label: "Solutions", icon: Icons.solutions },
 ];
 
 const filterSections = (q) => {
@@ -98,7 +96,6 @@ const T = {
   activeText: "var(--sb-active-text)",
   activeBar: "var(--sb-active-bar)",
   shimmer: "var(--sb-shimmer)",
-  // neutral hover (white in dark mode) — values live in index.css
   hoverBg: "var(--sb-hover-bg)",
   hoverText: "var(--sb-hover-text)",
   text1: "var(--text)",
@@ -106,7 +103,6 @@ const T = {
   text3: "var(--text-3)",
   accent: "var(--accent)",
   accentLight: "var(--accent-tint)",
-  danger: "#dc2626",
   footerBg: "var(--sb-footer)",
   online: "#22c55e",
 };
@@ -116,14 +112,15 @@ const GLOBAL_STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
   .sb-root, .sb-root * { font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box; }
+  .sb-root { --touch-h: 46px; }
 
   /* visible, thin scrollbar */
+  .sb-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .sb-scroll::-webkit-scrollbar { width: 6px; }
   .sb-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   .sb-scroll::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
   .sb-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
   .sb-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
-  /* Firefox only */
   @supports not selector(::-webkit-scrollbar) {
     .sb-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
   }
@@ -131,7 +128,6 @@ const GLOBAL_STYLES = `
   @keyframes fadeSlideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
   @keyframes barSlide    { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
   @keyframes iconSpin    { from { transform: rotate(0); } to { transform: rotate(180deg) scale(1.14); } }
-  @keyframes onlinePulse { 0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); } 60% { box-shadow: 0 0 0 5px rgba(34,197,94,0); } }
   @keyframes logoutSlide { 0% { transform: translateX(0); opacity: 1; } 45% { transform: translateX(6px); opacity: 0; } 50% { transform: translateX(-4px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
   @keyframes shimmer     { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
   @keyframes tipIn       { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: translateX(0); } }
@@ -160,6 +156,7 @@ const GLOBAL_STYLES = `
     text-align: left;
     outline: none;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
     transition: background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
   }
   .sb-item:hover { background: ${T.hoverBg}; color: ${T.hoverText}; transform: translateX(3px); }
@@ -188,28 +185,53 @@ const GLOBAL_STYLES = `
   .sb-item:hover .sb-icon { transform: scale(1.14); }
   .sb-item[data-id="settings"]:hover .sb-icon { animation: iconSpin .5s ease both; }
 
-  /* log out (always red) */
+  /* log out — soft tinted style that works in both light and dark mode */
   .sb-logout {
-    background: ${T.danger}; border: none; color: #ffffff; cursor: pointer; font: inherit;
-    outline: none; -webkit-tap-highlight-color: transparent;
-    transition: transform .15s;
+    --lg: #ef4444;
+    background: color-mix(in srgb, var(--lg) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--lg) 28%, transparent);
+    color: color-mix(in srgb, var(--lg) 80%, var(--text));
+    cursor: pointer; font: inherit;
+    outline: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    transition: background .18s, border-color .18s, transform .15s;
   }
-  .sb-logout:hover { background: ${T.danger}; color: #ffffff; }
+  .sb-logout:hover {
+    background: color-mix(in srgb, var(--lg) 18%, transparent);
+    border-color: color-mix(in srgb, var(--lg) 45%, transparent);
+  }
   .sb-logout:hover .logout-icon { animation: logoutSlide .44s ease both; }
   .sb-logout:active { transform: scale(0.97); }
-  .sb-logout:focus-visible { box-shadow: 0 0 0 2px rgba(239,68,68,0.4); }
+  .sb-logout:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg) 40%, transparent); }
 
   /* collapse button */
   .collapse-btn {
     background: ${T.activeBg}; border: 0.5px solid ${T.activeBorder}; color: ${T.text2}; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     transition: background .18s, box-shadow .18s, color .18s, transform .32s cubic-bezier(.4,0,.2,1);
   }
   .collapse-btn:hover { color: ${T.hoverText}; background: ${T.hoverBg}; }
 
   /* mobile bottom bar */
-  .mb-btn { background: none; border: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+  .mb-btn { background: none; border: none; cursor: pointer; outline: none; min-width: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .15s; }
   .mb-btn:active { transform: scale(0.92); }
   .mb-pill { transition: background .2s ease, transform .25s cubic-bezier(.34,1.56,.64,1); }
+  .mb-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* keep page content clear of the fixed bottom bar on mobile */
+  @media (max-width: 767px) {
+    body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  }
+
+  /* very narrow phones */
+  @media (max-width: 360px) {
+    .mb-pill { width: 40px !important; }
+    .mb-label { font-size: 10px !important; }
+  }
+
+  /* landscape phones / short screens: tighter rows so the menu still fits */
+  @media (max-height: 520px) {
+    .sb-root { --touch-h: 40px; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .sb-root *, .sb-root *::before, .sb-root *::after { animation: none !important; transition-duration: .01ms !important; }
@@ -242,19 +264,9 @@ function AcceliaLogo({ collapsed }) {
       >
         <div
           style={{
-            fontSize: 15,
-            fontWeight: 800,
-            color: T.text1,
-            letterSpacing: "0.04em",
-            lineHeight: 1.1,
-          }}
-        ></div>
-        <div
-          style={{
             fontSize: 11,
             fontWeight: 900,
             color: T.text3,
-            marginTop: 3,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
           }}
@@ -303,12 +315,22 @@ function SearchBox({ value, onChange, fontSize = 13 }) {
         }}
       />
       {value && (
-        <span
+        <button
+          type="button"
+          aria-label="Clear search"
           onClick={() => onChange("")}
-          style={{ cursor: "pointer", color: T.text3, fontSize: 11 }}
+          style={{
+            cursor: "pointer",
+            color: T.text3,
+            fontSize: 12,
+            background: "none",
+            border: "none",
+            padding: 4,
+            display: "flex",
+          }}
         >
           ✕
-        </span>
+        </button>
       )}
     </div>
   );
@@ -391,7 +413,7 @@ function NavItem({
         justifyContent: collapsed ? "center" : "flex-start",
         gap: collapsed ? 0 : 12,
         width: "100%",
-        height: collapsed ? 46 : touch ? 46 : 40,
+        height: collapsed ? 46 : touch ? "var(--touch-h, 46px)" : 40,
         padding: collapsed ? 0 : "0 12px",
         borderRadius: 11,
         marginBottom: 2,
@@ -417,6 +439,7 @@ function NavItem({
           opacity: collapsed ? 0 : 1,
           width: collapsed ? 0 : "auto",
           overflow: "hidden",
+          textOverflow: "ellipsis",
           transition: collapsed ? "opacity .1s" : "opacity .15s ease .05s",
         }}
       >
@@ -521,7 +544,6 @@ function DesktopSidebar({ activePage, setActivePage, onLogout }) {
           overflow: "hidden",
         }}
       >
-        {/* Header: logo + toggle (stacked when collapsed so nothing overlaps) */}
         <div
           style={{
             display: "flex",
@@ -561,7 +583,6 @@ function DesktopSidebar({ activePage, setActivePage, onLogout }) {
           </button>
         </div>
 
-        {/* Search */}
         <div
           style={{
             padding: collapsed ? "0 10px" : "10px 10px 4px",
@@ -579,7 +600,6 @@ function DesktopSidebar({ activePage, setActivePage, onLogout }) {
           />
         </div>
 
-        {/* Nav (scrolls) */}
         <nav
           className="sb-scroll"
           style={{
@@ -640,7 +660,6 @@ function DesktopSidebar({ activePage, setActivePage, onLogout }) {
           )}
         </nav>
 
-        {/* Footer: only the Log out button, pinned to the bottom */}
         <div
           style={{
             padding: collapsed ? "10px 8px" : "12px 10px",
@@ -706,6 +725,11 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
     };
   }, [open, onClose]);
 
+  // reset search each time the drawer closes
+  useEffect(() => {
+    if (!open) setSearchVal("");
+  }, [open]);
+
   return (
     <>
       <div
@@ -751,7 +775,9 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "max(14px, env(safe-area-inset-top)) 14px 14px",
+            gap: 8,
+            padding:
+              "max(14px, env(safe-area-inset-top)) 14px 14px max(14px, env(safe-area-inset-left))",
             borderBottom: `1px solid ${T.sbBorder}`,
             flexShrink: 0,
           }}
@@ -763,14 +789,15 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
             aria-label="Close menu"
             onClick={onClose}
             style={{
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               borderRadius: 10,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               padding: 0,
-              fontSize: 16,
+              flexShrink: 0,
+              fontSize: 17,
             }}
           >
             {Icons.close}
@@ -778,7 +805,8 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
         </div>
 
         <div style={{ padding: "10px 12px 4px", flexShrink: 0 }}>
-          <SearchBox value={searchVal} onChange={setSearchVal} fontSize={14} />
+          {/* 16px keeps iOS Safari from zooming when the field is focused */}
+          <SearchBox value={searchVal} onChange={setSearchVal} fontSize={16} />
         </div>
 
         <nav
@@ -787,6 +815,7 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
             flex: 1,
             minHeight: 0,
             overflowY: "auto",
+            overflowX: "hidden",
             padding: "4px 8px 8px 12px",
           }}
         >
@@ -860,9 +889,9 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
               justifyContent: "center",
               gap: 9,
               width: "100%",
-              height: 44,
+              height: 46,
               borderRadius: 10,
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: 600,
             }}
           >
@@ -881,21 +910,16 @@ function MobileDrawer({ activePage, setActivePage, open, onClose, onLogout }) {
 }
 
 // ─── Mobile bottom bar ────────────────────────────────────────────────────────
-function MobileBottomNav({
-  activePage,
-  setActivePage,
-  onMenuToggle,
-  drawerOpen,
-}) {
-  const moreActive =
-    drawerOpen || !mobileItems.some((i) => i.id === activePage);
-
-  const Tab = ({ active, label, children, onClick }) => (
+// Defined at module level so tabs aren't re-mounted on every parent render
+// (that used to reset the hamburger animation).
+function Tab({ active, label, children, onClick }) {
+  return (
     <button
       type="button"
       className="mb-btn"
       onClick={onClick}
       aria-label={label}
+      aria-current={active ? "page" : undefined}
       style={{
         flex: 1,
         display: "flex",
@@ -924,15 +948,29 @@ function MobileBottomNav({
       >
         {children}
       </span>
-      <span style={{ fontSize: 10.5, fontWeight: active ? 700 : 500 }}>
+      <span
+        className="mb-label"
+        style={{ fontSize: 10.5, fontWeight: active ? 700 : 500 }}
+      >
         {label}
       </span>
     </button>
   );
+}
+
+function MobileBottomNav({
+  activePage,
+  setActivePage,
+  onMenuToggle,
+  drawerOpen,
+}) {
+  const moreActive =
+    drawerOpen || !mobileItems.some((i) => i.id === activePage);
 
   return (
     <nav
       className="sb-root"
+      aria-label="Primary"
       style={{
         position: "fixed",
         bottom: 0,
@@ -940,6 +978,8 @@ function MobileBottomNav({
         right: 0,
         height: "calc(64px + env(safe-area-inset-bottom))",
         paddingBottom: "env(safe-area-inset-bottom)",
+        paddingLeft: "env(safe-area-inset-left)",
+        paddingRight: "env(safe-area-inset-right)",
         background: T.sbBg,
         borderTop: `1px solid ${T.sbBorder}`,
         zIndex: 30,
@@ -950,7 +990,7 @@ function MobileBottomNav({
       {mobileItems.map((item) => (
         <Tab
           key={item.id}
-          active={activePage === item.id}
+          active={activePage === item.id && !drawerOpen}
           label={item.label}
           onClick={() => setActivePage(item.id)}
         >
