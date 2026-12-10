@@ -26,6 +26,59 @@ const EMPTY_FORM = {
   isActive: true,
 };
 
+const EMOJI_PRESETS = [
+  "🔬",
+  "🧪",
+  "🧬",
+  "💊",
+  "🩺",
+  "🧠",
+  "📊",
+  "🤖",
+  "🛡️",
+  "📋",
+  "🌐",
+  "⚙️",
+];
+const MAX_UPLOAD_MB = 8;
+
+// keep only the first emoji/character the user typed or pasted
+const firstEmoji = (str) => {
+  const v = (str || "").trim();
+  if (!v) return "";
+  try {
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return [...seg.segment(v)][0]?.segment || "";
+  } catch {
+    return Array.from(v)[0] || "";
+  }
+};
+const isEmoji = (v) => /\p{Extended_Pictographic}/u.test(v || "");
+
+// shrink uploads to max 1280px wide JPEG so the request stays small
+const compressImage = (file, maxW = 1280, quality = 0.82) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("decode"));
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
 const SORTS = [
   { id: "order", label: "Display order" },
   { id: "title", label: "Title (A–Z)" },
@@ -127,6 +180,12 @@ const HashIcon = () => (
 const ChevronIcon = () => (
   <Icon size={13} stroke={2.2}>
     <path d="M6 9l6 6 6-6" />
+  </Icon>
+);
+const SortIcon = () => (
+  <Icon size={18}>
+    <path d="M4 7h10M4 12h7M4 17h4" />
+    <path d="M17 6v12M17 18l-3-3M17 18l3-3" />
   </Icon>
 );
 const MoreIcon = () => (
@@ -254,7 +313,7 @@ function SolutionCard({ sol, index, onEdit, onDelete }) {
 }
 
 /* ───────────── Add / Edit modal ───────────── */
-function SolutionModal({ onClose, onSave, editData, saving }) {
+function SolutionModal({ onClose, onSave, editData, saving, nextOrder = 0 }) {
   const [form, setForm] = useState(() =>
     editData
       ? {
@@ -265,11 +324,16 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
           order: editData.order ?? 0,
           isActive: editData.isActive ?? true,
         }
-      : EMPTY_FORM,
+      : { ...EMPTY_FORM, order: nextOrder },
   );
   const [errors, setErrors] = useState({});
   const [imgBroken, setImgBroken] = useState(false);
   const fileRef = useRef();
+  const bodyRef = useRef();
+  // don't pop the keyboard open on phones/tablets
+  const isTouch =
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(pointer: coarse)").matches;
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -284,22 +348,43 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
 
   const setImage = (v) => {
     setImgBroken(false);
+    setErrors((er) => ({ ...er, image: "" }));
     set("imageUrl", v);
   };
 
-  const handleFile = (e) => {
+  const imageError = (msg) => setErrors((er) => ({ ...er, image: msg }));
+
+  const handleFile = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // allow picking the same file again
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setImage(ev.target.result);
-    reader.readAsDataURL(file);
+    if (!file.type.startsWith("image/"))
+      return imageError("Please choose an image file.");
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
+      return imageError(`Image is too large (max ${MAX_UPLOAD_MB} MB).`);
+    try {
+      setImage(await compressImage(file));
+    } catch {
+      imageError("Couldn't read that image. Try another one.");
+    }
   };
 
   const handleSave = () => {
     const e = {};
     if (!form.title.trim()) e.title = "Title is required.";
     if (!form.desc.trim()) e.desc = "Description is required.";
-    if (Object.keys(e).length) return setErrors(e);
+    if (form.icon && !isEmoji(form.icon)) e.icon = "Pick an emoji, e.g. 🔬";
+    if (Object.keys(e).length) {
+      setErrors(e);
+      setTimeout(
+        () =>
+          bodyRef.current
+            ?.querySelector(".has-error")
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        50,
+      );
+      return;
+    }
     onSave({
       ...form,
       title: form.title.trim(),
@@ -330,7 +415,7 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
           </button>
         </div>
 
-        <div className="sl-modal-body">
+        <div className="sl-modal-body" ref={bodyRef}>
           {/* Cover image */}
           <div className="sl-field">
             <label>Cover image</label>
@@ -367,8 +452,11 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
                 <span className="sl-drop-icon">
                   <ImageIcon />
                 </span>
-                <strong>Upload an image</strong>
-                <small>PNG or JPG, or paste a link below</small>
+                <span className="sl-drop-text">
+                  <strong>Upload an image</strong>
+                  <small>PNG or JPG · max {MAX_UPLOAD_MB} MB</small>
+                </span>
+                <span className="sl-drop-cta">Browse</span>
               </button>
             )}
             <input
@@ -386,9 +474,10 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
               placeholder={
                 form.imageUrl.startsWith("data:")
                   ? "Uploaded image in use"
-                  : "https://… paste an image link"
+                  : "…or paste an image link"
               }
             />
+            {errors.image && <span className="sl-error">{errors.image}</span>}
 
             <div className="sl-picks">
               <span>Quick picks</span>
@@ -404,6 +493,11 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
                 </button>
               ))}
             </div>
+            {!form.imageUrl && (
+              <span className="sl-hint">
+                No image? A default photo will be used.
+              </span>
+            )}
           </div>
 
           <div className="sl-field">
@@ -415,19 +509,20 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
               placeholder="e.g. Clinical Data Management"
-              autoFocus
+              autoFocus={!isTouch}
             />
             {errors.title && <span className="sl-error">{errors.title}</span>}
           </div>
 
           <div className="sl-two">
             <div className="sl-field">
-              <label>Icon (emoji)</label>
+              <label>Icon</label>
               <input
-                className="sl-input sl-emoji"
+                className={`sl-input sl-emoji sl-emoji-input ${errors.icon ? "has-error" : ""}`}
                 value={form.icon}
-                onChange={(e) => set("icon", e.target.value)}
+                onChange={(e) => set("icon", firstEmoji(e.target.value))}
                 placeholder="🔬"
+                aria-label="Icon emoji"
               />
             </div>
             <div className="sl-field">
@@ -435,11 +530,26 @@ function SolutionModal({ onClose, onSave, editData, saving }) {
               <input
                 className="sl-input"
                 type="number"
+                inputMode="numeric"
                 min="0"
                 value={form.order}
                 onChange={(e) => set("order", parseInt(e.target.value) || 0)}
               />
             </div>
+          </div>
+          {errors.icon && <span className="sl-error">{errors.icon}</span>}
+          <div className="sl-emoji-row" role="group" aria-label="Icon presets">
+            {EMOJI_PRESETS.map((em) => (
+              <button
+                type="button"
+                key={em}
+                className={form.icon === em ? "on" : ""}
+                onClick={() => set("icon", em)}
+                aria-label={`Use ${em}`}
+              >
+                {em}
+              </button>
+            ))}
           </div>
 
           <div className="sl-field">
@@ -645,6 +755,9 @@ export default function Solutions() {
   const total = solutions.length;
   const activeCount = solutions.filter((s) => s.isActive).length;
   const hiddenCount = total - activeCount;
+  // new solutions go to the end of the list by default
+  const nextOrder =
+    solutions.reduce((m, s) => Math.max(m, Number(s.order ?? -1)), -1) + 1;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -675,6 +788,7 @@ export default function Solutions() {
     {
       key: "All",
       label: "Total solutions",
+      short: "Total",
       val: total,
       tone: "neutral",
       Ic: SparkIcon,
@@ -682,6 +796,7 @@ export default function Solutions() {
     {
       key: "Active",
       label: "Active",
+      short: "Active",
       val: activeCount,
       tone: "green",
       Ic: CheckCircleIcon,
@@ -689,6 +804,7 @@ export default function Solutions() {
     {
       key: "Hidden",
       label: "Hidden",
+      short: "Hidden",
       val: hiddenCount,
       tone: "amber",
       Ic: EyeOffIcon,
@@ -708,23 +824,30 @@ export default function Solutions() {
 
       {/* Header (sticky) */}
       <header className="sl-header">
-        <div>
+        <div className="sl-header-text">
           <h1 className="sl-title">Manage your solutions</h1>
           <p className="sl-subtitle">
             Control the solutions shown on your website.
           </p>
         </div>
         <div className="sl-header-right">
-          <button className="sl-btn sl-btn-primary sl-add" onClick={openAdd}>
-            <PlusIcon /> Add solution
+          <button
+            className="sl-btn sl-btn-primary sl-add"
+            onClick={openAdd}
+            aria-label="Add solution"
+          >
+            <PlusIcon />
+            <span className="lbl-full">Add solution</span>
+            <span className="lbl-short">Add</span>
           </button>
         </div>
       </header>
 
       {/* Stats (click to filter by status) */}
       <section className="sl-stats">
-        {stats.map(({ key, label, val, tone, Ic }) => {
-          const on = filterStatus === key;
+        {stats.map(({ key, label, short, val, tone, Ic }) => {
+          // "Total" is the default view, so it is never drawn as a selected filter
+          const on = key !== "All" && filterStatus === key;
           return (
             <button
               key={key}
@@ -737,7 +860,10 @@ export default function Solutions() {
                 <Ic size={18} />
               </span>
               <span className="sl-stat-text">
-                <span className="sl-stat-label">{label}</span>
+                <span className="sl-stat-label">
+                  <span className="lbl-full">{label}</span>
+                  <span className="lbl-short">{short}</span>
+                </span>
                 <span className="sl-stat-val">{val}</span>
               </span>
             </button>
@@ -767,7 +893,11 @@ export default function Solutions() {
           </div>
           <label className="sl-sort">
             <span>Sort by</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              aria-label="Sort solutions"
+            >
               {SORTS.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
@@ -775,6 +905,9 @@ export default function Solutions() {
               ))}
             </select>
             <ChevronIcon />
+            <span className="sl-sort-ic">
+              <SortIcon />
+            </span>
           </label>
         </div>
       </section>
@@ -873,6 +1006,7 @@ export default function Solutions() {
           onSave={handleSave}
           editData={editData}
           saving={saving}
+          nextOrder={nextOrder}
         />
       )}
       {deleteTarget && (
@@ -907,8 +1041,10 @@ html, body, #root { min-height: 100%; }
   box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
   padding: var(--pad-t) var(--pad-x) 72px; color: var(--ink); position: relative; word-spacing: 0.04em;
 }
+.lbl-short { display: none; }
 /* Header (sticky) */
 .sl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.sl-header-text { min-width: 0; }
 .sl-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
 .sl-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
 .sl-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
@@ -934,12 +1070,12 @@ html, body, #root { min-height: 100%; }
 .sl-muted { color: var(--ink-3); font-style: italic; }
 /* Stats (compact, clickable filters) */
 .sl-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
-.sl-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s; }
+.sl-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; min-width: 0; -webkit-tap-highlight-color: transparent; transition: border-color .2s, box-shadow .2s, background .2s; }
 .sl-stat:hover { border-color: var(--ink-3); }
-.sl-stat.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.sl-stat.on { border-color: var(--brand); background: var(--brand-tint); box-shadow: none; }
 .sl-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
 .sl-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.sl-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.sl-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
 .sl-stat.tone-neutral { --c: var(--ink-2); } .sl-stat.tone-green { --c: #16A34A; } .sl-stat.tone-amber { --c: #D97706; } .sl-stat.tone-red { --c: #DC2626; } .sl-stat.tone-sky { --c: #0284C7; }
 .sl-stat.is-zero .sl-stat-ic, .sl-stat.is-zero .sl-stat-val { color: var(--ink-3); }
@@ -957,7 +1093,8 @@ html, body, #root { min-height: 100%; }
 .sl-sort:hover, .sl-sort:focus-within { border-color: var(--ink-3); }
 .sl-sort select { appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; height: 100%; cursor: pointer; padding-right: 4px; }
 .sl-sort select option, .sl-select option { color: var(--ink); background: var(--card); }
-.sl-sort svg { position: absolute; right: 16px; pointer-events: none; color: var(--ink-2); }
+.sl-sort > svg { position: absolute; right: 16px; pointer-events: none; color: var(--ink-2); }
+.sl-sort-ic { display: none; }
 .sl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sl-chips button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; height: 38px; padding: 0 8px 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, border-color .2s, opacity .2s; }
 .sl-chips button:hover:not(.on):not(:disabled) { border-color: var(--ink-3); color: var(--ink); }
@@ -981,17 +1118,18 @@ html, body, #root { min-height: 100%; }
 .sl-meta { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-2); }
 .sl-meta-grid { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .sl-meta-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; min-width: 0; }
-.sl-meta-item svg { color: var(--ink-3); flex-shrink: 0; }
+.sl-meta-item svg { color: var(--ink-2); flex-shrink: 0; }
 .sl-meta-item strong { color: var(--ink); font-weight: 700; }
 .sl-meta-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-avatar { border-radius: 16px; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; color: var(--av); background: color-mix(in srgb, var(--av) 14%, var(--card)); box-shadow: 0 0 0 1px var(--line); }
 /* "⋯" menu */
 .sl-menu-wrap { position: relative; flex-shrink: 0; }
-.sl-kebab { width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; opacity: .75; transition: background .15s, color .15s, opacity .15s; }
+.sl-kebab { width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; opacity: .75; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, opacity .15s; }
 .sl-card:hover .sl-kebab, .sl-kebab[aria-expanded="true"], .sl-kebab:focus-visible { opacity: 1; }
 .sl-kebab:hover, .sl-kebab[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
+@media (hover: none) { .sl-kebab { opacity: 1; } }
 .sl-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 170px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.35); z-index: 40; animation: slFade .12s ease both; }
-.sl-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; background: transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+.sl-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 10px; border: 0; background: transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; transition: background .15s, color .15s; }
 .sl-menu button:hover { background: var(--soft); color: var(--ink); }
 .sl-menu button.danger { color: #EF4444; }
 .sl-menu button.danger:hover { background: rgba(239,68,68,.1); color: #EF4444; }
@@ -1032,13 +1170,13 @@ html, body, #root { min-height: 100%; }
 .sl-pills button.on.p-off { background: var(--chip); color: var(--ink-2); }
 /* Modal */
 .sl-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: slFade .2s ease both; }
-.sl-modal { background: var(--card); width: 100%; max-width: 560px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: slPop .3s cubic-bezier(.2,.7,.2,1) both; max-height: calc(100vh - 32px); display: flex; flex-direction: column; color: var(--ink); border: 1px solid var(--line); }
+.sl-modal { background: var(--card); width: 100%; max-width: 560px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: slPop .3s cubic-bezier(.2,.7,.2,1) both; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; color: var(--ink); border: 1px solid var(--line); }
 .sl-modal-sm { max-width: 420px; }
 .sl-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
 .sl-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .sl-modal-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
 .sl-danger-text { color: #EF4444; }
-.sl-modal-body { padding: 4px 26px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.sl-modal-body { padding: 4px 26px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .sl-confirm { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
 .sl-confirm strong { color: var(--ink); }
 .sl-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
@@ -1090,21 +1228,30 @@ html, body, #root { min-height: 100%; }
 @keyframes slShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes slSpin { to { transform: rotate(360deg); } }
 /* Responsive */
-@media (max-width: 1024px) { .sl-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 1024px) {
+  .sl-page { --pad-x: 24px; --pad-t: 28px; }
+  .sl-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}
 @media (max-width: 640px) {
   .sl-page { --pad-x: 14px; --pad-t: 16px; }
   .sl-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
-  .sl-title { font-size: 21px; } .sl-subtitle { display: none; }
-  .sl-add { height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
-  .sl-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+  .sl-title { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sl-subtitle { display: none; }
+  .sl-add { height: 40px; padding: 0 14px; font-size: 13px; border-radius: 12px; box-shadow: none; }
+  .sl-add .lbl-full, .sl-stat .lbl-full { display: none; }
+  .sl-add .lbl-short, .sl-stat .lbl-short { display: inline; }
+  .sl-stats { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
   .sl-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; } .sl-stat-ic { display: none; } .sl-stat-label { font-size: 11.5px; } .sl-stat-val { font-size: 20px; }
-  .sl-toolbar-row { flex-wrap: wrap; }
-  .sl-search { height: 48px; border-radius: 14px; flex-basis: 100%; }
-  .sl-sort { width: 100%; height: 46px; border-radius: 14px; } .sl-sort select { flex: 1; }
+  .sl-toolbar { margin-bottom: 12px; }
+  .sl-toolbar-row { flex-wrap: nowrap; gap: 8px; }
+  .sl-search { height: 48px; border-radius: 14px; flex: 1 1 0; padding: 0 14px; gap: 10px; }
+  .sl-sort { width: 48px; height: 48px; padding: 0; border-radius: 14px; justify-content: center; color: var(--ink-2); }
+  .sl-sort > span:first-child { display: none; }
+  .sl-sort > svg { display: none; }
+  .sl-sort select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; }
+  .sl-sort-ic { display: flex; pointer-events: none; }
   .sl-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad-x) * -1); padding: 2px var(--pad-x) 6px; scrollbar-width: none; }
   .sl-chips::-webkit-scrollbar { display: none; }
   .sl-grid { grid-template-columns: 1fr; gap: 14px; }
-  .sl-card { padding: 18px; border-radius: 18px; }
   .sl-overlay { align-items: flex-end; padding: 0; }
   .sl-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: slSheet; }
   .sl-two { grid-template-columns: 1fr; }
@@ -1128,8 +1275,8 @@ html, body, #root { min-height: 100%; }
 .sl-art, .sl-icon-tile { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif !important; }
 .sl-art { font-size: 54px; line-height: 1; }
 .sl-badges { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; justify-content: space-between; z-index: 1; pointer-events: none; }
-.sl-icon-tile { width: 38px; height: 38px; border-radius: 12px; background: var(--card); display: grid; place-items: center; font-size: 20px; box-shadow: 0 2px 8px -2px rgba(0,0,0,.25); }
-.sl-badges .sl-status { padding: 5px 11px; border-radius: 999px; background: var(--card); box-shadow: 0 2px 8px -2px rgba(0,0,0,.2); }
+.sl-icon-tile { width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); display: grid; place-items: center; font-size: 20px; box-shadow: 0 2px 8px -2px rgba(0,0,0,.25); }
+.sl-badges .sl-status { padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 8px -2px rgba(0,0,0,.2); }
 .sl-body { flex: 1; padding: 0 10px; display: flex; flex-direction: column; gap: 6px; transition: opacity .2s; }
 .sl-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .sl-title-row .sl-menu-wrap { margin: -4px -6px 0 0; }
@@ -1165,4 +1312,64 @@ html, body, #root { min-height: 100%; }
 .sl-switch:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
 :root[data-theme="dark"] .sl-switch { background: #3A3A3A; }
 :root[data-theme="dark"] .sl-switch.on { background: #22C55E; }
+
+/* ── Mobile polish (placed last so it wins over the card rules above) ── */
+@media (max-width: 640px) {
+  .sl-card { padding: 8px; gap: 12px; border-radius: 18px; }
+  .sl-media { height: 124px; border-radius: 12px; }
+  .sl-body { padding: 0 8px; gap: 4px; }
+  .sl-name { font-size: 16px; }
+  .sl-desc { font-size: 13.5px; -webkit-line-clamp: 2; }
+  .sl-card .sl-meta { margin: 0 8px 2px; padding-top: 10px; }
+  .sl-kebab { width: 40px; height: 40px; opacity: 1; color: var(--ink-2); }
+  .sl-title-row .sl-menu-wrap { margin: -8px -10px 0 0; }
+  .sl-card-add { min-height: 120px; padding: 18px; }
+  .sl-card:hover { transform: none; }
+  /* 16px stops iOS Safari zooming into focused fields */
+  .sl-input, .sl-search input, .sl-textarea { font-size: 16px; }
+  .sl-modal { max-height: 92vh; max-height: 92dvh; }
+  .sl-modal-foot { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+}
+/* ── Add / Edit modal polish ── */
+.sl-modal-body { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+/* children of the scrolling flex column must never shrink (this clipped the emoji row) */
+.sl-modal-body > * { flex-shrink: 0; }
+.sl-modal-body::-webkit-scrollbar { width: 6px; }
+.sl-modal-body::-webkit-scrollbar-track { background: transparent; }
+.sl-modal-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+/* soft brand focus ring instead of a heavy white one */
+.sl-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+/* compact upload row */
+.sl-drop { flex-direction: row; text-align: left; gap: 14px; padding: 12px 14px; min-height: 72px; }
+.sl-drop-icon { margin: 0; width: 44px; height: 44px; flex-shrink: 0; }
+.sl-drop-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sl-drop-cta { flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--brand); background: var(--brand-tint); padding: 9px 14px; border-radius: 10px; }
+/* quick picks: one scrollable row, 44px touch targets */
+.sl-picks { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.sl-picks::-webkit-scrollbar { display: none; }
+.sl-picks span { white-space: nowrap; flex-shrink: 0; }
+.sl-picks button { flex-shrink: 0; width: 60px; height: 44px; }
+/* emoji picker */
+.sl-emoji-input { text-align: center; font-size: 22px; padding: 0 8px; }
+.sl-emoji-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.sl-emoji-row button { width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; border: 1.5px solid var(--line); background: var(--hover); font-size: 20px; line-height: 1; cursor: pointer; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif !important; transition: border-color .15s, background .15s, transform .15s; -webkit-tap-highlight-color: transparent; }
+.sl-emoji-row button:hover { border-color: var(--ink-3); }
+.sl-emoji-row button:active { transform: scale(.94); }
+.sl-emoji-row button.on { border-color: var(--brand); background: var(--brand-tint); }
+@media (max-width: 640px) {
+  .sl-two { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sl-modal-head { padding-top: 18px; padding-bottom: 10px; }
+  .sl-modal-head p { display: none; }
+  .sl-modal-body { gap: 14px; padding-bottom: 16px; }
+  .sl-photo { height: 132px; }
+  .sl-textarea { min-height: 84px; }
+  .sl-emoji-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -20px; margin-right: -20px; padding: 2px 20px; }
+  .sl-emoji-row::-webkit-scrollbar { display: none; }
+  .sl-modal-foot .sl-btn-primary { box-shadow: none; }
+}
+/* Hide the page-level scrollbar on touch-width screens */
+@media (max-width: 767px) {
+  html:has(.sl-page), body:has(.sl-page), :has(> .sl-page) { scrollbar-width: none; -ms-overflow-style: none; }
+  html:has(.sl-page)::-webkit-scrollbar, body:has(.sl-page)::-webkit-scrollbar, :has(> .sl-page)::-webkit-scrollbar { display: none; width: 0; }
+}
 `;
