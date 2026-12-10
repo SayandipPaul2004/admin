@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+// src/admin/Locations.jsx — Admin panel (Plus Jakarta Sans, light + dark) — same design as ContactAdmin.jsx
+import { useState, useRef, useEffect, useMemo } from "react";
 
 function getAPI(path) {
   try {
@@ -12,18 +13,18 @@ function getAPI(path) {
   }
 }
 const LOC_API = () => getAPI("/api/locations");
+const getToken = () => localStorage.getItem("token") || "";
 
-/* ─── SVG Icons ──────────────────────────────────────────────────── */
+/* ───────────── Location artwork (shown when there is no photo) ───────────── */
 const ICONS = {
   pin: (
     <svg
       viewBox="0 0 40 48"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       style={{ width: "100%", height: "100%" }}
     >
-      <ellipse cx="20" cy="45" rx="8" ry="3" fill="rgba(91,94,244,0.15)" />
-      <circle cx="20" cy="18" r="16" fill="#5b5ef4" />
+      <ellipse cx="20" cy="45" rx="8" ry="3" fill="rgba(79,70,229,0.15)" />
+      <circle cx="20" cy="18" r="16" fill="#4F46E5" />
       <circle cx="20" cy="18" r="9" fill="white" fillOpacity=".15" />
       <circle cx="20" cy="18" r="5" fill="white" fillOpacity=".9" />
       <line
@@ -31,7 +32,7 @@ const ICONS = {
         y1="34"
         x2="20"
         y2="43"
-        stroke="#5b5ef4"
+        stroke="#4F46E5"
         strokeWidth="3"
         strokeLinecap="round"
       />
@@ -41,7 +42,6 @@ const ICONS = {
     <svg
       viewBox="0 0 48 48"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       style={{ width: "100%", height: "100%" }}
     >
       <rect
@@ -50,7 +50,7 @@ const ICONS = {
         width="32"
         height="34"
         rx="3"
-        fill="#5b5ef4"
+        fill="#4F46E5"
         opacity=".15"
       />
       <rect
@@ -59,7 +59,7 @@ const ICONS = {
         width="28"
         height="30"
         rx="2"
-        fill="#5b5ef4"
+        fill="#4F46E5"
         opacity=".25"
       />
       <rect x="14" y="16" width="6" height="6" rx="1" fill="#818cf8" />
@@ -73,7 +73,7 @@ const ICONS = {
         width="12"
         height="8"
         rx="2"
-        fill="#5b5ef4"
+        fill="#4F46E5"
         opacity=".6"
       />
     </svg>
@@ -82,7 +82,6 @@ const ICONS = {
     <svg
       viewBox="0 0 48 48"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       style={{ width: "100%", height: "100%" }}
     >
       <rect
@@ -91,7 +90,7 @@ const ICONS = {
         width="36"
         height="26"
         rx="3"
-        fill="#5b5ef4"
+        fill="#4F46E5"
         opacity=".12"
       />
       <rect
@@ -100,7 +99,7 @@ const ICONS = {
         width="32"
         height="22"
         rx="2"
-        fill="#5b5ef4"
+        fill="#4F46E5"
         opacity=".2"
       />
       <rect x="13" y="21" width="5" height="5" rx="1" fill="#818cf8" />
@@ -115,7 +114,7 @@ const ICONS = {
         width="24"
         height="8"
         rx="2"
-        fill="#5b5ef4"
+        fill="#4F46E5"
         opacity=".45"
       />
     </svg>
@@ -124,12 +123,11 @@ const ICONS = {
     <svg
       viewBox="0 0 48 48"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       style={{ width: "100%", height: "100%" }}
     >
       <path
         d="M18 8v16L9 36a5 5 0 004.5 7h21A5 5 0 0039 36L30 24V8"
-        stroke="#5b5ef4"
+        stroke="#4F46E5"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -139,7 +137,7 @@ const ICONS = {
         y1="8"
         x2="33"
         y2="8"
-        stroke="#5b5ef4"
+        stroke="#4F46E5"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
@@ -150,32 +148,14 @@ const ICONS = {
   ),
 };
 
-const STATUS_STYLE = {
-  Active: {
-    bg: "#e8faf2",
-    border: "#a7f3d0",
-    text: "#059669",
-    dot: "#10b981",
-    chip: "#dcfce7",
-  },
-  Inactive: {
-    bg: "#f1f5f9",
-    border: "#cbd5e1",
-    text: "#64748b",
-    dot: "#94a3b8",
-    chip: "#f1f5f9",
-  },
-  "Coming Soon": {
-    bg: "#fef9ec",
-    border: "#fde68a",
-    text: "#d97706",
-    dot: "#f59e0b",
-    chip: "#fef3c7",
-  },
-};
-
 const ICON_OPTIONS = ["pin", "building", "office", "lab"];
 const STATUS_OPTIONS = ["Active", "Inactive", "Coming Soon"];
+const STATUS_CLASS = {
+  Active: "st-active",
+  "Coming Soon": "st-soon",
+  Inactive: "st-off",
+};
+
 const EMPTY = {
   city: "",
   state: "",
@@ -189,241 +169,177 @@ const EMPTY = {
   image: null,
 };
 
-/* ─── Tiny inline SVG icon helper ───────────────────────────────── */
-const Ic = ({ d, size = 16, sw = 1.7, style, color }) => (
+/* ───────────── UI icons ───────────── */
+const Icon = ({ size = 16, stroke = 1.7, children }) => (
   <svg
     width={size}
     height={size}
-    viewBox="0 0 20 20"
+    viewBox="0 0 24 24"
     fill="none"
-    stroke={color || "currentColor"}
-    strokeWidth={sw}
+    stroke="currentColor"
+    strokeWidth={stroke}
     strokeLinecap="round"
     strokeLinejoin="round"
-    style={style}
+    aria-hidden="true"
   >
-    {[].concat(d).map((p, i) => (
-      <path key={i} d={p} />
-    ))}
+    {children}
   </svg>
 );
+const SearchIcon = () => (
+  <Icon size={18}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Icon>
+);
+const EditIcon = () => (
+  <Icon size={15}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Icon>
+);
+const TrashIcon = () => (
+  <Icon size={15}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </Icon>
+);
+const PlusIcon = () => (
+  <Icon size={18} stroke={2.2}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+const CloseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+const PinIcon = ({ size = 14 }) => (
+  <Icon size={size}>
+    <path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </Icon>
+);
+const ImageIcon = () => (
+  <Icon size={22} stroke={1.6}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-8 8" />
+  </Icon>
+);
+const CheckCircleIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12.5l2.7 2.7L16 9.8" />
+  </Icon>
+);
+const ClockIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+const PauseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 9v6M14 9v6" />
+  </Icon>
+);
 
-/* ─── Stat Card ──────────────────────────────────────────────────── */
-function StatCard({ label, value, icon, accent, delay = 0 }) {
+/* ───────────── Location card ───────────── */
+function LocationCard({ loc, index, onEdit, onDelete }) {
   return (
-    <div
-      style={{
-        background: "#ffffff",
-        borderRadius: 16,
-        padding: "18px 20px",
-        display: "flex",
-        alignItems: "center",
-        gap: 14,
-        boxShadow: "0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04)",
-        border: "1px solid #f0f2f8",
-        animation: `fadeUp .5s ease ${delay}ms both`,
-        transition: "transform .2s ease, box-shadow .2s ease",
-        cursor: "default",
-      }}
-      className="stat-card"
+    <article
+      className={`lc-card ${loc.isHQ ? "is-hq" : ""}`}
+      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
     >
-      <div
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 12,
-          background: accent + "18",
-          border: `1px solid ${accent}28`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-        }}
-      >
-        {icon}
+      <div className={`lc-media ${loc.image ? "has-img" : ""}`}>
+        {loc.image ? (
+          <img src={loc.image} alt={loc.city} />
+        ) : (
+          <div className="lc-art">{ICONS[loc.icon] || ICONS.pin}</div>
+        )}
+        <div className="lc-badges">
+          {loc.isHQ ? <span className="lc-hq">Headquarters</span> : <span />}
+          <span className={`lc-status ${STATUS_CLASS[loc.status] || "st-off"}`}>
+            <span className="lc-dot" />
+            {loc.status}
+          </span>
+        </div>
       </div>
-      <div>
-        <p
-          style={{
-            fontSize: 22,
-            fontWeight: 800,
-            color: "#1e1f3b",
-            margin: 0,
-            fontFamily: "'Sora',sans-serif",
-            lineHeight: 1.1,
-          }}
-        >
-          {value}
+
+      <div className="lc-body">
+        <h3 className="lc-city">{loc.city}</h3>
+        <p className="lc-state">
+          <PinIcon />
+          {loc.state}
         </p>
-        <p
-          style={{
-            fontSize: 12,
-            fontWeight: 500,
-            color: "#94a3b8",
-            margin: "2px 0 0",
-          }}
-        >
-          {label}
+        <p className="lc-tag">
+          {loc.tagline || <span className="lc-muted">No description</span>}
         </p>
       </div>
-    </div>
+
+      <div className="lc-actions">
+        <button
+          className="lc-btn lc-btn-soft lc-grow"
+          onClick={() => onEdit(loc)}
+        >
+          <EditIcon /> Edit
+        </button>
+        <button className="lc-btn lc-btn-danger" onClick={() => onDelete(loc)}>
+          <TrashIcon /> Delete
+        </button>
+      </div>
+    </article>
   );
 }
 
-/* ─── Toast ──────────────────────────────────────────────────────── */
-function Toast({ items }) {
-  return (
-    <div
-      style={{
-        position: "fixed",
-        bottom: 24,
-        right: 16,
-        zIndex: 9999,
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        pointerEvents: "none",
-      }}
-    >
-      {items.map((t) => (
-        <div
-          key={t.id}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "11px 16px",
-            borderRadius: 12,
-            fontSize: 13,
-            fontWeight: 600,
-            background: t.type === "err" ? "#fef2f2" : "#f0fdf4",
-            border: `1px solid ${t.type === "err" ? "#fca5a5" : "#86efac"}`,
-            color: t.type === "err" ? "#dc2626" : "#16a34a",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
-            animation: "slideInRight .35s cubic-bezier(.34,1.56,.64,1) both",
-          }}
-        >
-          <Ic
-            d={
-              t.type === "err"
-                ? ["M10 3l7 14H3L10 3z", "M10 9v4", "M10 15h.01"]
-                : "M4 10l4 4 8-8"
-            }
-            size={14}
-            sw={2}
-          />
-          {t.msg}
-        </div>
-      ))}
-    </div>
-  );
-}
+/* ───────────── Confirm delete ───────────── */
+function ConfirmModal({ target, onConfirm, onClose, loading }) {
+  useEffect(() => {
+    if (!target) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [target, onClose]);
 
-/* ─── Confirm Modal ──────────────────────────────────────────────── */
-function ConfirmModal({ open, name, onConfirm, onClose }) {
-  if (!open) return null;
+  if (!target) return null;
   return (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9998,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-        background: "rgba(15,15,35,0.5)",
-        backdropFilter: "blur(8px)",
-      }}
+      className="lc-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        style={{
-          background: "#fff",
-          border: "1px solid #f0f2f8",
-          borderRadius: 20,
-          padding: 28,
-          width: "100%",
-          maxWidth: 360,
-          textAlign: "center",
-          animation: "popIn .3s cubic-bezier(.34,1.56,.64,1) both",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.16)",
-        }}
-      >
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: "50%",
-            background: "#fef2f2",
-            border: "1px solid #fca5a5",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            margin: "0 auto 14px",
-          }}
-        >
-          <Ic
-            d={["M3 5h14", "M8 5V3h4v2", "M6 5l1 13h6l1-13"]}
-            size={22}
-            sw={1.8}
-            color="#ef4444"
-          />
+      <div className="lc-modal" role="dialog" aria-modal="true">
+        <div className="lc-modal-head">
+          <div>
+            <h2 className="lc-danger-text">Remove location</h2>
+            <p>This action cannot be undone.</p>
+          </div>
+          <button className="lc-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
         </div>
-        <h3
-          style={{
-            color: "#1e1f3b",
-            fontSize: 17,
-            fontWeight: 700,
-            marginBottom: 6,
-            fontFamily: "'Sora',sans-serif",
-          }}
-        >
-          Remove Location?
-        </h3>
-        <p
-          style={{
-            color: "#94a3b8",
-            fontSize: 13,
-            marginBottom: 22,
-            lineHeight: 1.6,
-          }}
-        >
-          <strong style={{ color: "#374151" }}>{name}</strong> will be
-          permanently removed.
-        </p>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div className="lc-modal-body">
+          <p className="lc-confirm">
+            Are you sure you want to remove <strong>“{target.city}”</strong>? It
+            will disappear from the map immediately.
+          </p>
+        </div>
+        <div className="lc-modal-foot">
           <button
+            className="lc-btn lc-btn-ghost"
             onClick={onClose}
-            style={{
-              flex: 1,
-              padding: "11px 0",
-              borderRadius: 10,
-              fontSize: 13,
-              fontWeight: 600,
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              color: "#64748b",
-              cursor: "pointer",
-            }}
+            disabled={loading}
           >
             Cancel
           </button>
           <button
+            className="lc-btn lc-btn-delete"
             onClick={onConfirm}
-            style={{
-              flex: 1,
-              padding: "11px 0",
-              borderRadius: 10,
-              fontSize: 13,
-              fontWeight: 700,
-              background: "#ef4444",
-              border: "none",
-              color: "white",
-              cursor: "pointer",
-              boxShadow: "0 4px 12px rgba(239,68,68,0.3)",
-            }}
+            disabled={loading}
           >
-            Delete
+            {loading ? "Removing…" : "Yes, remove"}
           </button>
         </div>
       </div>
@@ -431,12 +347,11 @@ function ConfirmModal({ open, name, onConfirm, onClose }) {
   );
 }
 
-/* ─── Drawer ─────────────────────────────────────────────────────── */
+/* ───────────── Add / Edit drawer ───────────── */
 function Drawer({ open, onClose, onSave, initial }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [errs, setErrs] = useState({});
-  const [imgPreview, setImgPreview] = useState(null);
   const fileRef = useRef();
   const isEdit = !!initial?._id;
 
@@ -444,660 +359,281 @@ function Drawer({ open, onClose, onSave, initial }) {
     if (open) {
       setForm(initial ? { ...EMPTY, ...initial } : EMPTY);
       setErrs({});
-      setImgPreview(initial?.image || null);
+      if (fileRef.current) fileRef.current.value = "";
     }
   }, [open, initial]);
 
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const set = (k) => (v) => {
+    setErrs((e) => ({ ...e, [k]: undefined }));
+    setForm((f) => ({ ...f, [k]: v }));
+  };
+  const text = (k) => (e) => set(k)(e.target.value);
 
   const handleImage = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
-      setImgPreview(ev.target.result);
-      set("image")(ev.target.result);
-    };
+    reader.onload = (ev) => set("image")(ev.target.result);
     reader.readAsDataURL(file);
   };
 
   const removeImage = () => {
-    setImgPreview(null);
     set("image")(null);
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const validate = () => {
     const e = {};
-    if (!form.city.trim()) e.city = "Required";
-    if (!form.state.trim()) e.state = "Required";
+    if (!form.city.trim()) e.city = "City is required.";
+    if (!form.state.trim()) e.state = "State is required.";
     setErrs(e);
     return !Object.keys(e).length;
   };
 
-  const submit = async (ev) => {
-    ev?.preventDefault();
+  const submit = async () => {
     if (!validate()) return;
     setSaving(true);
     try {
-      await onSave(form);
-      onClose();
+      const ok = await onSave({
+        ...form,
+        city: form.city.trim(),
+        state: form.state.trim(),
+      });
+      if (ok) onClose();
     } finally {
       setSaving(false);
     }
   };
 
-  const inp = (k) => ({
-    width: "100%",
-    borderRadius: 10,
-    padding: "10px 13px",
-    fontSize: 13,
-    outline: "none",
-    transition: "border-color .2s, box-shadow .2s",
-    background: "#f8fafc",
-    border: `1.5px solid ${errs[k] ? "#fca5a5" : "#e2e8f0"}`,
-    color: "#1e1f3b",
-    fontFamily: "'DM Sans',sans-serif",
-    boxSizing: "border-box",
-  });
-
-  const lbl = {
-    display: "block",
-    fontSize: 11,
-    fontWeight: 700,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    marginBottom: 5,
-    color: "#94a3b8",
-  };
-
-  const sectionBox = {
-    borderRadius: 14,
-    padding: 16,
-    background: "#f8fafc",
-    border: "1px solid #f0f2f8",
-  };
-
   return (
     <>
       <div
+        className={`lc-scrim ${open ? "open" : ""}`}
         onClick={onClose}
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 998,
-          background: "rgba(15,15,35,0.4)",
-          backdropFilter: "blur(6px)",
-          opacity: open ? 1 : 0,
-          pointerEvents: open ? "auto" : "none",
-          transition: "opacity .3s ease",
-        }}
+        aria-hidden="true"
       />
       <aside
-        style={{
-          position: "fixed",
-          top: 0,
-          right: 0,
-          height: "100%",
-          zIndex: 999,
-          width: "min(480px,100vw)",
-          background: "#ffffff",
-          borderLeft: "1px solid #f0f2f8",
-          display: "flex",
-          flexDirection: "column",
-          transform: open ? "translateX(0)" : "translateX(100%)",
-          transition: "transform .38s cubic-bezier(.32,.72,0,1)",
-          boxShadow: "-20px 0 60px rgba(0,0,0,0.1)",
-        }}
+        className={`lc-drawer ${open ? "open" : ""}`}
+        aria-hidden={!open}
+        role="dialog"
+        aria-modal="true"
       >
-        {/* Header */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "18px 22px",
-            borderBottom: "1px solid #f0f2f8",
-            background: "#fff",
-          }}
-        >
+        <div className="lc-drawer-head">
           <div>
-            <p
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "#5b5ef4",
-                marginBottom: 3,
-              }}
-            >
-              {isEdit ? "Edit" : "New"} Location
-            </p>
-            <h2
-              style={{
-                fontSize: 18,
-                fontWeight: 800,
-                color: "#1e1f3b",
-                fontFamily: "'Sora',sans-serif",
-                margin: 0,
-              }}
-            >
-              {isEdit ? `Editing ${initial?.city}` : "Add to India Map"}
+            <h2>
+              {isEdit ? `Edit ${initial?.city || "location"}` : "Add location"}
             </h2>
+            <p>
+              {isEdit
+                ? "Update the details shown on the map."
+                : "Add a new office or site to your map."}
+            </p>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              border: "1px solid #e2e8f0",
-              background: "#f8fafc",
-              color: "#94a3b8",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              transition: "all .2s",
-            }}
-          >
-            <Ic d="M5 5l10 10M15 5L5 15" size={14} />
+          <button className="lc-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
           </button>
         </div>
 
-        {/* Form */}
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            padding: "20px 22px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 18,
-          }}
-        >
-          {/* Image */}
-          <div>
-            <label style={lbl}>Location Photo</label>
-            {imgPreview ? (
-              <div
-                style={{
-                  position: "relative",
-                  borderRadius: 12,
-                  overflow: "hidden",
-                  height: 150,
-                }}
-              >
-                <img
-                  src={imgPreview}
-                  alt="preview"
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    background: "rgba(0,0,0,0.45)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                  }}
-                >
+        <div className="lc-drawer-body">
+          {/* Photo */}
+          <div className="lc-field">
+            <label>Location photo</label>
+            {form.image ? (
+              <div className="lc-photo">
+                <img src={form.image} alt="Preview" />
+                <div className="lc-photo-actions">
                   <button
                     type="button"
+                    className="lc-chip lc-chip-main"
                     onClick={() => fileRef.current?.click()}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 8,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: "white",
-                      cursor: "pointer",
-                      background: "rgba(91,94,244,0.9)",
-                      border: "none",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 5,
-                    }}
                   >
-                    <Ic
-                      d="M13 3l4 4-8 8H5v-4l8-8z"
-                      size={10}
-                      sw={2}
-                      color="white"
-                    />{" "}
-                    Change
+                    <EditIcon /> Change
                   </button>
                   <button
                     type="button"
+                    className="lc-chip lc-chip-red"
                     onClick={removeImage}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 8,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: "white",
-                      cursor: "pointer",
-                      background: "rgba(239,68,68,0.9)",
-                      border: "none",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 5,
-                    }}
                   >
-                    <Ic
-                      d={["M3 5h14", "M8 5V3h4v2", "M6 5l1 13h6l1-13"]}
-                      size={10}
-                      sw={2}
-                      color="white"
-                    />{" "}
-                    Remove
+                    <TrashIcon /> Remove
                   </button>
                 </div>
               </div>
             ) : (
               <button
                 type="button"
+                className="lc-drop"
                 onClick={() => fileRef.current?.click()}
-                style={{
-                  width: "100%",
-                  borderRadius: 12,
-                  padding: "24px 0",
-                  cursor: "pointer",
-                  background: "#f8fafc",
-                  border: "1.5px dashed #e2e8f0",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 8,
-                  color: "#94a3b8",
-                  transition: "border-color .2s",
-                }}
               >
-                <div
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 12,
-                    background: "#eff0fe",
-                    border: "1px solid #c7d2fe",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Ic
-                    d={["M4 14l4-4 3 3 4-5 5 6H4z", "M3 3h14v14H3V3z"]}
-                    size={20}
-                    sw={1.5}
-                    color="#5b5ef4"
-                  />
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <p
-                    style={{
-                      color: "#374151",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      margin: 0,
-                    }}
-                  >
-                    Upload photo
-                  </p>
-                  <p
-                    style={{
-                      color: "#94a3b8",
-                      fontSize: 11,
-                      margin: "2px 0 0",
-                    }}
-                  >
-                    PNG, JPG up to 5MB
-                  </p>
-                </div>
+                <span className="lc-drop-icon">
+                  <ImageIcon />
+                </span>
+                <strong>Upload a photo</strong>
+                <small>PNG or JPG, up to 5 MB</small>
               </button>
             )}
             <input
               ref={fileRef}
               type="file"
               accept="image/*"
-              style={{ display: "none" }}
+              hidden
               onChange={handleImage}
             />
           </div>
 
-          {/* Icon */}
-          <div>
-            <label style={lbl}>Icon Style</label>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(4,1fr)",
-                gap: 8,
-              }}
-            >
+          {/* Icon style */}
+          <div className="lc-field">
+            <label>Icon style</label>
+            <div className="lc-icons">
               {ICON_OPTIONS.map((ic) => (
                 <button
                   type="button"
                   key={ic}
+                  className={form.icon === ic ? "on" : ""}
                   onClick={() => set("icon")(ic)}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: "10px 6px",
-                    borderRadius: 10,
-                    cursor: "pointer",
-                    transition: "all .2s",
-                    background: form.icon === ic ? "#eff0fe" : "#f8fafc",
-                    border: `1.5px solid ${form.icon === ic ? "#818cf8" : "#e2e8f0"}`,
-                  }}
                 >
-                  <div style={{ width: 28, height: 28 }}>{ICONS[ic]}</div>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      textTransform: "capitalize",
-                      color: form.icon === ic ? "#5b5ef4" : "#94a3b8",
-                    }}
-                  >
-                    {ic}
-                  </span>
+                  <span className="lc-icons-art">{ICONS[ic]}</span>
+                  <span>{ic}</span>
                 </button>
               ))}
             </div>
+            <small className="lc-hint">
+              Shown on the card when there is no photo.
+            </small>
           </div>
 
-          {/* Location Details */}
-          <div style={sectionBox}>
-            <p
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "#5b5ef4",
-                marginBottom: 14,
-              }}
-            >
-              Location Details
-            </p>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: 10,
-                marginBottom: 10,
-              }}
-            >
-              <div>
-                <label style={lbl}>
-                  City / Area <span style={{ color: "#ef4444" }}>*</span>
+          {/* Details */}
+          <div className="lc-section">
+            <h4>Location details</h4>
+            <div className="lc-two">
+              <div className="lc-field">
+                <label>
+                  City / area <span className="lc-req">*</span>
                 </label>
                 <input
+                  className={`lc-input ${errs.city ? "has-error" : ""}`}
                   value={form.city}
-                  onChange={(e) => set("city")(e.target.value)}
+                  onChange={text("city")}
                   placeholder="e.g. Kolkata"
-                  style={inp("city")}
                 />
-                {errs.city && (
-                  <p style={{ color: "#ef4444", fontSize: 11, marginTop: 4 }}>
-                    {errs.city}
-                  </p>
-                )}
+                {errs.city && <span className="lc-error">{errs.city}</span>}
               </div>
-              <div>
-                <label style={lbl}>
-                  State <span style={{ color: "#ef4444" }}>*</span>
+              <div className="lc-field">
+                <label>
+                  State <span className="lc-req">*</span>
                 </label>
                 <input
+                  className={`lc-input ${errs.state ? "has-error" : ""}`}
                   value={form.state}
-                  onChange={(e) => set("state")(e.target.value)}
+                  onChange={text("state")}
                   placeholder="e.g. West Bengal"
-                  style={inp("state")}
                 />
-                {errs.state && (
-                  <p style={{ color: "#ef4444", fontSize: 11, marginTop: 4 }}>
-                    {errs.state}
-                  </p>
-                )}
+                {errs.state && <span className="lc-error">{errs.state}</span>}
               </div>
             </div>
-            <div style={{ marginBottom: 10 }}>
-              <label style={lbl}>Tagline</label>
+            <div className="lc-field">
+              <label>Tagline</label>
               <input
+                className="lc-input"
                 value={form.tagline}
-                onChange={(e) => set("tagline")(e.target.value)}
+                onChange={text("tagline")}
                 placeholder="e.g. Headquarters – Strategic Hub"
-                style={inp()}
               />
             </div>
-            <div>
-              <label style={lbl}>Full Address</label>
+            <div className="lc-field">
+              <label>Full address</label>
               <input
+                className="lc-input"
                 value={form.address}
-                onChange={(e) => set("address")(e.target.value)}
+                onChange={text("address")}
                 placeholder="123, Park Street, Kolkata"
-                style={inp()}
               />
             </div>
           </div>
 
           {/* Contact */}
-          <div style={sectionBox}>
-            <p
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "#5b5ef4",
-                marginBottom: 14,
-              }}
-            >
-              Contact (optional)
-            </p>
-            <div style={{ marginBottom: 10 }}>
-              <label style={lbl}>Phone</label>
-              <input
-                value={form.phone}
-                onChange={(e) => set("phone")(e.target.value)}
-                placeholder="+91 00000 00000"
-                style={inp()}
-              />
-            </div>
-            <div>
-              <label style={lbl}>Email</label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => set("email")(e.target.value)}
-                placeholder="kolkata@accelia.com"
-                style={inp()}
-              />
+          <div className="lc-section">
+            <h4>Contact (optional)</h4>
+            <div className="lc-two">
+              <div className="lc-field">
+                <label>Phone</label>
+                <input
+                  className="lc-input"
+                  value={form.phone}
+                  onChange={text("phone")}
+                  placeholder="+91 00000 00000"
+                />
+              </div>
+              <div className="lc-field">
+                <label>Email</label>
+                <input
+                  className="lc-input"
+                  type="email"
+                  value={form.email}
+                  onChange={text("email")}
+                  placeholder="kolkata@accelia.com"
+                />
+              </div>
             </div>
           </div>
 
           {/* Status */}
-          <div>
-            <label style={lbl}>Status</label>
-            <div style={{ display: "flex", gap: 8 }}>
-              {STATUS_OPTIONS.map((s) => {
-                const sty = STATUS_STYLE[s];
-                const active = form.status === s;
-                return (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => set("status")(s)}
-                    style={{
-                      flex: 1,
-                      padding: "9px 0",
-                      borderRadius: 10,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      transition: "all .2s",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 5,
-                      background: active ? sty.bg : "#f8fafc",
-                      border: `1.5px solid ${active ? sty.border : "#e2e8f0"}`,
-                      color: active ? sty.text : "#94a3b8",
-                    }}
-                  >
-                    {active && (
-                      <span
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: "50%",
-                          background: sty.dot,
-                          flexShrink: 0,
-                        }}
-                      />
-                    )}
-                    {s}
-                  </button>
-                );
-              })}
+          <div className="lc-field">
+            <label>Status</label>
+            <div className="lc-pills">
+              {STATUS_OPTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`${form.status === s ? "on" : ""} ${STATUS_CLASS[s]}`}
+                  onClick={() => set("status")(s)}
+                >
+                  <span className="lc-dot" />
+                  {s}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* HQ toggle */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: 14,
-              borderRadius: 14,
-              background: "#f8fafc",
-              border: "1px solid #f0f2f8",
-            }}
-          >
+          {/* HQ */}
+          <div className="lc-switch-row">
             <div>
-              <p
-                style={{
-                  color: "#1e1f3b",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  margin: 0,
-                }}
-              >
-                Mark as HQ
-              </p>
-              <p style={{ color: "#94a3b8", fontSize: 11, margin: "2px 0 0" }}>
-                Highlights this as the headquarters
-              </p>
+              <strong>Mark as headquarters</strong>
+              <small>Highlights this location as your HQ.</small>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={!!form.isHQ}
+              aria-label="Mark as headquarters"
+              className={`lc-switch ${form.isHQ ? "on" : ""}`}
               onClick={() => set("isHQ")(!form.isHQ)}
-              style={{
-                position: "relative",
-                width: 44,
-                height: 24,
-                borderRadius: 12,
-                flexShrink: 0,
-                cursor: "pointer",
-                background: form.isHQ ? "#5b5ef4" : "#e2e8f0",
-                border: "none",
-                transition: "background .3s",
-                boxShadow: form.isHQ
-                  ? "0 2px 8px rgba(91,94,244,0.35)"
-                  : "none",
-              }}
             >
-              <span
-                style={{
-                  position: "absolute",
-                  top: 3,
-                  width: 18,
-                  height: 18,
-                  borderRadius: "50%",
-                  background: "white",
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-                  left: form.isHQ ? "calc(100% - 21px)" : "3px",
-                  transition: "left .3s cubic-bezier(.34,1.56,.64,1)",
-                }}
-              />
+              <span />
             </button>
           </div>
         </div>
 
-        {/* Footer */}
-        <div
-          style={{
-            display: "flex",
-            gap: 10,
-            padding: "16px 22px",
-            borderTop: "1px solid #f0f2f8",
-            background: "#fff",
-          }}
-        >
+        <div className="lc-drawer-foot">
           <button
-            type="button"
+            className="lc-btn lc-btn-ghost"
             onClick={onClose}
-            style={{
-              flex: 1,
-              padding: "12px 0",
-              borderRadius: 10,
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              color: "#64748b",
-            }}
+            disabled={saving}
           >
             Cancel
           </button>
           <button
+            className="lc-btn lc-btn-primary"
             onClick={submit}
             disabled={saving}
-            style={{
-              flex: 1,
-              padding: "12px 0",
-              borderRadius: 10,
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: "pointer",
-              background: saving ? "#a5b4fc" : "#5b5ef4",
-              color: "white",
-              border: "none",
-              boxShadow: saving ? "none" : "0 4px 16px rgba(91,94,244,0.35)",
-              transition: "all .2s",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-            }}
           >
-            {saving ? (
-              <>
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2.5"
-                  style={{ animation: "spin .7s linear infinite" }}
-                >
-                  <path d="M10 2v4M10 14v4M4 10H2M18 10h-2M5.64 5.64l-1.41-1.41M15.78 15.78l-1.42-1.42" />
-                </svg>
-                Saving…
-              </>
-            ) : isEdit ? (
-              "Save Changes"
-            ) : (
-              "Add Location"
-            )}
+            {saving ? "Saving…" : isEdit ? "Save changes" : "Add location"}
           </button>
         </div>
       </aside>
@@ -1105,232 +641,8 @@ function Drawer({ open, onClose, onSave, initial }) {
   );
 }
 
-/* ─── Location Card ──────────────────────────────────────────────── */
-function LocationCard({ loc, onEdit, onDelete, index }) {
-  const [hovered, setHovered] = useState(false);
-  const sty = STATUS_STYLE[loc.status] || STATUS_STYLE["Active"];
-  const isHQ = loc.isHQ;
-
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        borderRadius: 16,
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        background: "#ffffff",
-        border: isHQ
-          ? "1.5px solid #818cf8"
-          : hovered
-            ? "1.5px solid #e0e2fc"
-            : "1.5px solid #f0f2f8",
-        boxShadow: hovered
-          ? "0 8px 28px rgba(91,94,244,0.12), 0 2px 8px rgba(0,0,0,0.06)"
-          : isHQ
-            ? "0 4px 16px rgba(91,94,244,0.1)"
-            : "0 1px 4px rgba(0,0,0,0.05)",
-        transition: "all .25s ease",
-        animation: "cardUp .45s ease both",
-        animationDelay: `${index * 55}ms`,
-        transform: hovered ? "translateY(-3px)" : "translateY(0)",
-      }}
-    >
-      {/* Image / icon area */}
-      {loc.image ? (
-        <div style={{ height: 90, overflow: "hidden", position: "relative" }}>
-          <img
-            src={loc.image}
-            alt={loc.city}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transform: hovered ? "scale(1.06)" : "scale(1)",
-              transition: "transform .35s ease",
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background:
-                "linear-gradient(to bottom,transparent 40%,rgba(0,0,0,0.3))",
-            }}
-          />
-        </div>
-      ) : (
-        <div
-          style={{
-            height: 90,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: isHQ
-              ? "linear-gradient(135deg,#eff0fe,#e0e7ff)"
-              : "linear-gradient(135deg,#f8fafc,#f1f5f9)",
-            borderBottom: "1px solid #f0f2f8",
-          }}
-        >
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              opacity: 0.9,
-              transform: hovered ? "scale(1.12)" : "scale(1)",
-              transition: "transform .3s ease",
-            }}
-          >
-            {ICONS[loc.icon] || ICONS.pin}
-          </div>
-        </div>
-      )}
-
-      {/* Badges row */}
-      <div
-        style={{
-          position: "absolute",
-          top: 8,
-          left: 8,
-          right: 8,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          pointerEvents: "none",
-        }}
-      >
-        {isHQ ? (
-          <span
-            style={{
-              fontSize: 9,
-              fontWeight: 800,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              padding: "2px 7px",
-              borderRadius: 5,
-              background: "#5b5ef4",
-              color: "white",
-            }}
-          >
-            HQ
-          </span>
-        ) : (
-          <span />
-        )}
-        <span
-          style={{
-            fontSize: 9,
-            fontWeight: 700,
-            padding: "2px 7px",
-            borderRadius: 20,
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            background: sty.bg,
-            border: `1px solid ${sty.border}`,
-            color: sty.text,
-          }}
-        >
-          <span
-            style={{
-              width: 5,
-              height: 5,
-              borderRadius: "50%",
-              background: sty.dot,
-            }}
-          />
-          {loc.status}
-        </span>
-      </div>
-
-      {/* Content */}
-      <div
-        style={{
-          padding: "10px 13px 13px",
-          display: "flex",
-          flexDirection: "column",
-          flex: 1,
-          position: "relative",
-        }}
-      >
-        <h3
-          style={{
-            color: "#1e1f3b",
-            fontWeight: 700,
-            fontSize: 13,
-            margin: "0 0 2px",
-            fontFamily: "'Sora',sans-serif",
-            lineHeight: 1.3,
-          }}
-        >
-          {loc.city}
-        </h3>
-        <p
-          style={{
-            color: "#94a3b8",
-            fontSize: 11,
-            margin: "0 0 11px",
-            lineHeight: 1.5,
-            flex: 1,
-          }}
-        >
-          {loc.tagline || loc.state || "No description"}
-        </p>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button
-            onClick={() => onEdit(loc)}
-            style={{
-              flex: 1,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 5,
-              padding: "6px 0",
-              borderRadius: 8,
-              fontSize: 11,
-              fontWeight: 700,
-              cursor: "pointer",
-              transition: "all .2s",
-              background: "#eff0fe",
-              border: "1px solid #c7d2fe",
-              color: "#5b5ef4",
-            }}
-          >
-            <Ic d="M13 3l4 4-8 8H5v-4l8-8z" size={11} sw={2} /> Edit
-          </button>
-          <button
-            onClick={() => onDelete(loc)}
-            style={{
-              width: 30,
-              height: 30,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 8,
-              cursor: "pointer",
-              transition: "all .2s",
-              flexShrink: 0,
-              background: "#fef2f2",
-              border: "1px solid #fca5a5",
-              color: "#ef4444",
-            }}
-          >
-            <Ic
-              d={["M3 5h14", "M8 5V3h4v2", "M6 5l1 13h6l1-13"]}
-              size={12}
-              sw={1.8}
-            />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Main Page ──────────────────────────────────────────────────── */
+/* ───────────── Page ───────────── */
 export default function Locations() {
-  const token = localStorage.getItem("token") || "";
   const [locs, setLocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -1338,13 +650,14 @@ export default function Locations() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [toasts, setToasts] = useState([]);
-  const tid = useRef(0);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef();
 
-  const toast = (msg, type = "ok") => {
-    const id = ++tid.current;
-    setToasts((t) => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000);
+  const showToast = (msg, type = "ok") => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, type });
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
   };
 
   const fetchLocs = async () => {
@@ -1355,7 +668,7 @@ export default function Locations() {
       setLocs(Array.isArray(d.locations) ? d.locations : []);
     } catch (e) {
       console.error("Locations fetch error:", e);
-      toast("Failed to load locations", "err");
+      showToast("Failed to load locations", "err");
       setLocs([]);
     } finally {
       setLoading(false);
@@ -1366,59 +679,63 @@ export default function Locations() {
     fetchLocs();
   }, []);
 
+  const openAdd = () => {
+    setEditTarget(null);
+    setDrawerOpen(true);
+  };
+  const openEdit = (l) => {
+    setEditTarget(l);
+    setDrawerOpen(true);
+  };
+  const closeDrawer = () => setDrawerOpen(false);
+
+  // returns true when saved, so the drawer only closes on success
   const handleSave = async (payload) => {
     const isEdit = !!editTarget?._id;
-    const url = isEdit ? `${LOC_API()}/${editTarget._id}` : LOC_API();
-    const method = isEdit ? "PUT" : "POST";
-    if (payload.isHQ && !isEdit)
-      setLocs((l) => l.map((x) => ({ ...x, isHQ: false })));
-    const r = await fetch(url, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const d = await r.json();
-    if (!r.ok) {
-      toast(d.message || "Save failed", "err");
-      return;
+    try {
+      const r = await fetch(
+        isEdit ? `${LOC_API()}/${editTarget._id}` : LOC_API(),
+        {
+          method: isEdit ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify(payload),
+        },
+      );
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        showToast(d.message || "Save failed", "err");
+        return false;
+      }
+      showToast(isEdit ? "Location updated." : "Location added.");
+      fetchLocs();
+      return true;
+    } catch {
+      showToast("Save failed", "err");
+      return false;
     }
-    toast(isEdit ? "Location updated ✓" : "Location added ✓");
-    fetchLocs();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
+    setDeleting(true);
     try {
       const r = await fetch(`${LOC_API()}/${deleteTarget._id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getToken()}` },
       });
-      if (!r.ok) {
-        toast("Delete failed", "err");
-        return;
-      }
-      toast(`${deleteTarget.city} removed`, "err");
+      if (!r.ok) throw new Error();
+      showToast(`${deleteTarget.city} removed.`);
+      setDeleteTarget(null);
       fetchLocs();
     } catch {
-      toast("Delete failed", "err");
+      showToast("Delete failed", "err");
     } finally {
-      setDeleteTarget(null);
+      setDeleting(false);
     }
   };
-
-  const filtered = locs.filter((l) => {
-    const q = search.toLowerCase();
-    const mQ =
-      !q ||
-      l.city?.toLowerCase().includes(q) ||
-      l.state?.toLowerCase().includes(q) ||
-      (l.tagline || "").toLowerCase().includes(q);
-    const mS = filterStat === "All" || l.status === filterStat;
-    return mQ && mS;
-  });
 
   const counts = {
     total: locs.length,
@@ -1427,423 +744,477 @@ export default function Locations() {
     inactive: locs.filter((l) => l.status === "Inactive").length,
   };
 
-  const FILTER_TABS = ["All", "Active", "Coming Soon", "Inactive"];
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return locs.filter((l) => {
+      const mQ =
+        !q ||
+        l.city?.toLowerCase().includes(q) ||
+        l.state?.toLowerCase().includes(q) ||
+        (l.tagline || "").toLowerCase().includes(q);
+      const mS = filterStat === "All" || l.status === filterStat;
+      return mQ && mS;
+    });
+  }, [locs, search, filterStat]);
+
+  // Stat cards — click to filter by status (same as ContactAdmin)
+  const stats = [
+    {
+      key: "All",
+      label: "Total locations",
+      val: counts.total,
+      tone: "neutral",
+      Ic: PinIcon,
+    },
+    {
+      key: "Active",
+      label: "Active",
+      val: counts.active,
+      tone: "green",
+      Ic: CheckCircleIcon,
+    },
+    {
+      key: "Coming Soon",
+      label: "Coming soon",
+      val: counts.soon,
+      tone: "amber",
+      Ic: ClockIcon,
+    },
+    {
+      key: "Inactive",
+      label: "Inactive",
+      val: counts.inactive,
+      tone: "sky",
+      Ic: PauseIcon,
+    },
+  ];
+
+  const tabs = [
+    { key: "All", n: counts.total },
+    { key: "Active", n: counts.active },
+    { key: "Coming Soon", n: counts.soon },
+    { key: "Inactive", n: counts.inactive },
+  ];
+
+  const hasFilters = !!search.trim() || filterStat !== "All";
+  const clearFilters = () => {
+    setSearch("");
+    setFilterStat("All");
+  };
 
   return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap');
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    <div className="lc-page">
+      <style>{CSS}</style>
 
-        @keyframes cardUp       { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes fadeUp       { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
-        @keyframes fadeIn       { from{opacity:0} to{opacity:1} }
-        @keyframes slideInRight { from{opacity:0;transform:translateX(14px)} to{opacity:1;transform:none} }
-        @keyframes popIn        { from{opacity:0;transform:scale(.88)} to{opacity:1;transform:none} }
-        @keyframes spin         { to{transform:rotate(360deg)} }
-        @keyframes shimmer      { to{background-position:-200% 0} }
-        @keyframes pulse        { 0%,100%{opacity:1} 50%{opacity:.4} }
-
-        ::-webkit-scrollbar       { width: 4px; }
-        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
-        input::placeholder        { color: #cbd5e1 !important; }
-        input:focus               { border-color: #818cf8 !important; box-shadow: 0 0 0 3px rgba(91,94,244,0.12) !important; outline: none; }
-
-        .filter-scroll  { overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding-bottom:2px; }
-        .filter-scroll::-webkit-scrollbar { display:none; }
-
-        .loc-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
-        @media(min-width:480px)  { .loc-grid { grid-template-columns:repeat(3,1fr); } }
-        @media(min-width:768px)  { .loc-grid { grid-template-columns:repeat(4,1fr); gap:14px; } }
-        @media(min-width:1100px) { .loc-grid { grid-template-columns:repeat(5,1fr); } }
-
-        .stat-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:24px; }
-        @media(min-width:600px) { .stat-grid { grid-template-columns:repeat(4,1fr); } }
-
-        .skeleton  { background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; border-radius:16px; }
-
-        .add-btn:hover  { background:#f5f5ff !important; border-color:#c7d2fe !important; color:#5b5ef4 !important; }
-        .filter-tab:hover { border-color:#c7d2fe !important; color:#5b5ef4 !important; background:#f5f5ff !important; }
-        .stat-card:hover { transform:translateY(-2px) !important; box-shadow:0 8px 24px rgba(0,0,0,0.1) !important; }
-
-        @media(max-width:640px) {
-          .page-title { font-size:24px !important; }
-          .top-bar    { padding:12px 14px !important; }
-          .page-pad   { padding:18px 14px 36px !important; }
-        }
-      `}</style>
-
-      <div
-        style={{
-          minHeight: "100vh",
-          background: "#f3f4f8",
-          fontFamily: "'DM Sans',sans-serif",
-        }}
-      >
-        {/* ── Top Bar ── */}
-        <div
-          className="top-bar"
-          style={{
-            position: "sticky",
-            top: 0,
-            zIndex: 30,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "14px 24px",
-            background: "rgba(243,244,248,0.92)",
-            backdropFilter: "blur(16px)",
-            borderBottom: "1px solid #e8eaf4",
-            animation: "fadeUp .4s ease both",
-          }}
-        >
-          <div>
-            <p
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "#5b5ef4",
-                marginBottom: 2,
-              }}
-            >
-              Manage your offices and
-            </p>
-            <h1
-              className="page-title"
-              style={{
-                fontSize: 28,
-                fontWeight: 800,
-                color: "#1e1f3b",
-                margin: 0,
-                fontFamily: "'Sora',sans-serif",
-                lineHeight: 1.1,
-              }}
-            >
-              Locations 📍
-            </h1>
-          </div>
-
-          <button
-            onClick={() => {
-              setEditTarget(null);
-              setDrawerOpen(true);
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "10px 20px",
-              borderRadius: 12,
-              fontSize: 13,
-              fontWeight: 700,
-              color: "white",
-              cursor: "pointer",
-              border: "none",
-              background: "#5b5ef4",
-              boxShadow: "0 4px 16px rgba(91,94,244,0.35)",
-              transition: "all .2s",
-            }}
-          >
-            <span style={{ fontSize: 16, fontWeight: 400, lineHeight: 1 }}>
-              +
-            </span>
-            <span>Add Location</span>
-          </button>
+      {toast && (
+        <div className={`lc-toast ${toast.type}`} role="status">
+          <span className="lc-toast-dot" />
+          {toast.msg}
         </div>
+      )}
 
-        <div
-          className="page-pad"
-          style={{
-            maxWidth: 1280,
-            margin: "0 auto",
-            padding: "24px 24px 48px",
-          }}
-        >
-          {/* ── Stat Cards ── */}
-          <div className="stat-grid">
-            <StatCard
-              label="Total Locations"
-              value={counts.total}
-              delay={0}
-              accent="#5b5ef4"
-              icon={
-                <Ic
-                  d={["M9 4a5 5 0 100 10A5 5 0 009 4z", "M15 15l4 4"]}
-                  size={20}
-                  sw={1.6}
-                  color="#5b5ef4"
-                />
-              }
-            />
-            <StatCard
-              label="Active"
-              value={counts.active}
-              delay={60}
-              accent="#10b981"
-              icon={<Ic d="M4 10l4 4 8-8" size={20} sw={2} color="#10b981" />}
-            />
-            <StatCard
-              label="Coming Soon"
-              value={counts.soon}
-              delay={120}
-              accent="#f59e0b"
-              icon={
-                <Ic
-                  d="M10 3v2M10 15v2M3 10H1M19 10h-2M5.64 5.64l-1.41-1.41M15.78 15.78l-1.42-1.42"
-                  size={20}
-                  sw={1.8}
-                  color="#f59e0b"
-                />
-              }
-            />
-            <StatCard
-              label="Inactive"
-              value={counts.inactive}
-              delay={180}
-              accent="#64748b"
-              icon={
-                <Ic
-                  d={["M10 10m-7 0a7 7 0 1014 0 7 7 0 00-14 0", "M7.5 7.5l5 5"]}
-                  size={20}
-                  sw={1.6}
-                  color="#64748b"
-                />
-              }
-            />
-          </div>
+      {/* Header (sticky) */}
+      <header className="lc-header">
+        <div>
+          <h1 className="lc-title">Manage your locations</h1>
+          <p className="lc-subtitle">
+            Control the offices and sites shown on your India map.
+          </p>
+        </div>
+        <button className="lc-btn lc-btn-primary lc-add" onClick={openAdd}>
+          <PlusIcon /> Add location
+        </button>
+      </header>
 
-          {/* ── Filter & Search Row ── */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-              marginBottom: 16,
-              animation: "fadeUp .4s ease .1s both",
-            }}
-          >
-            <div className="filter-scroll" style={{ display: "flex", gap: 8 }}>
-              {FILTER_TABS.map((s) => {
-                const active = filterStat === s;
-                return (
-                  <button
-                    key={s}
-                    className="filter-tab"
-                    onClick={() => setFilterStat(s)}
-                    style={{
-                      flexShrink: 0,
-                      padding: "7px 18px",
-                      borderRadius: 20,
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                      transition: "all .2s",
-                      background: active ? "#5b5ef4" : "#ffffff",
-                      border: `1.5px solid ${active ? "#5b5ef4" : "#e2e8f0"}`,
-                      color: active ? "#ffffff" : "#64748b",
-                      boxShadow: active
-                        ? "0 2px 8px rgba(91,94,244,0.25)"
-                        : "none",
-                    }}
-                  >
-                    {s}
-                  </button>
-                );
-              })}
-            </div>
-            <div style={{ position: "relative", maxWidth: 320 }}>
-              <span
-                style={{
-                  position: "absolute",
-                  left: 12,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "#94a3b8",
-                  display: "flex",
-                }}
-              >
-                <Ic
-                  d={["M9 4a5 5 0 100 10A5 5 0 009 4z", "M15 15l4 4"]}
-                  size={14}
-                />
+      {/* Stats (click to filter by status) */}
+      <section className="lc-stats">
+        {stats.map(({ key, label, val, tone, Ic }) => {
+          const on = filterStat === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              className={`lc-stat tone-${tone} ${on ? "on" : ""} ${val === 0 ? "is-zero" : ""}`}
+              onClick={() => setFilterStat(on || key === "All" ? "All" : key)}
+            >
+              <span className="lc-stat-ic">
+                <Ic size={18} />
               </span>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search locations…"
-                style={{
-                  width: "100%",
-                  paddingLeft: 34,
-                  paddingRight: 12,
-                  paddingTop: 9,
-                  paddingBottom: 9,
-                  borderRadius: 10,
-                  fontSize: 13,
-                  outline: "none",
-                  background: "#ffffff",
-                  border: "1.5px solid #e2e8f0",
-                  color: "#1e1f3b",
-                  fontFamily: "'DM Sans',sans-serif",
-                  boxSizing: "border-box",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                  transition: "border-color .2s, box-shadow .2s",
-                }}
-              />
-            </div>
-          </div>
+              <span className="lc-stat-text">
+                <span className="lc-stat-label">{label}</span>
+                <span className="lc-stat-val">{val}</span>
+              </span>
+            </button>
+          );
+        })}
+      </section>
 
-          {/* ── Result count ── */}
-          <p
-            style={{
-              fontSize: 12,
-              color: "#94a3b8",
-              marginBottom: 14,
-              fontWeight: 500,
-              animation: "fadeIn .4s ease .15s both",
-            }}
-          >
-            Showing{" "}
-            <strong style={{ color: "#374151" }}>{filtered.length}</strong> of{" "}
-            <strong style={{ color: "#374151" }}>{locs.length}</strong>{" "}
+      {/* Toolbar */}
+      <section className="lc-toolbar">
+        <div className="lc-toolbar-row">
+          <div className="lc-search">
+            <SearchIcon />
+            <input
+              placeholder="Search by city, state or tagline"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                className="lc-clear"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+              >
+                <CloseIcon size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="lc-chips">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              className={filterStat === t.key ? "on" : ""}
+              onClick={() => setFilterStat(t.key)}
+            >
+              {t.key}
+              <span className="lc-chip-n">{t.n}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {!loading && (
+        <div className="lc-countrow">
+          <p className="lc-count">
+            Showing <strong>{filtered.length}</strong> of {locs.length}{" "}
             locations
           </p>
-
-          {/* ── Grid ── */}
-          {loading ? (
-            <div className="loc-grid">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="skeleton" style={{ height: 175 }} />
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "80px 0",
-                animation: "fadeUp .4s ease both",
-              }}
-            >
-              <div
-                style={{
-                  width: 48,
-                  height: 48,
-                  marginBottom: 14,
-                  opacity: 0.25,
-                }}
-              >
-                {ICONS.pin}
-              </div>
-              <p
-                style={{
-                  color: "#94a3b8",
-                  fontSize: 14,
-                  fontWeight: 600,
-                  marginBottom: 8,
-                }}
-              >
-                No locations match your search
-              </p>
-              <button
-                onClick={() => {
-                  setSearch("");
-                  setFilterStat("All");
-                }}
-                style={{
-                  color: "#5b5ef4",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-              >
-                Reset filters
-              </button>
-            </div>
-          ) : (
-            <div className="loc-grid">
-              {filtered.map((loc, i) => (
-                <LocationCard
-                  key={loc._id}
-                  loc={loc}
-                  index={i}
-                  onEdit={(l) => {
-                    setEditTarget(l);
-                    setDrawerOpen(true);
-                  }}
-                  onDelete={(l) => setDeleteTarget(l)}
-                />
-              ))}
-
-              {/* Add placeholder card */}
-              <button
-                className="add-btn"
-                onClick={() => {
-                  setEditTarget(null);
-                  setDrawerOpen(true);
-                }}
-                style={{
-                  minHeight: 175,
-                  borderRadius: 16,
-                  cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  background: "#ffffff",
-                  border: "1.5px dashed #e2e8f0",
-                  color: "#94a3b8",
-                  transition: "all .25s",
-                  animation: "cardUp .45s ease both",
-                  animationDelay: `${filtered.length * 55}ms`,
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-                }}
-              >
-                <div
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    border: "1.5px dashed currentColor",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 20,
-                    fontWeight: 300,
-                    lineHeight: 1,
-                  }}
-                >
-                  +
-                </div>
-                <span style={{ fontSize: 11, fontWeight: 700 }}>
-                  Add Location
-                </span>
-              </button>
-            </div>
+          {hasFilters && (
+            <button className="lc-link" onClick={clearFilters}>
+              Clear filters
+            </button>
           )}
         </div>
-      </div>
+      )}
+
+      {/* Content */}
+      {loading ? (
+        <div className="lc-grid">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="lc-skel">
+              <div
+                className="lc-shimmer"
+                style={{ height: 150, borderRadius: 14 }}
+              />
+              <div
+                className="lc-shimmer"
+                style={{ height: 16, width: "60%" }}
+              />
+              <div
+                className="lc-shimmer"
+                style={{ height: 12, width: "40%" }}
+              />
+              <div
+                className="lc-shimmer"
+                style={{ height: 40, marginTop: 6 }}
+              />
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="lc-empty">
+          <div className="lc-empty-icon">
+            <PinIcon size={24} />
+          </div>
+          <h3>
+            {locs.length === 0 ? "No locations yet" : "No locations found"}
+          </h3>
+          <p>
+            {locs.length === 0
+              ? "Add your first location to show it on the map."
+              : "Try a different search or status."}
+          </p>
+          {locs.length === 0 ? (
+            <button className="lc-btn lc-btn-primary" onClick={openAdd}>
+              <PlusIcon /> Add location
+            </button>
+          ) : (
+            <button className="lc-btn lc-btn-ghost" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <section className="lc-grid">
+          {filtered.map((loc, i) => (
+            <LocationCard
+              key={loc._id}
+              loc={loc}
+              index={i}
+              onEdit={openEdit}
+              onDelete={setDeleteTarget}
+            />
+          ))}
+          <button className="lc-add-card" onClick={openAdd}>
+            <span>
+              <PlusIcon />
+            </span>
+            Add location
+          </button>
+        </section>
+      )}
 
       <Drawer
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        onClose={closeDrawer}
         onSave={handleSave}
         initial={editTarget}
       />
       <ConfirmModal
-        open={!!deleteTarget}
-        name={deleteTarget?.city}
+        target={deleteTarget}
         onConfirm={handleDelete}
         onClose={() => setDeleteTarget(null)}
+        loading={deleting}
       />
-      <Toast items={toasts} />
-    </>
+    </div>
   );
 }
+
+/* ───────────── Styles ───────────── */
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+html, body, #root { min-height: 100%; }
+.lc-page, .lc-page *, .lc-overlay, .lc-overlay *, .lc-drawer, .lc-drawer * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
+:where(.lc-page, .lc-overlay, .lc-drawer) :where(h1, h2, h3, h4, p) { margin: 0; }
+.lc-page, .lc-overlay, .lc-drawer {
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --line: #E3E6EE; --line-2: #EEF0F5;
+  --brand: #4F46E5; --brand-dark: #4338CA; --brand-tint: #EEF0FF;
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --chip: #F1F5F9; --hover: #F8FAFC;
+  --solid: #0F172A; --on-solid: #FFFFFF; --modal-foot: #FCFCFE;
+}
+.lc-page {
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; height: auto; flex: 0 0 auto; width: 100%;
+  background: var(--bg);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 72px; color: var(--ink); position: relative; word-spacing: 0.04em;
+}
+/* Header (sticky) */
+.lc-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.lc-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
+.lc-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+/* Buttons */
+.lc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 16px; height: 40px; white-space: nowrap; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
+.lc-btn:focus-visible, .lc-close:focus-visible, .lc-chips button:focus-visible, .lc-stat:focus-visible, .lc-link:focus-visible, .lc-add-card:focus-visible, .lc-switch:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.lc-btn:disabled { opacity: .55; cursor: not-allowed; }
+.lc-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
+.lc-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
+.lc-btn-primary:active:not(:disabled) { transform: scale(.98); }
+.lc-add { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; flex-shrink: 0; }
+.lc-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+.lc-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.lc-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
+.lc-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
+.lc-btn-soft { background: var(--soft); color: var(--ink-2); }
+.lc-btn-soft:hover:not(:disabled) { background: var(--line); color: var(--ink); }
+.lc-btn-danger { background: rgba(239,68,68,.1); color: #EF4444; }
+.lc-btn-danger:hover:not(:disabled) { background: #EF4444; color: #fff; }
+.lc-grow { flex: 1; }
+.lc-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.lc-link:hover { text-decoration: underline; }
+/* Stats */
+.lc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
+.lc-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s; }
+.lc-stat:hover { border-color: var(--ink-3); }
+.lc-stat.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.lc-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.lc-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lc-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.lc-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
+.lc-stat.tone-neutral { --c: var(--ink-2); } .lc-stat.tone-green { --c: #16A34A; } .lc-stat.tone-amber { --c: #D97706; } .lc-stat.tone-sky { --c: #0284C7; }
+.lc-stat.is-zero .lc-stat-ic, .lc-stat.is-zero .lc-stat-val { color: var(--ink-3); }
+/* Toolbar */
+.lc-toolbar { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.lc-toolbar-row { display: flex; gap: 12px; align-items: stretch; }
+.lc-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 16px; height: 52px; color: var(--ink-3); transition: border-color .2s, box-shadow .2s, color .2s; }
+.lc-search:focus-within { border-color: var(--ink-2); color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.lc-search svg { flex-shrink: 0; }
+.lc-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14.5px; font-weight: 500; color: var(--ink); height: 100%; }
+.lc-search input::placeholder { color: var(--ink-3); font-weight: 500; }
+.lc-clear { border: 0; background: var(--chip); color: var(--ink-2); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.lc-clear:hover { background: var(--line); }
+.lc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lc-chips button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; height: 38px; padding: 0 8px 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.lc-chips button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink); }
+.lc-chips button.on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.lc-chip-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--chip); color: var(--ink-2); font-size: 11.5px; font-weight: 700; }
+.lc-chips button.on .lc-chip-n { background: rgba(127,127,127,.28); color: var(--on-solid); }
+.lc-countrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 14px; }
+.lc-count { font-size: 13px; color: var(--ink-3); font-weight: 500; }
+.lc-count strong { color: var(--ink-2); }
+/* Grid + cards */
+.lc-grid { display: grid; grid-template-columns: repeat(auto-fill, 340px); justify-content: start; gap: 20px; align-items: stretch; }
+.lc-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px 10px 18px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .2s; animation: lcRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.lc-card:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
+.lc-card.is-hq { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
+.lc-media { position: relative; height: 150px; border-radius: 14px; overflow: hidden; background: var(--soft); display: grid; place-items: center; }
+.lc-card.is-hq .lc-media:not(.has-img) { background: var(--brand-tint); }
+.lc-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s ease; }
+.lc-card:hover .lc-media img { transform: scale(1.04); }
+.lc-media.has-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(15,23,42,.28), transparent 45%); pointer-events: none; }
+.lc-art { width: 64px; height: 64px; transition: transform .3s ease; }
+.lc-card:hover .lc-art { transform: scale(1.08); }
+.lc-badges { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; justify-content: space-between; z-index: 1; pointer-events: none; }
+.lc-hq { font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--brand); color: #fff; box-shadow: 0 4px 10px -2px rgba(79,70,229,.5); }
+.lc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--card); box-shadow: 0 2px 8px -2px rgba(15,23,42,.25); }
+.lc-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.st-active { color: #15803D; } .st-soon { color: #B45309; } .st-off { color: var(--ink-2); }
+.lc-body { flex: 1; padding: 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.lc-city { font-size: 17px; font-weight: 700; letter-spacing: -0.005em; line-height: 1.3; color: var(--ink); }
+.lc-state { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.lc-state svg { color: var(--ink-3); }
+.lc-tag { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lc-muted { color: var(--ink-3); font-style: italic; font-size: 13px; }
+.lc-actions { display: flex; gap: 8px; padding-top: 14px; margin: 0 12px; border-top: 1px solid var(--line-2); }
+.lc-actions .lc-btn { height: 38px; font-size: 13px; border-radius: 10px; }
+.lc-add-card { min-height: 280px; border-radius: 20px; border: 1.5px dashed var(--line); background: transparent; color: var(--ink-3); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: border-color .2s, color .2s, background .2s; animation: lcRise .45s ease both; }
+.lc-add-card span { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; }
+.lc-add-card:hover { border-color: var(--ink-3); background: var(--card); color: var(--ink); }
+/* States */
+.lc-skel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px 10px 18px; display: flex; flex-direction: column; gap: 12px; }
+.lc-skel > :not(:first-child) { margin-left: 12px; margin-right: 12px; }
+.lc-shimmer { background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%); background-size: 200% 100%; animation: lcShimmer 1.4s infinite; border-radius: 10px; }
+.lc-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 20px; background: var(--card); border: 1px dashed var(--line); border-radius: 22px; }
+.lc-empty-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 16px; }
+.lc-empty h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.lc-empty p { margin: 0 0 20px; font-size: 14px; color: var(--ink-2); max-width: 320px; line-height: 1.6; }
+.lc-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 10px; background: #0F172A; color: #fff; font-size: 13.5px; font-weight: 600; padding: 12px 18px; border-radius: 14px; box-shadow: 0 16px 40px -10px rgba(15,23,42,.45); max-width: calc(100vw - 32px); animation: lcToast .35s cubic-bezier(.2,.7,.2,1) both; }
+.lc-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+.lc-toast.err .lc-toast-dot { background: #F87171; }
+/* Modal */
+.lc-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: lcFade .2s ease both; }
+.lc-modal { background: var(--card); width: 100%; max-width: 420px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: lcPop .3s cubic-bezier(.2,.7,.2,1) both; color: var(--ink); border: 1px solid var(--line); }
+.lc-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
+.lc-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.lc-modal-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.lc-danger-text { color: #EF4444; }
+.lc-modal-body { padding: 4px 26px 22px; }
+.lc-confirm { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
+.lc-confirm strong { color: var(--ink); }
+.lc-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
+.lc-modal-foot .lc-btn { height: 44px; padding: 0 22px; }
+.lc-close { border: 0; background: var(--chip); color: var(--ink-2); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.lc-close:hover { background: var(--line); }
+/* Drawer */
+.lc-scrim { position: fixed; inset: 0; z-index: 998; background: rgba(15,23,42,.45); backdrop-filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.lc-scrim.open { opacity: 1; pointer-events: auto; }
+.lc-drawer { position: fixed; top: 0; right: 0; height: 100%; z-index: 999; width: min(520px, 100vw); background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s linear .38s; box-shadow: -24px 0 60px -20px rgba(15,23,42,.25); color: var(--ink); }
+.lc-drawer.open { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.lc-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 26px 18px; border-bottom: 1px solid var(--line-2); background: var(--hover); flex-shrink: 0; }
+.lc-drawer-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.lc-drawer-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.lc-drawer-body { flex: 1; overflow-y: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 20px; }
+.lc-drawer-foot { display: flex; gap: 10px; padding: 16px 26px 20px; border-top: 1px solid var(--line-2); background: var(--modal-foot); flex-shrink: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.lc-drawer-foot .lc-btn { flex: 1; height: 46px; }
+/* Forms */
+.lc-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.lc-field label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.lc-req { color: #EF4444; }
+.lc-hint { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.lc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.lc-input { width: 100%; height: 46px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s, box-shadow .2s, background .2s; }
+.lc-input:focus { background: var(--card); border-color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.lc-input.has-error { border-color: #EF4444; }
+.lc-input::placeholder { color: var(--ink-3); }
+.lc-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
+.lc-section { background: var(--hover); border: 1px solid var(--line-2); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.lc-section h4 { font-size: 14px; font-weight: 700; color: var(--ink); }
+.lc-section .lc-input { background: var(--card); }
+.lc-drop { width: 100%; border: 1.5px dashed var(--line); background: var(--hover); border-radius: 16px; padding: 24px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: var(--ink-2); transition: border-color .2s, background .2s; }
+.lc-drop:hover { border-color: var(--ink-2); background: var(--card); }
+.lc-drop-icon { width: 48px; height: 48px; border-radius: 14px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 6px; }
+.lc-drop strong { font-size: 14px; color: var(--ink); font-weight: 700; }
+.lc-drop small { font-size: 12.5px; font-weight: 500; }
+.lc-photo { position: relative; height: 160px; border-radius: 16px; overflow: hidden; }
+.lc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lc-photo-actions { position: absolute; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; gap: 10px; opacity: 0; transition: opacity .2s; }
+.lc-photo:hover .lc-photo-actions, .lc-photo:focus-within .lc-photo-actions { opacity: 1; }
+@media (hover: none) { .lc-photo-actions { opacity: 1; background: rgba(15,23,42,.35); } }
+.lc-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; height: 36px; padding: 0 14px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lc-chip-main { background: var(--brand); } .lc-chip-red { background: #EF4444; }
+.lc-icons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.lc-icons button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--hover); cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: capitalize; transition: all .2s; }
+.lc-icons button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink-2); }
+.lc-icons button.on { border-color: var(--ink); background: var(--soft); color: var(--ink); }
+.lc-icons-art { width: 30px; height: 30px; display: block; }
+.lc-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lc-pills button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 42px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--hover); color: var(--ink-3); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s; white-space: nowrap; }
+.lc-pills button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink-2); }
+.lc-pills button.on { border-color: currentColor; }
+.lc-pills button.on.st-active { background: #DCFCE7; color: #15803D; }
+.lc-pills button.on.st-soon { background: #FEF3C7; color: #B45309; }
+.lc-pills button.on.st-off { background: var(--chip); color: var(--ink-2); }
+.lc-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border-radius: 16px; background: var(--hover); border: 1px solid var(--line-2); }
+.lc-switch-row strong { display: block; font-size: 14px; font-weight: 700; }
+.lc-switch-row small { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.lc-switch { position: relative; width: 46px; height: 26px; border-radius: 999px; border: 0; background: #CBD5E1; cursor: pointer; flex-shrink: 0; transition: background .25s; padding: 0; }
+.lc-switch.on { background: var(--solid); }
+.lc-switch span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.lc-switch.on span { transform: translateX(20px); }
+/* Dark mode */
+:root[data-theme="dark"] .lc-page, :root[data-theme="dark"] .lc-overlay, :root[data-theme="dark"] .lc-drawer {
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373; --line: #2C2C2C; --line-2: #242424;
+  --brand: #818CF8; --brand-dark: #6366F1; --brand-tint: rgba(129,140,248,.16);
+  --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
+  --solid: #F2F2F2; --on-solid: #0A0A0A; --modal-foot: #111111;
+}
+:root[data-theme="dark"] .lc-btn-primary, :root[data-theme="dark"] .lc-hq { background: #6366F1; }
+:root[data-theme="dark"] .lc-btn-primary:hover:not(:disabled) { background: #5558E6; }
+:root[data-theme="dark"] .lc-btn-danger { background: rgba(239,68,68,.12); }
+:root[data-theme="dark"] .lc-btn-danger:hover:not(:disabled) { background: #EF4444; }
+:root[data-theme="dark"] .lc-toast { background: #262626; }
+:root[data-theme="dark"] .lc-overlay, :root[data-theme="dark"] .lc-scrim { background: rgba(0,0,0,.65); }
+:root[data-theme="dark"] .lc-card:hover { box-shadow: 0 16px 32px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .lc-drawer { box-shadow: -24px 0 60px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .lc-stat.tone-green { --c: #4ADE80; } :root[data-theme="dark"] .lc-stat.tone-amber { --c: #FBBF24; } :root[data-theme="dark"] .lc-stat.tone-sky { --c: #7DD3FC; }
+:root[data-theme="dark"] .st-active { color: #4ADE80; } :root[data-theme="dark"] .st-soon { color: #FBBF24; }
+:root[data-theme="dark"] .lc-pills button.on.st-active { background: rgba(34,197,94,.14); color: #4ADE80; }
+:root[data-theme="dark"] .lc-pills button.on.st-soon { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .lc-switch { background: #3A3A3A; }
+/* Animations */
+@keyframes lcRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes lcFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lcPop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes lcSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lcToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes lcShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+/* Responsive */
+@media (max-width: 1024px) { .lc-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 640px) {
+  .lc-page { --pad-x: 14px; --pad-t: 16px; }
+  .lc-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
+  .lc-title { font-size: 21px; } .lc-subtitle { display: none; }
+  .lc-add { height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+  .lc-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+  .lc-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; } .lc-stat-ic { display: none; } .lc-stat-label { font-size: 11.5px; } .lc-stat-val { font-size: 20px; }
+  .lc-search { height: 48px; border-radius: 14px; }
+  .lc-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad-x) * -1); padding: 2px var(--pad-x) 6px; scrollbar-width: none; }
+  .lc-chips::-webkit-scrollbar { display: none; }
+  .lc-grid { grid-template-columns: 1fr; gap: 14px; }
+  .lc-card { border-radius: 18px; }
+  .lc-add-card { min-height: 120px; }
+  .lc-countrow { flex-direction: column; align-items: flex-start; }
+  .lc-overlay { align-items: flex-end; padding: 0; }
+  .lc-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: lcSheet; }
+  .lc-modal-head, .lc-modal-body, .lc-modal-foot { padding-left: 20px; padding-right: 20px; }
+  .lc-modal-foot .lc-btn { flex: 1; }
+  .lc-drawer { width: 100vw; }
+  .lc-drawer-head, .lc-drawer-body, .lc-drawer-foot { padding-left: 18px; padding-right: 18px; }
+  .lc-two { grid-template-columns: 1fr; }
+  .lc-pills button { font-size: 12px; gap: 5px; padding: 0 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .lc-page *, .lc-overlay *, .lc-drawer *, .lc-scrim { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+`;

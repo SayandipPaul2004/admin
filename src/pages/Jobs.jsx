@@ -1,9 +1,8 @@
-import { useEffect, useState, useRef } from "react";
-import { ThemeContext } from "./Dashboard";
+// src/admin/Jobs.jsx — Admin panel (Plus Jakarta Sans, light + dark) — same design as Team.jsx
+import { useEffect, useState, useRef, useMemo } from "react";
+
 const API_URL = `${import.meta.env.VITE_API_URL}/api/jobs`;
 const APP_URL = `${import.meta.env.VITE_API_URL}/api/applications`;
-
-const cls = (...args) => args.filter(Boolean).join(" ");
 
 const TYPES = ["Full-time", "Part-time", "Contract", "Internship"];
 const STATUSES = ["Active", "Closed"];
@@ -22,185 +21,321 @@ const EMPTY_FORM = {
   status: "Active",
 };
 
-const typeBadge = {
-  "Full-time": "badge-blue",
-  "Part-time": "badge-violet",
-  Contract: "badge-amber",
-  Internship: "badge-teal",
-};
-const statusBadge = { Active: "badge-green", Closed: "badge-red" };
-
-const APP_STATUS_META = {
-  new: {
-    color: "#5b8dee",
-    bg: "rgba(91,141,238,.1)",
-    border: "rgba(91,141,238,.25)",
-    label: "New",
-  },
-  reviewing: {
-    color: "#f59e0b",
-    bg: "rgba(245,158,11,.1)",
-    border: "rgba(245,158,11,.25)",
-    label: "Reviewing",
-  },
-  shortlisted: {
-    color: "#22c55e",
-    bg: "rgba(34,197,94,.1)",
-    border: "rgba(34,197,94,.25)",
-    label: "Shortlisted",
-  },
-  rejected: {
-    color: "#ef4444",
-    bg: "rgba(239,68,68,.1)",
-    border: "rgba(239,68,68,.25)",
-    label: "Rejected",
-  },
+const TYPE_CLASS = {
+  "Full-time": "dp-blue",
+  "Part-time": "dp-violet",
+  Contract: "dp-amber",
+  Internship: "dp-green",
 };
 
-function Ic({ d, size = 14 }) {
+const APP_STATUS = {
+  new: { label: "New", cls: "a-new" },
+  reviewing: { label: "Reviewing", cls: "a-reviewing" },
+  shortlisted: { label: "Shortlisted", cls: "a-shortlisted" },
+  rejected: { label: "Rejected", cls: "a-rejected" },
+};
+
+const AVATAR_TINTS = [
+  "#4F46E5",
+  "#0284C7",
+  "#059669",
+  "#D97706",
+  "#E11D48",
+  "#7C3AED",
+  "#0D9488",
+  "#EA580C",
+];
+const tintFor = (name = "") => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h += name.charCodeAt(i);
+  return AVATAR_TINTS[h % AVATAR_TINTS.length];
+};
+const initials = (name) =>
+  name
+    ?.split(" ")
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "?";
+
+const fmtDate = (iso, opts) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString(
+    "en-IN",
+    opts || { day: "numeric", month: "short", year: "numeric" },
+  );
+};
+
+const hasCV = (app) => !!(app?.cv?.filename || app?.cv?.size);
+
+/* ───────────── Icons ───────────── */
+const Icon = ({ size = 16, stroke = 1.7, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={stroke}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+const SearchIcon = () => (
+  <Icon size={18}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Icon>
+);
+const CloseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+const PlusIcon = () => (
+  <Icon size={18} stroke={2.2}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+const EditIcon = ({ size = 15 }) => (
+  <Icon size={size}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Icon>
+);
+const TrashIcon = ({ size = 15 }) => (
+  <Icon size={size}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </Icon>
+);
+const BuildingIcon = () => (
+  <Icon size={15}>
+    <rect x="4" y="3" width="16" height="18" rx="2" />
+    <path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" />
+  </Icon>
+);
+const PinIcon = () => (
+  <Icon size={15}>
+    <path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </Icon>
+);
+const ClockIcon = ({ size = 15 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+const UsersIcon = ({ size = 15 }) => (
+  <Icon size={size}>
+    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+  </Icon>
+);
+const MailIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M3 8l9 6 9-6" />
+  </Icon>
+);
+const FileIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" />
+    <path d="M14 3v5h5M9 13h6M9 17h6" />
+  </Icon>
+);
+const DownloadIcon = () => (
+  <Icon size={15}>
+    <path d="M12 4v11M7 11l5 5 5-5M4 20h16" />
+  </Icon>
+);
+const CopyIcon = () => (
+  <Icon size={14}>
+    <rect x="8" y="8" width="12" height="12" rx="2.5" />
+    <path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" />
+  </Icon>
+);
+const CheckIcon = () => (
+  <Icon size={14} stroke={2.4}>
+    <path d="M5 12l5 5 9-10" />
+  </Icon>
+);
+const CheckCircleIcon = () => (
+  <Icon size={18}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12.5l2.7 2.7L16 9.8" />
+  </Icon>
+);
+const BriefcaseIcon = ({ size = 24 }) => (
+  <Icon size={size}>
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" />
+  </Icon>
+);
+const InboxIcon = ({ size = 24 }) => (
+  <Icon size={size}>
+    <path d="M3 13l3-8h12l3 8" />
+    <path d="M3 13v6a2 2 0 002 2h14a2 2 0 002-2v-6" />
+    <path d="M3 13h5l1 3h6l1-3h5" />
+  </Icon>
+);
+const SlashIcon = () => (
+  <Icon size={18}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M5.6 5.6l12.8 12.8" />
+  </Icon>
+);
+const ChevronIcon = () => (
+  <Icon size={13} stroke={2.2}>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);
+const MoreIcon = () => (
+  <Icon size={18}>
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+  </Icon>
+);
+
+/* ───────────── Small parts ───────────── */
+function Avatar({ name, size = 44 }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      style={{ width: size, height: size, flexShrink: 0 }}
+    <div
+      className="jb-avatar"
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.34,
+        "--av": tintFor(name),
+      }}
     >
-      <path d={d} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+      {initials(name)}
+    </div>
   );
 }
 
-/* ── Email Compose Modal ── */
-function EmailModal({ app, onClose }) {
-  const [subject, setSubject] = useState(
-    `Re: Your application for ${app.job?.title || "the position"}`,
+function AppBadge({ status }) {
+  const s = APP_STATUS[status] || APP_STATUS.new;
+  return (
+    <span className={`jb-badge ${s.cls}`}>
+      <span className="jb-dot" />
+      {s.label}
+    </span>
   );
-  const [body, setBody] = useState(
-    `Dear ${app.name},\n\nThank you for applying for the ${app.job?.title || "position"} role at Accelia.\n\n[Your message here]\n\nBest regards,\nAccelia HR Team`,
-  );
+}
 
-  const openMailClient = () => {
-    window.open(
-      `mailto:${app.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
-      "_blank",
-    );
-    onClose();
-  };
+// "⋯" menu: Edit / Delete
+function RowMenu({ label, onEdit, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
-  const templates = [
-    {
-      label: "Interview Invite",
-      body: `Dear ${app.name},\n\nWe are pleased to invite you for an interview for the ${app.job?.title} position.\n\nPlease let us know your availability for a 30-minute call this week.\n\nBest regards,\nAccelia HR Team`,
-    },
-    {
-      label: "Shortlisted",
-      body: `Dear ${app.name},\n\nCongratulations! You have been shortlisted for the ${app.job?.title} role.\n\nOur team will be in touch shortly with the next steps.\n\nBest regards,\nAccelia HR Team`,
-    },
-    {
-      label: "Regret Letter",
-      body: `Dear ${app.name},\n\nThank you for your interest in the ${app.job?.title} position at Accelia.\n\nAfter careful consideration, we regret to inform you that we have decided to move forward with other candidates.\n\nWe wish you the best in your job search.\n\nBest regards,\nAccelia HR Team`,
-    },
-  ];
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal email-modal" onClick={(e) => e.stopPropagation()}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 18,
-          }}
-        >
-          <div
-            style={{
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
-              fontWeight: 700,
-              fontSize: 16,
-              color: "var(--text)",
-            }}
-          >
-            ✉️ Reply to {app.name}
-          </div>
-          <button className="btn-icon-close" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-        <div className="email-field">
-          <label>To</label>
-          <div className="email-to-pill">
-            <span style={{ color: "var(--accent)", fontWeight: 600 }}>
-              {app.name}
-            </span>
-            <span style={{ color: "var(--muted)", marginLeft: 6 }}>
-              &lt;{app.email}&gt;
-            </span>
-          </div>
-        </div>
-        <div className="email-field">
-          <label>Subject</label>
-          <input
-            className="finput"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          />
-        </div>
-        <div className="email-field">
-          <label>Message</label>
-          <textarea
-            className="finput"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            style={{ minHeight: 180, resize: "vertical" }}
-          />
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <div
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: ".1em",
-              textTransform: "uppercase",
-              color: "var(--muted)",
-              marginBottom: 8,
-            }}
-          >
-            Quick Templates
-          </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {templates.map((t) => (
-              <button
-                key={t.label}
-                onClick={() => setBody(t.body)}
-                className="tpl-btn"
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="modal-actions">
+    <div className="jb-menu-wrap" ref={ref}>
+      <button
+        type="button"
+        className="jb-kebab"
+        aria-label={`Actions for ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreIcon />
+      </button>
+      {open && (
+        <div className="jb-menu" role="menu">
           <button
-            className="btn-outline"
-            onClick={() => navigator.clipboard.writeText(body)}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onEdit();
+            }}
           >
-            <Ic
-              d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-              size={12}
-            />
-            Copy
+            <EditIcon /> Edit job
           </button>
-          <button className="btn-outline" onClick={onClose}>
+          <div className="jb-menu-sep" />
+          <button
+            type="button"
+            role="menuitem"
+            className="danger"
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+          >
+            <TrashIcon /> Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ConfirmModal({
+  title,
+  message,
+  confirmLabel,
+  loading,
+  onConfirm,
+  onClose,
+}) {
+  return (
+    <div
+      className="jb-overlay jb-overlay-top"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="jb-modal jb-modal-sm" role="dialog" aria-modal="true">
+        <div className="jb-modal-head">
+          <div>
+            <h2 className="jb-danger-text">{title}</h2>
+            <p>This action cannot be undone.</p>
+          </div>
+          <button className="jb-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="jb-modal-body">
+          <p className="jb-confirm">{message}</p>
+        </div>
+        <div className="jb-modal-foot">
+          <button
+            className="jb-btn jb-btn-ghost"
+            onClick={onClose}
+            disabled={loading}
+          >
             Cancel
           </button>
-          <button className="btn-primary" onClick={openMailClient}>
-            <Ic
-              d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              size={13}
-            />
-            Open in Mail
+          <button
+            className="jb-btn jb-btn-delete"
+            onClick={onConfirm}
+            disabled={loading}
+          >
+            {loading ? "Deleting…" : confirmLabel}
           </button>
         </div>
       </div>
@@ -208,12 +343,119 @@ function EmailModal({ app, onClose }) {
   );
 }
 
-function downloadCV(appId, filename, token) {
+/* ───────────── Email composer ───────────── */
+function EmailModal({ app, onClose }) {
+  const jobTitle = app.job?.title || "the position";
+  const [subject, setSubject] = useState(
+    `Re: Your application for ${jobTitle}`,
+  );
+  const [body, setBody] = useState(
+    `Dear ${app.name},\n\nThank you for applying for the ${jobTitle} role at Accelia.\n\n[Your message here]\n\nBest regards,\nAccelia HR Team`,
+  );
+  const [copied, setCopied] = useState(false);
+
+  const templates = [
+    {
+      label: "Interview invite",
+      body: `Dear ${app.name},\n\nWe are pleased to invite you for an interview for the ${jobTitle} position.\n\nPlease let us know your availability for a 30-minute call this week.\n\nBest regards,\nAccelia HR Team`,
+    },
+    {
+      label: "Shortlisted",
+      body: `Dear ${app.name},\n\nCongratulations! You have been shortlisted for the ${jobTitle} role.\n\nOur team will be in touch shortly with the next steps.\n\nBest regards,\nAccelia HR Team`,
+    },
+    {
+      label: "Regret letter",
+      body: `Dear ${app.name},\n\nThank you for your interest in the ${jobTitle} position at Accelia.\n\nAfter careful consideration, we regret to inform you that we have decided to move forward with other candidates.\n\nWe wish you the best in your job search.\n\nBest regards,\nAccelia HR Team`,
+    },
+  ];
+
+  const openMail = () => {
+    window.open(
+      `mailto:${app.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+      "_blank",
+    );
+    onClose();
+  };
+
+  const copy = () => {
+    navigator.clipboard.writeText(body);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div
+      className="jb-overlay jb-overlay-top"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="jb-modal jb-modal-lg" role="dialog" aria-modal="true">
+        <div className="jb-modal-head">
+          <div>
+            <h2>Reply to {app.name}</h2>
+            <p>Compose a message and open it in your mail app.</p>
+          </div>
+          <button className="jb-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+
+        <div className="jb-modal-body">
+          <div className="jb-field">
+            <label>To</label>
+            <div className="jb-to">
+              <strong>{app.name}</strong>
+              <span>{app.email}</span>
+            </div>
+          </div>
+          <div className="jb-field">
+            <label>Subject</label>
+            <input
+              className="jb-input"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+          </div>
+          <div className="jb-field">
+            <label>Message</label>
+            <textarea
+              className="jb-input jb-textarea"
+              style={{ minHeight: 190 }}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </div>
+          <div className="jb-field">
+            <label>Quick templates</label>
+            <div className="jb-tpls">
+              {templates.map((t) => (
+                <button key={t.label} onClick={() => setBody(t.body)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="jb-modal-foot">
+          <button className="jb-btn jb-btn-ghost" onClick={copy}>
+            {copied ? <CheckIcon /> : <CopyIcon />} {copied ? "Copied" : "Copy"}
+          </button>
+          <button className="jb-btn jb-btn-primary" onClick={openMail}>
+            <MailIcon size={15} /> Open in mail
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── Resume preview ───────────── */
+function downloadCV(appId, filename, token, onError) {
   fetch(`${APP_URL}/${appId}/cv`, {
     headers: { Authorization: `Bearer ${token}` },
   })
     .then((res) => {
-      if (!res.ok) throw new Error("CV not found");
+      if (!res.ok) throw new Error("Resume not found");
       return res.blob();
     })
     .then((blob) => {
@@ -226,147 +468,83 @@ function downloadCV(appId, filename, token) {
       a.remove();
       URL.revokeObjectURL(url);
     })
-    .catch((err) => alert(err.message));
+    .catch((err) => onError?.(err.message));
 }
 
-function CVPreviewModal({ appId, filename, token, onClose }) {
+function CVPanel({ appId, filename, token, onClose, onError }) {
   const [blobUrl, setBlobUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const urlRef = useRef(null);
   const isPdf = filename?.toLowerCase().endsWith(".pdf");
 
   useEffect(() => {
+    let cancelled = false;
     fetch(`${APP_URL}/${appId}/cv`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => {
-        if (!res.ok) throw new Error("CV not found");
+        if (!res.ok) throw new Error("Resume not found");
         return res.blob();
       })
       .then((blob) => {
-        setBlobUrl(URL.createObjectURL(blob));
-        setLoading(false);
+        if (cancelled) return;
+        urlRef.current = URL.createObjectURL(blob);
+        setBlobUrl(urlRef.current);
       })
-      .catch((e) => {
-        setErr(e.message);
-        setLoading(false);
-      });
+      .catch((e) => !cancelled && setErr(e.message))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      cancelled = true;
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     };
-  }, [appId]);
+  }, [appId, token]);
 
   return (
     <div
-      className="modal-backdrop"
-      onClick={onClose}
-      style={{ alignItems: "stretch", padding: 0 }}
+      className="jb-overlay jb-overlay-top jb-overlay-right"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: "var(--surface)",
-          borderLeft: "1px solid var(--border)",
-          width: "min(780px,100vw)",
-          height: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          marginLeft: "auto",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "14px 20px",
-            borderBottom: "1px solid var(--border)",
-            flexShrink: 0,
-          }}
-        >
-          <div
-            style={{
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
-              fontWeight: 700,
-              fontSize: 14,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              color: "var(--text)",
-            }}
-          >
-            <Ic
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              size={16}
-            />
-            Resume — {filename}
+      <div className="jb-cv" role="dialog" aria-modal="true">
+        <div className="jb-cv-head">
+          <div className="jb-cv-title">
+            <FileIcon size={18} />
+            <span>{filename || "Resume"}</span>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="jb-cv-actions">
             <button
-              className="btn-primary"
-              style={{ padding: "6px 14px", fontSize: 12 }}
-              onClick={() => downloadCV(appId, filename, token)}
+              className="jb-btn jb-btn-primary jb-sm"
+              onClick={() => downloadCV(appId, filename, token, onError)}
             >
-              <Ic
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                size={12}
-              />
-              Download
+              <DownloadIcon /> Download
             </button>
-            <button className="btn-icon-close" onClick={onClose}>
-              ✕ Close
+            <button className="jb-close" onClick={onClose} aria-label="Close">
+              <CloseIcon />
             </button>
           </div>
         </div>
-        <div
-          style={{
-            flex: 1,
-            overflow: "auto",
-            background: "#f0f2f8",
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "center",
-            padding: 16,
-          }}
-        >
+        <div className="jb-cv-body">
           {loading && (
-            <div style={{ color: "var(--muted)", marginTop: 60 }}>
+            <div className="jb-cv-msg">
+              <div className="jb-spinner" />
               Loading resume…
             </div>
           )}
-          {err && (
-            <div style={{ color: "var(--red)", marginTop: 60 }}>⚠️ {err}</div>
-          )}
+          {err && <div className="jb-cv-msg err">{err}</div>}
           {blobUrl && isPdf && (
-            <iframe
-              src={`${blobUrl}#toolbar=1`}
-              style={{
-                width: "100%",
-                height: "100%",
-                minHeight: "80vh",
-                border: "none",
-                borderRadius: 8,
-              }}
-              title="Resume"
-            />
+            <iframe src={`${blobUrl}#toolbar=1`} title="Resume" />
           )}
           {blobUrl && !isPdf && (
-            <div
-              style={{
-                textAlign: "center",
-                padding: "60px 20px",
-                color: "var(--muted)",
-              }}
-            >
-              <div style={{ fontSize: 40, marginBottom: 12 }}>📄</div>
-              <p style={{ fontSize: 14, marginBottom: 16 }}>
-                Preview not available for this file type.
-              </p>
+            <div className="jb-cv-msg">
+              <div className="jb-empty-icon">
+                <FileIcon size={24} />
+              </div>
+              Preview isn’t available for this file type.
               <button
-                className="btn-primary"
-                onClick={() => downloadCV(appId, filename, token)}
+                className="jb-btn jb-btn-primary"
+                onClick={() => downloadCV(appId, filename, token, onError)}
               >
-                Download File
+                <DownloadIcon /> Download file
               </button>
             </div>
           )}
@@ -376,46 +554,553 @@ function CVPreviewModal({ appId, filename, token, onClose }) {
   );
 }
 
+/* ───────────── Job card ───────────── */
+function JobCard({ job, index, onEdit, onDelete }) {
+  const active = !!job.isActive;
+  return (
+    <article
+      className={`jb-card ${active ? "" : "is-off"}`}
+      style={{ animationDelay: `${Math.min(index, 12) * 45}ms` }}
+    >
+      <div className="jb-card-top">
+        <span className={`jb-dept ${TYPE_CLASS[job.type] || "dp-blue"}`}>
+          {job.type}
+        </span>
+        <div className="jb-head-right">
+          <span className={`jb-status ${active ? "st-on" : "st-off"}`}>
+            <span className="jb-dot" />
+            {active ? "Active" : "Closed"}
+          </span>
+          <RowMenu
+            label={job.title}
+            onEdit={() => onEdit(job)}
+            onDelete={() => onDelete(job._id)}
+          />
+        </div>
+      </div>
+
+      <div className="jb-card-body">
+        <h3 className="jb-job-title">{job.title}</h3>
+        {job.description && <p className="jb-desc">{job.description}</p>}
+      </div>
+
+      <div className="jb-meta">
+        <div className="jb-meta-grid">
+          <div className="jb-meta-item">
+            <BuildingIcon />
+            <span>{job.dept}</span>
+          </div>
+          <div className="jb-meta-item">
+            <PinIcon />
+            <span>{job.location}</span>
+          </div>
+          {job.experience && (
+            <div className="jb-meta-item">
+              <ClockIcon />
+              <span>{job.experience}</span>
+            </div>
+          )}
+          {job.salary && (
+            <div className="jb-meta-item">
+              <strong>₹</strong>
+              <span>{job.salary}</span>
+            </div>
+          )}
+          {job.applications > 0 && (
+            <div className="jb-meta-item">
+              <UsersIcon />
+              <span>
+                <strong>{job.applications}</strong> applied
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* ───────────── Application card ───────────── */
+function AppCard({ app, index, selected, onClick }) {
+  return (
+    <article
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className={`jb-app ${app.status === "new" ? "is-new" : ""} ${selected ? "is-selected" : ""}`}
+      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
+    >
+      <div className="jb-app-head">
+        <Avatar name={app.name} size={52} />
+        <div className="jb-app-id">
+          <h3>{app.name}</h3>
+          <p>{app.email}</p>
+        </div>
+        <span className="jb-time">
+          {fmtDate(app.createdAt, { day: "numeric", month: "short" })}
+        </span>
+      </div>
+      <div className="jb-meta">
+        <div className="jb-meta-item">
+          <BriefcaseIcon size={15} />
+          <span>{app.job?.title || "Unknown job"}</span>
+        </div>
+        <div className="jb-app-foot">
+          <AppBadge status={app.status} />
+          {hasCV(app) && (
+            <span className="jb-meta-item">
+              <FileIcon size={14} /> Resume
+            </span>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* ───────────── Job form drawer ───────────── */
+function JobDrawer({
+  open,
+  editId,
+  form,
+  setForm,
+  errors,
+  saving,
+  onSubmit,
+  onClose,
+}) {
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  return (
+    <>
+      <div
+        className={`jb-scrim ${open ? "open" : ""}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        className={`jb-drawer ${open ? "open" : ""}`}
+        aria-hidden={!open}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="jb-drawer-head">
+          <div>
+            <h2>{editId ? "Edit job posting" : "Post a job"}</h2>
+            <p>
+              {editId
+                ? "Update the details of this opening."
+                : "Create a new opening for your careers page."}
+            </p>
+          </div>
+          <button className="jb-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+
+        <div className="jb-drawer-body">
+          <div className="jb-field">
+            <label>
+              Job title <span className="jb-req">*</span>
+            </label>
+            <input
+              className={`jb-input ${errors.title ? "has-error" : ""}`}
+              placeholder="e.g. Senior ML Engineer"
+              value={form.title}
+              onChange={set("title")}
+            />
+            {errors.title && <span className="jb-error">{errors.title}</span>}
+          </div>
+
+          <div className="jb-two">
+            <div className="jb-field">
+              <label>
+                Department <span className="jb-req">*</span>
+              </label>
+              <input
+                className={`jb-input ${errors.department ? "has-error" : ""}`}
+                placeholder="e.g. Engineering"
+                value={form.department}
+                onChange={set("department")}
+              />
+              {errors.department && (
+                <span className="jb-error">{errors.department}</span>
+              )}
+            </div>
+            <div className="jb-field">
+              <label>
+                Location <span className="jb-req">*</span>
+              </label>
+              <input
+                className={`jb-input ${errors.location ? "has-error" : ""}`}
+                placeholder="e.g. Kolkata / Remote"
+                value={form.location}
+                onChange={set("location")}
+              />
+              {errors.location && (
+                <span className="jb-error">{errors.location}</span>
+              )}
+            </div>
+          </div>
+
+          <div className="jb-two">
+            <div className="jb-field">
+              <label>Job type</label>
+              <select
+                className="jb-input jb-select"
+                value={form.type}
+                onChange={set("type")}
+              >
+                {TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+            <div className="jb-field">
+              <label>Experience</label>
+              <input
+                className="jb-input"
+                placeholder="e.g. 2+ years"
+                value={form.experience}
+                onChange={set("experience")}
+              />
+            </div>
+          </div>
+
+          <div className="jb-field">
+            <label>Salary (optional)</label>
+            <input
+              className="jb-input"
+              placeholder="e.g. 12–18 LPA"
+              value={form.salary}
+              onChange={set("salary")}
+            />
+          </div>
+
+          <div className="jb-field">
+            <label>
+              Job description <span className="jb-req">*</span>
+            </label>
+            <textarea
+              className={`jb-input jb-textarea ${errors.description ? "has-error" : ""}`}
+              placeholder="Describe the role…"
+              style={{ minHeight: 110 }}
+              value={form.description}
+              onChange={set("description")}
+            />
+            {errors.description && (
+              <span className="jb-error">{errors.description}</span>
+            )}
+          </div>
+
+          <div className="jb-field">
+            <label>Requirements</label>
+            <textarea
+              className="jb-input jb-textarea"
+              placeholder="e.g. Python, React, SQL"
+              value={form.requirements}
+              onChange={set("requirements")}
+            />
+            <small className="jb-hint">Separate items with commas.</small>
+          </div>
+
+          <div className="jb-field">
+            <label>Responsibilities</label>
+            <textarea
+              className="jb-input jb-textarea"
+              placeholder="e.g. Lead sprints, mentor developers"
+              value={form.responsibilities}
+              onChange={set("responsibilities")}
+            />
+            <small className="jb-hint">Separate items with commas.</small>
+          </div>
+
+          <div className="jb-field">
+            <label>Status</label>
+            <div className="jb-pills">
+              {STATUSES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`${form.status === s ? "on" : ""} ${s === "Active" ? "p-on" : "p-off"}`}
+                  onClick={() => setForm((f) => ({ ...f, status: s }))}
+                >
+                  <span className="jb-dot" />
+                  {s === "Active" ? "Active (hiring)" : "Closed"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="jb-drawer-foot">
+          <button
+            className="jb-btn jb-btn-ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button
+            className="jb-btn jb-btn-primary"
+            onClick={onSubmit}
+            disabled={saving}
+          >
+            {saving ? "Saving…" : editId ? "Save changes" : "Post job"}
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/* ───────────── Application detail drawer ───────────── */
+function AppDrawer({
+  app,
+  open,
+  onClose,
+  note,
+  setNote,
+  savingNote,
+  onSaveNote,
+  updatingStatus,
+  onStatus,
+  onEmail,
+  onResume,
+  onDelete,
+}) {
+  const [copied, setCopied] = useState(false);
+  const [noteEdit, setNoteEdit] = useState(false);
+
+  useEffect(() => {
+    setNoteEdit(false);
+  }, [app?._id]);
+
+  const copyEmail = () => {
+    navigator.clipboard.writeText(app.email);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <>
+      <div
+        className={`jb-scrim ${open ? "open" : ""}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        className={`jb-drawer ${open ? "open" : ""}`}
+        aria-hidden={!open}
+        role="dialog"
+        aria-modal="true"
+      >
+        {app && (
+          <>
+            <div className="jb-drawer-head jb-app-drawer-head">
+              <Avatar name={app.name} size={54} />
+              <div className="jb-drawer-id">
+                <h2>{app.name}</h2>
+                <p>{app.email}</p>
+                <div className="jb-drawer-meta">
+                  <AppBadge status={app.status} />
+                  <span>Applied {fmtDate(app.createdAt)}</span>
+                </div>
+              </div>
+              <button className="jb-close" onClick={onClose} aria-label="Close">
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className="jb-drawer-body">
+              <div className="jb-action-row">
+                <button className="jb-btn jb-btn-ghost" onClick={onEmail}>
+                  <MailIcon size={15} /> Send email
+                </button>
+                <button className="jb-btn jb-btn-ghost" onClick={copyEmail}>
+                  {copied ? <CheckIcon /> : <CopyIcon />}{" "}
+                  {copied ? "Copied" : "Copy email"}
+                </button>
+                <button
+                  className="jb-btn jb-btn-ghost jb-span2"
+                  onClick={onResume}
+                  disabled={!hasCV(app)}
+                >
+                  <FileIcon size={15} />{" "}
+                  {hasCV(app) ? "View resume" : "No resume uploaded"}
+                </button>
+              </div>
+
+              <h4 className="jb-sec">Details</h4>
+              <div className="jb-info">
+                <div>
+                  <span>Applied for</span>
+                  <p>{app.job?.title || "—"}</p>
+                </div>
+                <div>
+                  <span>Phone</span>
+                  <p>{app.phone || "—"}</p>
+                </div>
+                <div className="full">
+                  <span>LinkedIn</span>
+                  {app.linkedin ? (
+                    <a href={app.linkedin} target="_blank" rel="noreferrer">
+                      View profile ↗
+                    </a>
+                  ) : (
+                    <p>—</p>
+                  )}
+                </div>
+              </div>
+
+              {app.coverLetter && (
+                <>
+                  <h4 className="jb-sec">Cover letter</h4>
+                  <div className="jb-letter">{app.coverLetter}</div>
+                </>
+              )}
+
+              <h4 className="jb-sec">Update status</h4>
+              <div className="jb-status-grid">
+                {APP_STATUSES.map((s) => (
+                  <button
+                    key={s}
+                    className={`${APP_STATUS[s].cls} ${app.status === s ? "on" : ""}`}
+                    onClick={() => onStatus(app._id, s)}
+                    disabled={updatingStatus}
+                  >
+                    <span className="jb-dot" />
+                    {APP_STATUS[s].label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="jb-note-head">
+                <h4 className="jb-sec" style={{ margin: 0 }}>
+                  Admin notes
+                </h4>
+                {!noteEdit && (
+                  <button className="jb-link" onClick={() => setNoteEdit(true)}>
+                    <EditIcon size={13} /> Edit
+                  </button>
+                )}
+              </div>
+              {noteEdit ? (
+                <>
+                  <textarea
+                    className="jb-input jb-textarea"
+                    style={{ minHeight: 100 }}
+                    placeholder="Add internal notes about this candidate…"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    autoFocus
+                  />
+                  <div className="jb-note-actions">
+                    <button
+                      className="jb-btn jb-btn-ghost jb-sm"
+                      onClick={() => {
+                        setNote(app.note || "");
+                        setNoteEdit(false);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      className="jb-btn jb-btn-primary jb-sm"
+                      disabled={savingNote}
+                      onClick={async () => {
+                        const ok = await onSaveNote();
+                        if (ok) setNoteEdit(false);
+                      }}
+                    >
+                      {savingNote ? "Saving…" : "Save note"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="jb-note-view">
+                  {app.note || (
+                    <span className="jb-muted">No notes added yet.</span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="jb-drawer-foot">
+              <button
+                className="jb-btn jb-btn-primary jb-grow"
+                onClick={onEmail}
+              >
+                <MailIcon size={16} /> Reply via email
+              </button>
+              <button
+                className="jb-btn jb-btn-danger jb-square"
+                onClick={() => onDelete(app._id)}
+                aria-label="Delete application"
+              >
+                <TrashIcon size={17} />
+              </button>
+            </div>
+          </>
+        )}
+      </aside>
+    </>
+  );
+}
+
+/* ───────────── Page ───────────── */
 export default function Jobs() {
   const token = localStorage.getItem("token");
   const [tab, setTab] = useState("jobs");
 
+  // jobs
   const [jobs, setJobs] = useState([]);
-  const [loadingJobs, setLoadingJobs] = useState(false);
+  const [loadingJobs, setLoadingJobs] = useState(true);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterType, setFilterType] = useState("All");
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formErrors, setFormErrors] = useState({});
   const [editId, setEditId] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [deletingJob, setDeletingJob] = useState(false);
   const [saving, setSaving] = useState(false);
-  const formRef = useRef(null);
 
+  // applications
   const [apps, setApps] = useState([]);
-  const [loadingApps, setLoadingApps] = useState(false);
+  const [loadingApps, setLoadingApps] = useState(true);
   const [appSearch, setAppSearch] = useState("");
   const [appStatus, setAppStatus] = useState("all");
   const [appJob, setAppJob] = useState("all");
   const [selectedApp, setSelectedApp] = useState(null);
+  const [appDrawerOpen, setAppDrawerOpen] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [deleteAppConfirm, setDeleteAppConfirm] = useState(null);
+  const [deletingApp, setDeletingApp] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [showCVModal, setShowCVModal] = useState(false);
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const [toast, setToast] = useState(null);
+  const toastTimer = useRef();
   const showToast = (msg, type = "success") => {
+    clearTimeout(toastTimer.current);
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), 3200);
   };
 
   useEffect(() => {
     if (selectedApp) setNote(selectedApp.note || "");
   }, [selectedApp?._id]);
 
+  /* fetch */
   const fetchJobs = async () => {
     try {
       setLoadingJobs(true);
@@ -426,22 +1111,40 @@ export default function Jobs() {
       setJobs(d.jobs || []);
     } catch (e) {
       console.error(e);
+      showToast("Failed to load jobs", "error");
     } finally {
       setLoadingJobs(false);
     }
   };
+
+  const fetchApps = async () => {
+    try {
+      setLoadingApps(true);
+      const r = await fetch(`${APP_URL}?limit=200`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const d = await r.json();
+      setApps(d.applications || []);
+    } catch (e) {
+      console.error(e);
+      showToast("Failed to load applications", "error");
+    } finally {
+      setLoadingApps(false);
+    }
+  };
+
   useEffect(() => {
     fetchJobs();
+    fetchApps();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /* job form */
   const openCreate = () => {
     setForm(EMPTY_FORM);
+    setFormErrors({});
     setEditId(null);
     setPanelOpen(true);
-    setTimeout(
-      () => formRef.current?.scrollIntoView({ behavior: "smooth" }),
-      100,
-    );
   };
   const openEdit = (job) => {
     setForm({
@@ -456,42 +1159,40 @@ export default function Jobs() {
       salary: job.salary || "",
       status: job.isActive ? "Active" : "Closed",
     });
+    setFormErrors({});
     setEditId(job._id);
     setPanelOpen(true);
-    setTimeout(
-      () =>
-        formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      100,
-    );
   };
   const closePanel = () => {
     setPanelOpen(false);
     setEditId(null);
-    setForm(EMPTY_FORM);
   };
 
+  const splitList = (s) =>
+    s
+      ? s
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean)
+      : [];
+
   const handleSubmit = async () => {
-    if (
-      !form.title ||
-      !form.department ||
-      !form.location ||
-      !form.description
-    ) {
-      showToast("Please fill all required fields", "error");
-      return;
-    }
+    const e = {};
+    if (!form.title.trim()) e.title = "Title is required.";
+    if (!form.department.trim()) e.department = "Department is required.";
+    if (!form.location.trim()) e.location = "Location is required.";
+    if (!form.description.trim()) e.description = "Description is required.";
+    setFormErrors(e);
+    if (Object.keys(e).length) return;
+
     const payload = {
-      title: form.title,
-      dept: form.department,
-      location: form.location,
+      title: form.title.trim(),
+      dept: form.department.trim(),
+      location: form.location.trim(),
       type: form.type,
-      description: form.description,
-      requirements: form.requirements
-        ? form.requirements.split(",").map((s) => s.trim())
-        : [],
-      responsibilities: form.responsibilities
-        ? form.responsibilities.split(",").map((s) => s.trim())
-        : [],
+      description: form.description.trim(),
+      requirements: splitList(form.requirements),
+      responsibilities: splitList(form.responsibilities),
       experience: form.experience,
       salary: form.salary,
       isActive: form.status === "Active",
@@ -506,12 +1207,12 @@ export default function Jobs() {
         },
         body: JSON.stringify(payload),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        showToast(d.message || "Error", "error");
+        showToast(d.message || "Error saving job", "error");
         return;
       }
-      showToast(editId ? "Job updated!" : "Job posted!");
+      showToast(editId ? "Job updated." : "Job posted.");
       closePanel();
       fetchJobs();
     } catch {
@@ -523,61 +1224,29 @@ export default function Jobs() {
 
   const confirmDelete = async () => {
     if (!deleteConfirm) return;
+    setDeletingJob(true);
     try {
       const r = await fetch(`${API_URL}/${deleteConfirm}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (r.ok) {
-        showToast("Job deleted");
-        fetchJobs();
-      } else showToast("Delete failed", "error");
-    } catch {
-      showToast("Network error", "error");
-    } finally {
+      if (!r.ok) throw new Error();
+      showToast("Job deleted.");
       setDeleteConfirm(null);
-    }
-  };
-
-  const visible = jobs.filter((j) => {
-    const q = search.toLowerCase();
-    return (
-      (j.title?.toLowerCase().includes(q) ||
-        j.dept?.toLowerCase().includes(q) ||
-        j.location?.toLowerCase().includes(q)) &&
-      (filterStatus === "All" ||
-        (filterStatus === "Active" ? j.isActive : !j.isActive)) &&
-      (filterType === "All" || j.type === filterType)
-    );
-  });
-
-  const stats = {
-    total: jobs.length,
-    active: jobs.filter((j) => j.isActive).length,
-    closed: jobs.filter((j) => !j.isActive).length,
-    depts: new Set(jobs.map((j) => j.dept)).size,
-  };
-
-  const fetchApps = async () => {
-    try {
-      setLoadingApps(true);
-      const params = new URLSearchParams();
-      if (appStatus !== "all") params.set("status", appStatus);
-      if (appJob !== "all") params.set("jobId", appJob);
-      const r = await fetch(`${APP_URL}?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const d = await r.json();
-      setApps(d.applications || []);
-    } catch (e) {
-      console.error(e);
+      fetchJobs();
+    } catch {
+      showToast("Delete failed", "error");
     } finally {
-      setLoadingApps(false);
+      setDeletingJob(false);
     }
   };
-  useEffect(() => {
-    if (tab === "applications") fetchApps();
-  }, [tab, appStatus, appJob]);
+
+  /* applications */
+  const openApp = (a) => {
+    setSelectedApp(a);
+    setAppDrawerOpen(true);
+  };
+  const closeApp = () => setAppDrawerOpen(false);
 
   const updateAppStatus = async (id, status) => {
     try {
@@ -590,24 +1259,19 @@ export default function Jobs() {
         },
         body: JSON.stringify({ status }),
       });
-      if (r.ok) {
-        showToast(`Status → ${status}`);
-        setSelectedApp((prev) =>
-          prev?._id === id ? { ...prev, status } : prev,
-        );
-        setApps((prev) =>
-          prev.map((a) => (a._id === id ? { ...a, status } : a)),
-        );
-      } else showToast("Update failed", "error");
+      if (!r.ok) throw new Error();
+      showToast(`Marked as ${APP_STATUS[status].label}`);
+      setSelectedApp((prev) => (prev?._id === id ? { ...prev, status } : prev));
+      setApps((prev) => prev.map((a) => (a._id === id ? { ...a, status } : a)));
     } catch {
-      showToast("Network error", "error");
+      showToast("Update failed", "error");
     } finally {
       setUpdatingStatus(false);
     }
   };
 
   const saveNote = async () => {
-    if (!selectedApp) return;
+    if (!selectedApp) return false;
     try {
       setSavingNote(true);
       const r = await fetch(`${APP_URL}/${selectedApp._id}/note`, {
@@ -618,15 +1282,16 @@ export default function Jobs() {
         },
         body: JSON.stringify({ note }),
       });
-      if (r.ok) {
-        showToast("Note saved");
-        setSelectedApp((prev) => (prev ? { ...prev, note } : null));
-        setApps((prev) =>
-          prev.map((a) => (a._id === selectedApp._id ? { ...a, note } : a)),
-        );
-      } else showToast("Failed to save note", "error");
+      if (!r.ok) throw new Error();
+      showToast("Note saved.");
+      setSelectedApp((prev) => (prev ? { ...prev, note } : null));
+      setApps((prev) =>
+        prev.map((a) => (a._id === selectedApp._id ? { ...a, note } : a)),
+      );
+      return true;
     } catch {
-      showToast("Network error", "error");
+      showToast("Failed to save note", "error");
+      return false;
     } finally {
       setSavingNote(false);
     }
@@ -634,947 +1299,427 @@ export default function Jobs() {
 
   const deleteApp = async () => {
     if (!deleteAppConfirm) return;
+    setDeletingApp(true);
     try {
       const r = await fetch(`${APP_URL}/${deleteAppConfirm}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (r.ok) {
-        showToast("Application deleted");
-        setSelectedApp(null);
-        fetchApps();
-      } else showToast("Delete failed", "error");
-    } catch {
-      showToast("Network error", "error");
-    } finally {
+      if (!r.ok) throw new Error();
+      showToast("Application deleted.");
+      setApps((prev) => prev.filter((a) => a._id !== deleteAppConfirm));
+      setAppDrawerOpen(false);
+      setSelectedApp(null);
       setDeleteAppConfirm(null);
+    } catch {
+      showToast("Delete failed", "error");
+    } finally {
+      setDeletingApp(false);
     }
   };
 
-  const visibleApps = apps.filter((a) => {
-    const q = appSearch.toLowerCase();
-    return (
-      a.name?.toLowerCase().includes(q) ||
-      a.email?.toLowerCase().includes(q) ||
-      a.job?.title?.toLowerCase().includes(q)
-    );
-  });
+  /* Escape closes the top-most layer */
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (showCVModal) setShowCVModal(false);
+      else if (showEmailModal) setShowEmailModal(false);
+      else if (deleteConfirm) setDeleteConfirm(null);
+      else if (deleteAppConfirm) setDeleteAppConfirm(null);
+      else if (panelOpen) closePanel();
+      else if (appDrawerOpen) closeApp();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    showCVModal,
+    showEmailModal,
+    deleteConfirm,
+    deleteAppConfirm,
+    panelOpen,
+    appDrawerOpen,
+  ]);
 
-  const appStats = {
-    total: apps.length,
-    new: apps.filter((a) => a.status === "new").length,
-    shortlisted: apps.filter((a) => a.status === "shortlisted").length,
-    rejected: apps.filter((a) => a.status === "rejected").length,
+  /* derived */
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return jobs.filter(
+      (j) =>
+        (!q ||
+          j.title?.toLowerCase().includes(q) ||
+          j.dept?.toLowerCase().includes(q) ||
+          j.location?.toLowerCase().includes(q)) &&
+        (filterStatus === "All" ||
+          (filterStatus === "Active" ? j.isActive : !j.isActive)) &&
+        (filterType === "All" || j.type === filterType),
+    );
+  }, [jobs, search, filterStatus, filterType]);
+
+  const jobStats = {
+    total: jobs.length,
+    active: jobs.filter((j) => j.isActive).length,
+    closed: jobs.filter((j) => !j.isActive).length,
   };
 
-  const AVATAR_COLORS = [
-    "#5b8dee",
-    "#22c55e",
-    "#f59e0b",
-    "#8b5cf6",
-    "#ef4444",
-    "#14b8a6",
-    "#f97316",
-    "#06b6d4",
+  const appJobId = (a) => a.job?._id || a.job;
+  const visibleApps = useMemo(() => {
+    const q = appSearch.trim().toLowerCase();
+    return apps.filter(
+      (a) =>
+        (!q ||
+          a.name?.toLowerCase().includes(q) ||
+          a.email?.toLowerCase().includes(q) ||
+          a.job?.title?.toLowerCase().includes(q)) &&
+        (appStatus === "all" || a.status === appStatus) &&
+        (appJob === "all" || appJobId(a) === appJob),
+    );
+  }, [apps, appSearch, appStatus, appJob]);
+
+  const appCount = (s) => apps.filter((a) => a.status === s).length;
+  const typeCount = (t) =>
+    t === "All" ? jobs.length : jobs.filter((j) => j.type === t).length;
+
+  // Stat cards (click to filter by status)
+  const jobStatCards = [
+    {
+      key: "All",
+      label: "Total jobs",
+      val: jobStats.total,
+      tone: "neutral",
+      Ic: BriefcaseIcon,
+    },
+    {
+      key: "Active",
+      label: "Active",
+      val: jobStats.active,
+      tone: "green",
+      Ic: CheckCircleIcon,
+    },
+    {
+      key: "Closed",
+      label: "Closed",
+      val: jobStats.closed,
+      tone: "red",
+      Ic: SlashIcon,
+    },
   ];
-  const avatarColor = (name) =>
-    AVATAR_COLORS[(name?.charCodeAt(0) || 0) % AVATAR_COLORS.length];
-  const initials = (name) =>
-    name
-      ?.split(" ")
-      .map((w) => w[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() || "??";
-  const hasCV = (app) => !!(app?.cv?.filename || app?.cv?.size);
+  const appStatCards = [
+    {
+      key: "all",
+      label: "Applications",
+      val: apps.length,
+      tone: "neutral",
+      Ic: InboxIcon,
+    },
+    {
+      key: "new",
+      label: "New",
+      val: appCount("new"),
+      tone: "sky",
+      Ic: UsersIcon,
+    },
+    {
+      key: "shortlisted",
+      label: "Shortlisted",
+      val: appCount("shortlisted"),
+      tone: "green",
+      Ic: CheckCircleIcon,
+    },
+    {
+      key: "rejected",
+      label: "Rejected",
+      val: appCount("rejected"),
+      tone: "red",
+      Ic: SlashIcon,
+    },
+  ];
+
+  const appTabs = [
+    { key: "all", label: "All", n: apps.length },
+    ...APP_STATUSES.map((s) => ({
+      key: s,
+      label: APP_STATUS[s].label,
+      n: appCount(s),
+    })),
+  ];
+
+  const jobFilterActive =
+    search || filterStatus !== "All" || filterType !== "All";
+  const appFilterActive = appSearch || appStatus !== "all" || appJob !== "all";
+
+  const clearJobFilters = () => {
+    setSearch("");
+    setFilterStatus("All");
+    setFilterType("All");
+  };
+  const clearAppFilters = () => {
+    setAppSearch("");
+    setAppStatus("all");
+    setAppJob("all");
+  };
+
+  const showAddPlaceholder =
+    !loadingJobs && jobs.length > 0 && !jobFilterActive;
 
   return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap');
+    <div className="jb-page">
+      <style>{CSS}</style>
 
-        *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+      {toast && (
+        <div className={`jb-toast ${toast.type}`} role="status">
+          <span className="jb-toast-dot" />
+          {toast.msg}
+        </div>
+      )}
 
-        :root {
-          --bg: #f4f5fb;
-          --surface: #ffffff;
-          --surface2: #f8f9fe;
-          --surface3: #eef0fa;
-          --border: #e4e7f4;
-          --border-hover: #c5cbe8;
-          --text: #1a1f3a;
-          --text-secondary: #4a5278;
-          --muted: #8892b8;
-          --accent: #5b8dee;
-          --accent-dark: #3d6fd4;
-          --accent-light: rgba(91,141,238,.1);
-          --accent-glow: rgba(91,141,238,.25);
-          --green: #22c55e;
-          --green-light: rgba(34,197,94,.1);
-          --red: #ef4444;
-          --red-light: rgba(239,68,68,.1);
-          --amber: #f59e0b;
-          --violet: #8b5cf6;
-          --teal: #14b8a6;
-          --shadow-sm: 0 1px 3px rgba(26,31,58,.06), 0 1px 2px rgba(26,31,58,.04);
-          --shadow: 0 4px 16px rgba(26,31,58,.08), 0 2px 6px rgba(26,31,58,.04);
-          --shadow-lg: 0 12px 40px rgba(26,31,58,.12), 0 4px 12px rgba(26,31,58,.06);
-          --radius: 16px;
-          --radius-sm: 10px;
-          --radius-xs: 6px;
-          font-family: 'DM Sans', sans-serif;
-        }
-
-        /* ── Page shell ── */
-        .jw { height:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--bg); color:var(--text); }
-        .jw-scroll { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:24px 20px 80px; }
-        @media(min-width:768px){ .jw-scroll { padding:32px 36px 80px; } }
-
-        /* ── Top bar ── */
-        .jw-topbar { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:24px; }
-        .jw-title { font-family:'Plus Jakarta Sans',sans-serif; font-size:clamp(20px,3.5vw,28px); font-weight:800; letter-spacing:-.6px; color:var(--text); line-height:1.2; }
-        .jw-subtitle { font-size:13px; color:var(--muted); margin-top:4px; font-weight:400; }
-
-        /* ── Tab bar ── */
-        .tab-bar { display:inline-flex; gap:4px; background:var(--surface); border:1.5px solid var(--border); border-radius:12px; padding:4px; margin-bottom:24px; box-shadow:var(--shadow-sm); }
-        .tab-btn { display:flex; align-items:center; gap:7px; padding:8px 18px; border-radius:9px; border:none; font-family:'DM Sans',sans-serif; font-size:13.5px; font-weight:600; cursor:pointer; transition:all .25s cubic-bezier(.4,0,.2,1); background:transparent; color:var(--muted); white-space:nowrap; }
-        .tab-btn:hover:not(.active) { color:var(--text); background:var(--surface3); }
-        .tab-btn.active { background:var(--accent); color:#fff; box-shadow:0 2px 10px var(--accent-glow); }
-        .tab-count { border-radius:999px; padding:1px 8px; font-size:11px; font-weight:700; }
-        .tab-btn.active .tab-count { background:rgba(255,255,255,.25); color:#fff; }
-        .tab-btn:not(.active) .tab-count { background:var(--surface3); color:var(--muted); }
-
-        /* ── Stat cards ── */
-        .stats-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:24px; }
-        @media(min-width:540px){ .stats-grid { grid-template-columns:repeat(4,1fr); } }
-        .stat-card {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius); padding:16px 18px;
-          box-shadow:var(--shadow-sm);
-          transition:transform .25s ease, box-shadow .25s ease, border-color .2s;
-          cursor:default;
-          animation: fadeUp .4s ease both;
-        }
-        .stat-card:hover { transform:translateY(-3px); box-shadow:var(--shadow); border-color:var(--border-hover); }
-        .stat-icon { width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; margin-bottom:10px; }
-        .stat-label { font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
-        .stat-val { font-family:'Plus Jakarta Sans',sans-serif; font-size:28px; font-weight:800; line-height:1; letter-spacing:-1px; }
-        .stat-sub { font-size:11px; color:var(--muted); margin-top:4px; }
-        .col-blue   { color:var(--accent); }
-        .col-green  { color:var(--green); }
-        .col-red    { color:var(--red); }
-        .col-violet { color:var(--violet); }
-        .col-amber  { color:var(--amber); }
-        .bg-blue   { background:var(--accent-light); }
-        .bg-green  { background:var(--green-light); }
-        .bg-red    { background:var(--red-light); }
-        .bg-violet { background:rgba(139,92,246,.1); }
-
-        /* ── Post job button ── */
-        .btn-post {
-          display:flex; align-items:center; gap:8px;
-          background:var(--accent); color:#fff; border:none;
-          border-radius:var(--radius-sm); padding:10px 20px;
-          font-family:'Plus Jakarta Sans',sans-serif; font-size:13.5px; font-weight:700;
-          cursor:pointer; transition:all .25s; white-space:nowrap;
-          box-shadow: 0 2px 12px var(--accent-glow);
-        }
-        .btn-post:hover { background:var(--accent-dark); transform:translateY(-1px); box-shadow:0 4px 18px var(--accent-glow); }
-        .btn-post.cancel { background:var(--surface); color:var(--text); border:1.5px solid var(--border); box-shadow:none; }
-        .btn-post.cancel:hover { background:var(--surface3); box-shadow:none; }
-
-        /* ── Form panel ── */
-        .panel-wrap { overflow:hidden; transition:max-height .5s cubic-bezier(.4,0,.2,1), opacity .4s; max-height:0; opacity:0; }
-        .panel-wrap.open { max-height:2600px; opacity:1; }
-        .panel {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius); padding:24px; margin-bottom:24px;
-          box-shadow:var(--shadow);
-        }
-        .panel-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:8px; }
-        .panel-title { font-family:'Plus Jakarta Sans',sans-serif; font-size:15px; font-weight:700; display:flex; align-items:center; gap:10px; }
-        .panel-badge { border-radius:999px; padding:3px 12px; font-size:10.5px; font-weight:700; letter-spacing:.04em; }
-        .panel-badge.new  { background:var(--accent-light); color:var(--accent); }
-        .panel-badge.edit { background:rgba(139,92,246,.1); color:var(--violet); }
-
-        /* ── Inputs ── */
-        .form-grid { display:grid; grid-template-columns:1fr; gap:14px; }
-        @media(min-width:580px){ .form-grid { grid-template-columns:1fr 1fr; } }
-        .field { display:flex; flex-direction:column; gap:6px; }
-        .field.span2 { grid-column:1/-1; }
-        .field label { font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
-        .req { color:var(--red); }
-        .finput {
-          background:var(--surface2); border:1.5px solid var(--border);
-          border-radius:var(--radius-sm); color:var(--text);
-          font-family:'DM Sans',sans-serif; font-size:13.5px;
-          padding:10px 14px; outline:none;
-          transition:border-color .2s, box-shadow .2s, background .2s;
-          width:100%; resize:vertical;
-        }
-        .finput::placeholder { color:#b5bcd8; }
-        .finput:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); background:var(--surface); }
-        textarea.finput { min-height:80px; }
-
-        /* ── Form actions ── */
-        .form-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; flex-wrap:wrap; }
-        .btn-outline {
-          background:transparent; border:1.5px solid var(--border); color:var(--text-secondary);
-          border-radius:var(--radius-sm); padding:9px 20px;
-          font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600;
-          cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:6px;
-        }
-        .btn-outline:hover { border-color:var(--border-hover); color:var(--text); background:var(--surface3); }
-        .btn-primary {
-          background:var(--accent); border:none; color:#fff;
-          border-radius:var(--radius-sm); padding:9px 22px;
-          font-family:'Plus Jakarta Sans',sans-serif; font-size:13px; font-weight:700;
-          cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:7px;
-          box-shadow:0 2px 10px var(--accent-glow);
-        }
-        .btn-primary:hover:not(:disabled) { background:var(--accent-dark); transform:translateY(-1px); }
-        .btn-primary:disabled { opacity:.55; cursor:not-allowed; }
-        .btn-primary.violet { background:var(--violet); box-shadow:0 2px 10px rgba(139,92,246,.3); }
-        .btn-primary.violet:hover { background:#7c3aed; }
-
-        /* ── Filters ── */
-        .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; align-items:center; }
-        .search-wrap { flex:1; min-width:180px; position:relative; }
-        .search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
-        .search-input {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius-sm); color:var(--text);
-          font-family:'DM Sans',sans-serif; font-size:13px;
-          padding:10px 14px 10px 38px; outline:none; width:100%;
-          transition:border-color .2s, box-shadow .2s;
-          box-shadow:var(--shadow-sm);
-        }
-        .search-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
-        .search-input::placeholder { color:#b5bcd8; }
-        .filter-select {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius-sm); color:var(--text-secondary);
-          font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500;
-          padding:10px 14px; outline:none; cursor:pointer;
-          transition:border-color .2s; box-shadow:var(--shadow-sm);
-        }
-        .filter-select:focus { border-color:var(--accent); }
-
-        /* ── Section title ── */
-        .sec-title {
-          font-family:'Plus Jakarta Sans',sans-serif; font-size:12px; font-weight:700;
-          color:var(--muted); margin-bottom:14px; display:flex; align-items:center; gap:6px;
-          letter-spacing:.04em; text-transform:uppercase;
-        }
-        .sec-title span { color:var(--text); }
-
-        /* ── Job cards ── */
-        .job-list { display:flex; flex-direction:column; gap:10px; }
-        .job-card {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius); padding:18px 20px;
-          display:flex; flex-direction:column; gap:12px;
-          box-shadow:var(--shadow-sm);
-          transition:transform .25s ease, box-shadow .25s ease, border-color .2s;
-          animation:fadeUp .35s ease both;
-          position:relative; overflow:hidden;
-        }
-        .job-card::before {
-          content:''; position:absolute; top:0; left:0; right:0; height:3px;
-          background:linear-gradient(90deg,var(--accent),var(--violet));
-          opacity:0; transition:opacity .25s;
-        }
-        .job-card:hover { transform:translateY(-2px); box-shadow:var(--shadow); border-color:var(--border-hover); }
-        .job-card:hover::before { opacity:1; }
-
-        .card-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-        .card-meta { flex:1; min-width:0; }
-        .card-title { font-family:'Plus Jakarta Sans',sans-serif; font-size:15px; font-weight:700; margin-bottom:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .card-dept { font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:5px; }
-        .card-dept b { color:var(--text-secondary); font-weight:600; }
-        .card-tags { display:flex; flex-wrap:wrap; gap:6px; }
-        .card-actions { display:flex; gap:7px; flex-shrink:0; }
-        .card-desc { font-size:12.5px; color:var(--muted); line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-
-        /* ── Badges ── */
-        .badge { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:4px 11px; font-size:10.5px; font-weight:700; letter-spacing:.03em; }
-        .badge-green  { background:rgba(34,197,94,.1);  color:var(--green);  border:1px solid rgba(34,197,94,.2); }
-        .badge-red    { background:rgba(239,68,68,.1);  color:var(--red);    border:1px solid rgba(239,68,68,.2); }
-        .badge-blue   { background:var(--accent-light); color:var(--accent); border:1px solid rgba(91,141,238,.2); }
-        .badge-violet { background:rgba(139,92,246,.1); color:var(--violet); border:1px solid rgba(139,92,246,.2); }
-        .badge-amber  { background:rgba(245,158,11,.1); color:var(--amber);  border:1px solid rgba(245,158,11,.2); }
-        .badge-teal   { background:rgba(20,184,166,.1); color:var(--teal);   border:1px solid rgba(20,184,166,.2); }
-        .badge-dot { width:5px; height:5px; border-radius:50%; background:currentColor; }
-
-        /* ── Card action buttons ── */
-        .btn-edit {
-          background:var(--surface2); border:1.5px solid var(--border); color:var(--text-secondary);
-          border-radius:var(--radius-sm); padding:7px 14px; font-size:12px; font-weight:600;
-          cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:5px;
-        }
-        .btn-edit:hover { border-color:var(--accent); background:var(--accent-light); color:var(--accent); }
-        .btn-del {
-          background:var(--surface2); border:1.5px solid var(--border); color:var(--muted);
-          border-radius:var(--radius-sm); padding:7px 14px; font-size:12px; font-weight:600;
-          cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:5px;
-        }
-        .btn-del:hover { border-color:var(--red); background:var(--red-light); color:var(--red); }
-
-        /* ── Application list ── */
-        .app-list { display:flex; flex-direction:column; gap:8px; }
-        .app-card {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius); padding:14px 18px;
-          display:flex; align-items:center; gap:13px; cursor:pointer;
-          transition:all .25s; animation:fadeUp .3s ease both;
-          box-shadow:var(--shadow-sm);
-        }
-        .app-card:hover { border-color:var(--border-hover); transform:translateY(-1px); box-shadow:var(--shadow); }
-        .app-card.selected { border-color:var(--accent); background:rgba(91,141,238,.03); }
-        .app-avatar {
-          width:40px; height:40px; border-radius:50%;
-          display:flex; align-items:center; justify-content:center;
-          font-weight:700; font-size:14px; flex-shrink:0;
-          font-family:'Plus Jakarta Sans',sans-serif;
-        }
-        .app-info { flex:1; min-width:0; }
-        .app-name { font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:2px; }
-        .app-sub  { font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .app-right { display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0; }
-        .app-status { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:3px 11px; font-size:10px; font-weight:700; letter-spacing:.04em; border:1px solid; }
-
-        /* ── Drawer ── */
-        .drawer-backdrop { position:fixed; inset:0; background:rgba(26,31,58,.35); z-index:50; animation:fadeIn .2s; backdrop-filter:blur(2px); }
-        .drawer {
-          position:fixed; top:0; right:0; height:100%; width:min(480px,100vw);
-          background:var(--surface); border-left:1.5px solid var(--border);
-          z-index:51; display:flex; flex-direction:column;
-          animation:slideIn .3s cubic-bezier(.4,0,.2,1);
-          box-shadow:-8px 0 40px rgba(26,31,58,.12);
-        }
-        .drawer-header { display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1.5px solid var(--border); flex-shrink:0; }
-        .drawer-title { font-family:'Plus Jakarta Sans',sans-serif; font-weight:700; font-size:15px; }
-        .drawer-body  { flex:1; overflow-y:auto; padding:22px; }
-        .drawer-section { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); padding:12px 0 8px; border-top:1.5px solid var(--border); margin-top:4px; }
-        .drawer-row { display:flex; flex-direction:column; gap:3px; margin-bottom:14px; }
-        .drawer-label { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
-        .drawer-val   { font-size:13.5px; color:var(--text); line-height:1.6; }
-        .drawer-footer { padding:18px 22px; border-top:1.5px solid var(--border); flex-shrink:0; display:flex; flex-direction:column; gap:8px; }
-        .status-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
-        .status-opt {
-          border:1.5px solid var(--border); border-radius:var(--radius-sm);
-          padding:9px 10px; font-size:12px; font-weight:700;
-          cursor:pointer; transition:all .2s; background:transparent;
-          color:var(--muted); font-family:'DM Sans',sans-serif; text-align:center;
-        }
-        .status-opt.active { color:#fff; }
-        .action-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-        .action-btn {
-          display:flex; align-items:center; justify-content:center; gap:7px;
-          padding:10px; border-radius:var(--radius-sm);
-          font-size:12.5px; font-weight:700; cursor:pointer;
-          transition:all .2s; border:1.5px solid;
-          font-family:'DM Sans',sans-serif;
-        }
-        .del-app-btn {
-          display:flex; align-items:center; justify-content:center; gap:6px;
-          background:transparent; color:var(--red); border:1.5px solid rgba(239,68,68,.25);
-          border-radius:var(--radius-sm); padding:9px;
-          font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600;
-          cursor:pointer; transition:all .2s;
-        }
-        .del-app-btn:hover { background:var(--red-light); }
-
-        /* ── Modals ── */
-        .modal-backdrop { position:fixed; inset:0; background:rgba(26,31,58,.5); z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; animation:fadeIn .2s; backdrop-filter:blur(3px); }
-        .modal {
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius); padding:28px; max-width:400px; width:100%;
-          box-shadow:var(--shadow-lg); animation:scaleIn .25s cubic-bezier(.34,1.56,.64,1);
-        }
-        .email-modal { max-width:560px !important; }
-        .modal h3 { font-family:'Plus Jakarta Sans',sans-serif; font-size:17px; font-weight:800; margin-bottom:8px; color:var(--text); }
-        .modal p  { font-size:13.5px; color:var(--muted); margin-bottom:22px; line-height:1.7; }
-        .modal-actions { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
-        .btn-confirm-del { background:var(--red); border:none; color:#fff; border-radius:var(--radius-sm); padding:9px 20px; font-family:'Plus Jakarta Sans',sans-serif; font-size:13px; font-weight:700; cursor:pointer; transition:opacity .2s; }
-        .btn-confirm-del:hover { opacity:.85; }
-
-        /* Email modal parts */
-        .email-field { display:flex; flex-direction:column; gap:5px; margin-bottom:14px; }
-        .email-field label { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
-        .email-to-pill { background:var(--surface2); border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:10px 14px; font-size:13px; }
-        .tpl-btn {
-          padding:5px 12px; border-radius:999px; font-size:11px; font-weight:600;
-          border:1.5px solid var(--border); background:var(--surface2);
-          color:var(--muted); cursor:pointer; transition:all .2s;
-        }
-        .tpl-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-light); }
-
-        /* ── Misc ── */
-        .btn-icon-close {
-          background:var(--surface2); border:1.5px solid var(--border); color:var(--muted);
-          border-radius:var(--radius-sm); padding:6px 13px; font-size:12px; font-weight:600;
-          cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:5px;
-        }
-        .btn-icon-close:hover { color:var(--text); border-color:var(--border-hover); background:var(--surface3); }
-        .divider { border:none; border-top:1.5px solid var(--border); margin:22px 0; }
-        .spinner { width:13px; height:13px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; flex-shrink:0; }
-        .empty { text-align:center; padding:60px 20px; color:var(--muted); }
-        .empty-icon { font-size:38px; margin-bottom:12px; opacity:.4; }
-        .empty p { font-size:13.5px; }
-        .skeleton { background:linear-gradient(90deg,var(--surface) 25%,var(--surface3) 50%,var(--surface) 75%); background-size:200% 100%; animation:shimmer 1.6s infinite; border-radius:var(--radius); height:88px; border:1.5px solid var(--border); }
-
-        /* ── Toast ── */
-        .toast {
-          position:fixed; bottom:24px; right:20px; z-index:200;
-          background:var(--surface); border:1.5px solid var(--border);
-          border-radius:var(--radius-sm); padding:13px 18px;
-          font-size:13.5px; font-weight:500; display:flex; align-items:center; gap:10px;
-          box-shadow:var(--shadow-lg); animation:toastIn .35s cubic-bezier(.34,1.56,.64,1);
-          max-width:320px; color:var(--text);
-        }
-        .toast.success { border-color:rgba(34,197,94,.35); }
-        .toast.error   { border-color:rgba(239,68,68,.35); }
-        .toast-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
-        .toast.success .toast-dot { background:var(--green); }
-        .toast.error   .toast-dot { background:var(--red); }
-
-        /* ── Animations ── */
-        @keyframes fadeUp   { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes fadeIn   { from{opacity:0} to{opacity:1} }
-        @keyframes slideIn  { from{transform:translateX(100%)} to{transform:translateX(0)} }
-        @keyframes scaleIn  { from{opacity:0;transform:scale(.93)} to{opacity:1;transform:scale(1)} }
-        @keyframes shimmer  { to{ background-position:-200% 0 } }
-        @keyframes spin     { to{ transform:rotate(360deg) } }
-        @keyframes toastIn  { from{opacity:0;transform:translateY(16px) scale(.95)} to{opacity:1;transform:translateY(0) scale(1)} }
-        @keyframes pulse    { 0%,100%{opacity:1} 50%{opacity:.5} }
-
-        ::-webkit-scrollbar { width:5px; }
-        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:999px; }
-        ::-webkit-scrollbar-thumb:hover { background:var(--border-hover); }
-      `}</style>
-
-      <div className="jw">
-        <div className="jw-scroll">
-          {/* TOP BAR */}
-          <div className="jw-topbar">
-            <div style={{ animation: "fadeUp .4s ease both" }}>
-              <h1 className="jw-title">
-                Manage Jobs <span style={{ color: "var(--accent)" }}>&</span>{" "}
-                Applications
-              </h1>
-              <p className="jw-subtitle">
-                Post openings and review candidate pipelines
-              </p>
-            </div>
-            {tab === "jobs" && (
-              <button
-                className={cls("btn-post", panelOpen && !editId && "cancel")}
-                onClick={panelOpen && !editId ? closePanel : openCreate}
-                style={{ animation: "fadeUp .4s .1s ease both" }}
-              >
-                {panelOpen && !editId ? (
-                  <>
-                    <span>✕</span> Cancel
-                  </>
-                ) : (
-                  <>
-                    <span style={{ fontSize: 18, lineHeight: 1 }}>+</span> Post
-                    a Job
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-
-          {/* TABS */}
-          <div style={{ animation: "fadeUp .4s .1s ease both" }}>
-            <div className="tab-bar">
-              <button
-                className={cls("tab-btn", tab === "jobs" && "active")}
-                onClick={() => setTab("jobs")}
-              >
-                <Ic
-                  d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"
-                  size={13}
-                />
-                Jobs <span className="tab-count">{jobs.length}</span>
-              </button>
-              <button
-                className={cls("tab-btn", tab === "applications" && "active")}
-                onClick={() => setTab("applications")}
-              >
-                <Ic
-                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  size={13}
-                />
-                Applications{" "}
-                <span className="tab-count">{apps.length || "—"}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* ════ JOBS TAB ════ */}
+      {/* Header (sticky) */}
+      <header className="jb-header">
+        <div>
+          <h1 className="jb-title">Jobs &amp; applications</h1>
+          <p className="jb-subtitle">
+            Post openings and review your candidate pipeline.
+          </p>
+        </div>
+        <div className="jb-header-right">
           {tab === "jobs" && (
-            <>
-              {/* Stats */}
-              <div className="stats-grid">
-                {[
-                  {
-                    label: "Total Jobs",
-                    val: stats.total,
-                    sub: "All postings",
-                    col: "col-blue",
-                    bg: "bg-blue",
-                    icon: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2",
-                  },
-                  {
-                    label: "Active",
-                    val: stats.active,
-                    sub: "Hiring now",
-                    col: "col-green",
-                    bg: "bg-green",
-                    icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
-                  },
-                  {
-                    label: "Closed",
-                    val: stats.closed,
-                    sub: "Not hiring",
-                    col: "col-red",
-                    bg: "bg-red",
-                    icon: "M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z",
-                  },
-                  {
-                    label: "Departments",
-                    val: stats.depts,
-                    sub: "Across teams",
-                    col: "col-violet",
-                    bg: "bg-violet",
-                    icon: "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4",
-                  },
-                ].map((s, i) => (
-                  <div
-                    className="stat-card"
-                    key={s.label}
-                    style={{ animationDelay: `${i * 0.07}s` }}
-                  >
-                    <div className={cls("stat-icon", s.bg)}>
-                      <Ic
-                        d={s.icon}
-                        size={16}
-                        style={{ color: `var(--${s.col.replace("col-", "")})` }}
-                      />
-                    </div>
-                    <div className="stat-label">{s.label}</div>
-                    <div className={cls("stat-val", s.col)}>{s.val}</div>
-                    <div className="stat-sub">{s.sub}</div>
-                  </div>
-                ))}
-              </div>
+            <button
+              className="jb-btn jb-btn-primary jb-add"
+              onClick={openCreate}
+            >
+              <PlusIcon /> Post a job
+            </button>
+          )}
+        </div>
+      </header>
 
-              {/* Form panel */}
-              <div
-                className={cls("panel-wrap", panelOpen && "open")}
-                ref={formRef}
-              >
-                <div className="panel">
-                  <div className="panel-header">
-                    <div className="panel-title">
-                      {editId ? "✏️ Edit Job Posting" : "📋 New Job Posting"}
-                      <span
-                        className={cls("panel-badge", editId ? "edit" : "new")}
-                      >
-                        {editId ? "Editing" : "New"}
-                      </span>
-                    </div>
-                    <button className="btn-icon-close" onClick={closePanel}>
-                      ✕ Close
-                    </button>
-                  </div>
-                  <div className="form-grid">
-                    {[
-                      {
-                        label: "Job Title",
-                        key: "title",
-                        placeholder: "e.g. Senior ML Engineer",
-                        req: true,
-                      },
-                      {
-                        label: "Department",
-                        key: "department",
-                        placeholder: "e.g. Engineering",
-                        req: true,
-                      },
-                      {
-                        label: "Location",
-                        key: "location",
-                        placeholder: "e.g. Kolkata / Remote",
-                        req: true,
-                      },
-                    ].map((f) => (
-                      <div className="field" key={f.key}>
-                        <label>
-                          {f.label} {f.req && <span className="req">*</span>}
-                        </label>
-                        <input
-                          className="finput"
-                          placeholder={f.placeholder}
-                          value={form[f.key]}
-                          onChange={(e) =>
-                            setForm({ ...form, [f.key]: e.target.value })
-                          }
-                        />
-                      </div>
-                    ))}
-                    <div className="field">
-                      <label>Job Type</label>
-                      <select
-                        className="finput"
-                        value={form.type}
-                        onChange={(e) =>
-                          setForm({ ...form, type: e.target.value })
-                        }
-                      >
-                        {TYPES.map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </select>
-                    </div>
-                    {[
-                      {
-                        label: "Experience",
-                        key: "experience",
-                        placeholder: "e.g. 2+ years",
-                      },
-                      {
-                        label: "Salary (optional)",
-                        key: "salary",
-                        placeholder: "e.g. ₹12–18 LPA",
-                      },
-                    ].map((f) => (
-                      <div className="field" key={f.key}>
-                        <label>{f.label}</label>
-                        <input
-                          className="finput"
-                          placeholder={f.placeholder}
-                          value={form[f.key]}
-                          onChange={(e) =>
-                            setForm({ ...form, [f.key]: e.target.value })
-                          }
-                        />
-                      </div>
-                    ))}
-                    <div className="field">
-                      <label>Status</label>
-                      <select
-                        className="finput"
-                        value={form.status}
-                        onChange={(e) =>
-                          setForm({ ...form, status: e.target.value })
-                        }
-                      >
-                        {STATUSES.map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                    {[
-                      {
-                        label: "Job Description *",
-                        key: "description",
-                        placeholder: "Describe the role…",
-                        h: 90,
-                      },
-                      {
-                        label: "Requirements (comma separated)",
-                        key: "requirements",
-                        placeholder: "e.g. Python, React",
-                        h: 65,
-                      },
-                      {
-                        label: "Responsibilities (comma sep.)",
-                        key: "responsibilities",
-                        placeholder: "e.g. Lead sprints, mentor devs",
-                        h: 65,
-                      },
-                    ].map((f) => (
-                      <div className="field span2" key={f.key}>
-                        <label>{f.label}</label>
-                        <textarea
-                          className="finput"
-                          placeholder={f.placeholder}
-                          value={form[f.key]}
-                          onChange={(e) =>
-                            setForm({ ...form, [f.key]: e.target.value })
-                          }
-                          style={{ minHeight: f.h }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="form-actions">
-                    <button className="btn-outline" onClick={closePanel}>
-                      Cancel
-                    </button>
-                    <button
-                      className={cls("btn-primary", editId && "violet")}
-                      onClick={handleSubmit}
-                      disabled={saving}
-                    >
-                      {saving && <span className="spinner" />}
-                      {editId ? "Save Changes" : "Post Job"}
-                    </button>
-                  </div>
-                </div>
-              </div>
+      {/* Main tabs */}
+      <div className="jb-maintabs" role="tablist">
+        <button
+          role="tab"
+          aria-selected={tab === "jobs"}
+          className={tab === "jobs" ? "on" : ""}
+          onClick={() => setTab("jobs")}
+        >
+          <BriefcaseIcon size={17} /> Jobs <span>{jobs.length}</span>
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "applications"}
+          className={tab === "applications" ? "on" : ""}
+          onClick={() => setTab("applications")}
+        >
+          <FileIcon size={17} /> Applications <span>{apps.length}</span>
+        </button>
+      </div>
 
-              <hr className="divider" />
-
-              {/* Filters */}
-              <div className="filters">
-                <div className="search-wrap">
-                  <svg
-                    className="search-icon"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.35-4.35" />
-                  </svg>
-                  <input
-                    className="search-input"
-                    placeholder="Search jobs…"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </div>
-                <select
-                  className="filter-select"
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
+      {/* ═════ JOBS ═════ */}
+      {tab === "jobs" && (
+        <>
+          <section className="jb-stats">
+            {jobStatCards.map(({ key, label, val, tone, Ic }) => {
+              const on = filterStatus === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  className={`jb-stat tone-${tone} ${on ? "on" : ""} ${val === 0 ? "is-zero" : ""}`}
+                  onClick={() =>
+                    setFilterStatus(on || key === "All" ? "All" : key)
+                  }
                 >
-                  <option value="All">All status</option>
-                  <option>Active</option>
-                  <option>Closed</option>
-                </select>
-                <select
-                  className="filter-select"
-                  value={filterType}
-                  onChange={(e) => setFilterType(e.target.value)}
-                >
-                  <option value="All">All types</option>
-                  {TYPES.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
+                  <span className="jb-stat-ic">
+                    <Ic size={18} />
+                  </span>
+                  <span className="jb-stat-text">
+                    <span className="jb-stat-label">{label}</span>
+                    <span className="jb-stat-val">{val}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
 
-              <div className="sec-title">
-                Job Postings —{" "}
-                <span>
-                  {visible.length} of {jobs.length}
-                </span>
-              </div>
-
-              <div className="job-list">
-                {loadingJobs ? (
-                  [1, 2, 3].map((i) => (
-                    <div
-                      className="skeleton"
-                      key={i}
-                      style={{ animationDelay: `${i * 0.1}s` }}
-                    />
-                  ))
-                ) : visible.length === 0 ? (
-                  <div className="empty">
-                    <div className="empty-icon">🔍</div>
-                    <p>No jobs match your filters.</p>
-                  </div>
-                ) : (
-                  visible.map((job, i) => (
-                    <div
-                      className="job-card"
-                      key={job._id}
-                      style={{ animationDelay: `${i * 0.05}s` }}
-                    >
-                      <div className="card-top">
-                        <div className="card-meta">
-                          <div className="card-title">{job.title}</div>
-                          <div className="card-dept">
-                            <Ic
-                              d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16"
-                              size={11}
-                            />
-                            <b>{job.dept}</b>
-                            <span style={{ color: "var(--border-hover)" }}>
-                              ·
-                            </span>
-                            <Ic
-                              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                              size={11}
-                            />
-                            {job.location}
-                          </div>
-                        </div>
-                        <div className="card-actions">
-                          <button
-                            className="btn-edit"
-                            onClick={() => openEdit(job)}
-                          >
-                            <Ic d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4Z" />
-                            Edit
-                          </button>
-                          <button
-                            className="btn-del"
-                            onClick={() => setDeleteConfirm(job._id)}
-                          >
-                            <Ic d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                      <div className="card-tags">
-                        <span
-                          className={cls(
-                            "badge",
-                            statusBadge[job.isActive ? "Active" : "Closed"],
-                          )}
-                        >
-                          <span className="badge-dot" />
-                          {job.isActive ? "Active" : "Closed"}
-                        </span>
-                        <span
-                          className={cls(
-                            "badge",
-                            typeBadge[job.type] || "badge-blue",
-                          )}
-                        >
-                          {job.type}
-                        </span>
-                        {job.experience && (
-                          <span className="badge badge-amber">
-                            🕐 {job.experience}
-                          </span>
-                        )}
-                        {job.salary && (
-                          <span className="badge badge-teal">
-                            ₹ {job.salary}
-                          </span>
-                        )}
-                        {job.applications > 0 && (
-                          <span className="badge badge-violet">
-                            <Ic
-                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                              size={10}
-                            />
-                            {job.applications} applied
-                          </span>
-                        )}
-                      </div>
-                      {job.description && (
-                        <div className="card-desc">{job.description}</div>
-                      )}
-                    </div>
-                  ))
+          <section className="jb-toolbar">
+            <div className="jb-toolbar-row">
+              <div className="jb-search">
+                <SearchIcon />
+                <input
+                  placeholder="Search by title, department or location"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button
+                    className="jb-clear"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                  >
+                    <CloseIcon size={14} />
+                  </button>
                 )}
               </div>
-            </>
+            </div>
+            <div className="jb-chips">
+              {["All", ...TYPES].map((t) => (
+                <button
+                  key={t}
+                  className={filterType === t ? "on" : ""}
+                  onClick={() => setFilterType(t)}
+                >
+                  {t === "All" ? "All types" : t}
+                  <span className="jb-chip-n">{typeCount(t)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {!loadingJobs && (
+            <p className="jb-count">
+              Showing <strong>{visible.length}</strong> of {jobs.length} jobs
+              {filterStatus !== "All" && <> · {filterStatus}</>}
+              {search && (
+                <>
+                  {" "}
+                  matching “<strong>{search}</strong>”
+                </>
+              )}
+            </p>
           )}
 
-          {/* ════ APPLICATIONS TAB ════ */}
-          {tab === "applications" && (
-            <>
-              <div className="stats-grid">
-                {[
-                  {
-                    label: "Total",
-                    val: appStats.total,
-                    sub: "All received",
-                    col: "col-blue",
-                    bg: "bg-blue",
-                    icon: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
-                  },
-                  {
-                    label: "New",
-                    val: appStats.new,
-                    sub: "Needs review",
-                    col: "col-blue",
-                    bg: "bg-blue",
-                    icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z",
-                  },
-                  {
-                    label: "Shortlisted",
-                    val: appStats.shortlisted,
-                    sub: "Moving forward",
-                    col: "col-green",
-                    bg: "bg-green",
-                    icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
-                  },
-                  {
-                    label: "Rejected",
-                    val: appStats.rejected,
-                    sub: "Not selected",
-                    col: "col-red",
-                    bg: "bg-red",
-                    icon: "M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z",
-                  },
-                ].map((s, i) => (
+          {loadingJobs ? (
+            <div className="jb-grid">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="jb-skel">
                   <div
-                    className="stat-card"
-                    key={s.label}
-                    style={{ animationDelay: `${i * 0.07}s` }}
-                  >
-                    <div className={cls("stat-icon", s.bg)}>
-                      <Ic d={s.icon} size={16} />
-                    </div>
-                    <div className="stat-label">{s.label}</div>
-                    <div className={cls("stat-val", s.col)}>{s.val}</div>
-                    <div className="stat-sub">{s.sub}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="filters">
-                <div className="search-wrap">
-                  <svg
-                    className="search-icon"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.35-4.35" />
-                  </svg>
-                  <input
-                    className="search-input"
-                    placeholder="Search by name, email, job…"
-                    value={appSearch}
-                    onChange={(e) => setAppSearch(e.target.value)}
+                    className="jb-shimmer"
+                    style={{ height: 24, width: "40%" }}
+                  />
+                  <div
+                    className="jb-shimmer"
+                    style={{ height: 16, width: "70%" }}
+                  />
+                  <div
+                    className="jb-shimmer"
+                    style={{ height: 12, width: "90%" }}
+                  />
+                  <div
+                    className="jb-shimmer"
+                    style={{ height: 38, marginTop: 8 }}
                   />
                 </div>
-                <select
-                  className="filter-select"
-                  value={appStatus}
-                  onChange={(e) => setAppStatus(e.target.value)}
+              ))}
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="jb-empty">
+              <div className="jb-empty-icon">
+                <BriefcaseIcon />
+              </div>
+              <h3>
+                {jobs.length === 0 ? "No jobs posted yet" : "No jobs found"}
+              </h3>
+              <p>
+                {jobs.length === 0
+                  ? "Post your first opening to show it on the careers page."
+                  : "Try a different search, type or status."}
+              </p>
+              {jobs.length === 0 ? (
+                <button className="jb-btn jb-btn-primary" onClick={openCreate}>
+                  <PlusIcon /> Post a job
+                </button>
+              ) : (
+                jobFilterActive && (
+                  <button
+                    className="jb-btn jb-btn-ghost"
+                    onClick={clearJobFilters}
+                  >
+                    Clear filters
+                  </button>
+                )
+              )}
+            </div>
+          ) : (
+            <section className="jb-grid">
+              {visible.map((job, i) => (
+                <JobCard
+                  key={job._id}
+                  job={job}
+                  index={i}
+                  onEdit={openEdit}
+                  onDelete={setDeleteConfirm}
+                />
+              ))}
+              {showAddPlaceholder && (
+                <button
+                  type="button"
+                  className="jb-card-add"
+                  onClick={openCreate}
                 >
-                  <option value="all">All status</option>
-                  {APP_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {APP_STATUS_META[s].label}
-                    </option>
-                  ))}
-                </select>
+                  <span className="jb-card-add-ic">
+                    <PlusIcon />
+                  </span>
+                  <strong>Post a new job</strong>
+                  <span>Show another opening on your careers page</span>
+                </button>
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      {/* ═════ APPLICATIONS ═════ */}
+      {tab === "applications" && (
+        <>
+          <section className="jb-stats">
+            {appStatCards.map(({ key, label, val, tone, Ic }) => {
+              const on = appStatus === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  className={`jb-stat tone-${tone} ${on ? "on" : ""} ${val === 0 ? "is-zero" : ""}`}
+                  onClick={() =>
+                    setAppStatus(on || key === "all" ? "all" : key)
+                  }
+                >
+                  <span className="jb-stat-ic">
+                    <Ic size={18} />
+                  </span>
+                  <span className="jb-stat-text">
+                    <span className="jb-stat-label">{label}</span>
+                    <span className="jb-stat-val">{val}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+
+          <section className="jb-toolbar">
+            <div className="jb-toolbar-row">
+              <div className="jb-search">
+                <SearchIcon />
+                <input
+                  placeholder="Search by name, email or job"
+                  value={appSearch}
+                  onChange={(e) => setAppSearch(e.target.value)}
+                />
+                {appSearch && (
+                  <button
+                    className="jb-clear"
+                    onClick={() => setAppSearch("")}
+                    aria-label="Clear search"
+                  >
+                    <CloseIcon size={14} />
+                  </button>
+                )}
+              </div>
+              <label className="jb-sort">
+                <span>Job</span>
                 <select
-                  className="filter-select"
                   value={appJob}
                   onChange={(e) => setAppJob(e.target.value)}
+                  aria-label="Filter by job"
                 >
                   <option value="all">All jobs</option>
                   {jobs.map((j) => (
@@ -1583,458 +1728,549 @@ export default function Jobs() {
                     </option>
                   ))}
                 </select>
-              </div>
+                <ChevronIcon />
+              </label>
+            </div>
+            <div className="jb-chips">
+              {appTabs.map((t) => (
+                <button
+                  key={t.key}
+                  className={appStatus === t.key ? "on" : ""}
+                  onClick={() => setAppStatus(t.key)}
+                >
+                  {t.label}
+                  <span className="jb-chip-n">{t.n}</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
-              <div className="sec-title">
-                Applications —{" "}
-                <span>
-                  {visibleApps.length} of {apps.length}
-                </span>
-              </div>
-
-              <div className="app-list">
-                {loadingApps ? (
-                  [1, 2, 3, 4].map((i) => (
-                    <div
-                      className="skeleton"
-                      key={i}
-                      style={{ animationDelay: `${i * 0.08}s` }}
-                    />
-                  ))
-                ) : visibleApps.length === 0 ? (
-                  <div className="empty">
-                    <div className="empty-icon">📭</div>
-                    <p>No applications found.</p>
-                  </div>
-                ) : (
-                  visibleApps.map((a, i) => {
-                    const meta =
-                      APP_STATUS_META[a.status] || APP_STATUS_META.new;
-                    const bg = avatarColor(a.name);
-                    return (
-                      <div
-                        className={cls(
-                          "app-card",
-                          selectedApp?._id === a._id && "selected",
-                        )}
-                        key={a._id}
-                        onClick={() => setSelectedApp(a)}
-                        style={{ animationDelay: `${i * 0.04}s` }}
-                      >
-                        <div
-                          className="app-avatar"
-                          style={{ background: bg + "20", color: bg }}
-                        >
-                          {initials(a.name)}
-                        </div>
-                        <div className="app-info">
-                          <div className="app-name">{a.name}</div>
-                          <div className="app-sub">
-                            {a.email} · {a.job?.title || "Unknown Job"}
-                          </div>
-                        </div>
-                        <div className="app-right">
-                          <span
-                            className="app-status"
-                            style={{
-                              color: meta.color,
-                              background: meta.bg,
-                              borderColor: meta.border,
-                            }}
-                          >
-                            {meta.label}
-                          </span>
-                          <span style={{ fontSize: 11, color: "var(--muted)" }}>
-                            {new Date(a.createdAt).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </>
+          {!loadingApps && (
+            <p className="jb-count">
+              Showing <strong>{visibleApps.length}</strong> of {apps.length}{" "}
+              applications
+              {appFilterActive && (
+                <>
+                  {" · "}
+                  <button className="jb-link" onClick={clearAppFilters}>
+                    Clear filters
+                  </button>
+                </>
+              )}
+            </p>
           )}
-        </div>
-      </div>
 
-      {/* ════ APPLICATION DETAIL DRAWER ════ */}
-      {selectedApp && (
-        <>
-          <div
-            className="drawer-backdrop"
-            onClick={() => setSelectedApp(null)}
-          />
-          <div className="drawer">
-            <div className="drawer-header">
-              <span className="drawer-title">Application Detail</span>
-              <button
-                className="btn-icon-close"
-                onClick={() => setSelectedApp(null)}
-              >
-                ✕ Close
-              </button>
-            </div>
-
-            <div className="drawer-body">
-              {/* Avatar card */}
-              {(() => {
-                const bg = avatarColor(selectedApp.name);
-                return (
+          {loadingApps ? (
+            <div className="jb-grid">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="jb-skel">
                   <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 14,
-                      marginBottom: 18,
-                      padding: "16px",
-                      background: "var(--surface2)",
-                      borderRadius: 14,
-                      border: "1.5px solid var(--border)",
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 50,
-                        height: 50,
-                        borderRadius: "50%",
-                        background: bg + "20",
-                        color: bg,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontWeight: 800,
-                        fontSize: 17,
-                        flexShrink: 0,
-                        fontFamily: "'Plus Jakarta Sans',sans-serif",
-                      }}
-                    >
-                      {initials(selectedApp.name)}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontWeight: 700,
-                          fontSize: 15,
-                          fontFamily: "'Plus Jakarta Sans',sans-serif",
-                        }}
-                      >
-                        {selectedApp.name}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--muted)",
-                          marginTop: 2,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {selectedApp.email}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard.writeText(selectedApp.email);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 2000);
-                      }}
-                      style={{
-                        padding: "6px 11px",
-                        borderRadius: 8,
-                        border: "1.5px solid var(--border)",
-                        background: "var(--surface)",
-                        color: copied ? "var(--green)" : "var(--muted)",
-                        cursor: "pointer",
-                        fontSize: 11,
-                        fontWeight: 600,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 5,
-                        transition: "all .2s",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Ic
-                        d={
-                          copied
-                            ? "M5 13l4 4L19 7"
-                            : "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                        }
-                        size={12}
-                      />
-                      {copied ? "Copied!" : "Copy"}
-                    </button>
-                  </div>
-                );
-              })()}
-
-              {/* Action buttons */}
-              <div className="action-row" style={{ marginBottom: 18 }}>
-                <button
-                  className="action-btn"
-                  onClick={() => setShowEmailModal(true)}
-                  style={{
-                    color: "var(--accent)",
-                    borderColor: "rgba(91,141,238,.3)",
-                    background: "var(--accent-light)",
-                  }}
-                >
-                  <Ic
-                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                    size={14}
+                    className="jb-shimmer"
+                    style={{ width: 52, height: 52, borderRadius: 16 }}
                   />
-                  Send Email
-                </button>
-                {hasCV(selectedApp) ? (
-                  <button
-                    className="action-btn"
-                    onClick={() => setShowCVModal(true)}
-                    style={{
-                      color: "var(--violet)",
-                      borderColor: "rgba(139,92,246,.3)",
-                      background: "rgba(139,92,246,.08)",
-                    }}
-                  >
-                    <Ic
-                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                      size={14}
-                    />
-                    View Resume
-                  </button>
-                ) : (
-                  <button
-                    className="action-btn"
-                    disabled
-                    style={{
-                      color: "var(--muted)",
-                      borderColor: "var(--border)",
-                      background: "var(--surface2)",
-                      opacity: 0.55,
-                    }}
-                  >
-                    <Ic
-                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                      size={14}
-                    />
-                    No Resume
-                  </button>
-                )}
-              </div>
-
-              {/* Details */}
-              <div className="drawer-row">
-                <div className="drawer-label">Applied For</div>
-                <div className="drawer-val" style={{ fontWeight: 600 }}>
-                  {selectedApp.job?.title || "—"}
-                </div>
-              </div>
-              {selectedApp.phone && (
-                <div className="drawer-row">
-                  <div className="drawer-label">Phone</div>
-                  <div className="drawer-val">{selectedApp.phone}</div>
-                </div>
-              )}
-              {selectedApp.linkedin && (
-                <div className="drawer-row">
-                  <div className="drawer-label">LinkedIn</div>
-                  <a
-                    href={selectedApp.linkedin}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      color: "var(--accent)",
-                      fontSize: 13.5,
-                      textDecoration: "none",
-                      fontWeight: 500,
-                    }}
-                  >
-                    View Profile ↗
-                  </a>
-                </div>
-              )}
-              {selectedApp.coverLetter && (
-                <div className="drawer-row">
-                  <div className="drawer-label">Cover Letter</div>
                   <div
-                    className="drawer-val"
-                    style={{
-                      fontSize: 13,
-                      lineHeight: 1.7,
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    {selectedApp.coverLetter}
-                  </div>
-                </div>
-              )}
-              <div className="drawer-row">
-                <div className="drawer-label">Applied On</div>
-                <div className="drawer-val">
-                  {new Date(selectedApp.createdAt).toLocaleDateString("en-IN", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </div>
-              </div>
-
-              {/* Admin note */}
-              <div className="drawer-section">Admin Notes</div>
-              <textarea
-                className="finput"
-                placeholder="Add internal notes about this candidate…"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                style={{ minHeight: 80, fontSize: 13, marginBottom: 8 }}
-              />
-              <button
-                className="btn-primary"
-                onClick={saveNote}
-                disabled={savingNote}
-                style={{
-                  width: "100%",
-                  justifyContent: "center",
-                  padding: "10px",
-                }}
-              >
-                {savingNote ? (
-                  <>
-                    <span className="spinner" />
-                    Saving…
-                  </>
-                ) : (
-                  "Save Note"
-                )}
-              </button>
-
-              {/* Status update */}
-              <div className="drawer-section">Update Status</div>
-              <div className="status-grid">
-                {APP_STATUSES.map((s) => {
-                  const meta = APP_STATUS_META[s];
-                  const isActive = selectedApp.status === s;
-                  return (
-                    <button
-                      key={s}
-                      className={cls("status-opt", isActive && "active")}
-                      onClick={() => updateAppStatus(selectedApp._id, s)}
-                      disabled={updatingStatus}
-                      style={
-                        isActive
-                          ? {
-                              background: meta.bg,
-                              borderColor: meta.border,
-                              color: meta.color,
-                              boxShadow: `0 2px 8px ${meta.border}`,
-                            }
-                          : {}
-                      }
-                    >
-                      {meta.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={{ marginTop: 16 }}>
-                <button
-                  className="del-app-btn"
-                  style={{ width: "100%" }}
-                  onClick={() => setDeleteAppConfirm(selectedApp._id)}
-                >
-                  <Ic
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    size={13}
+                    className="jb-shimmer"
+                    style={{ height: 14, width: "65%" }}
                   />
-                  Delete Application
-                </button>
-              </div>
+                  <div
+                    className="jb-shimmer"
+                    style={{ height: 12, width: "45%" }}
+                  />
+                  <div
+                    className="jb-shimmer"
+                    style={{ height: 38, marginTop: 8 }}
+                  />
+                </div>
+              ))}
             </div>
-          </div>
+          ) : visibleApps.length === 0 ? (
+            <div className="jb-empty">
+              <div className="jb-empty-icon">
+                <InboxIcon />
+              </div>
+              <h3>
+                {apps.length === 0
+                  ? "No applications yet"
+                  : "No applications found"}
+              </h3>
+              <p>
+                {apps.length === 0
+                  ? "Applications from your careers page will appear here."
+                  : "Try a different search, job or status."}
+              </p>
+              {apps.length > 0 && appFilterActive && (
+                <button
+                  className="jb-btn jb-btn-ghost"
+                  onClick={clearAppFilters}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <section className="jb-grid">
+              {visibleApps.map((a, i) => (
+                <AppCard
+                  key={a._id}
+                  app={a}
+                  index={i}
+                  selected={appDrawerOpen && selectedApp?._id === a._id}
+                  onClick={() => openApp(a)}
+                />
+              ))}
+            </section>
+          )}
         </>
       )}
 
+      <JobDrawer
+        open={panelOpen}
+        editId={editId}
+        form={form}
+        setForm={setForm}
+        errors={formErrors}
+        saving={saving}
+        onSubmit={handleSubmit}
+        onClose={closePanel}
+      />
+
+      <AppDrawer
+        app={selectedApp}
+        open={appDrawerOpen}
+        onClose={closeApp}
+        note={note}
+        setNote={setNote}
+        savingNote={savingNote}
+        onSaveNote={saveNote}
+        updatingStatus={updatingStatus}
+        onStatus={updateAppStatus}
+        onEmail={() => setShowEmailModal(true)}
+        onResume={() => setShowCVModal(true)}
+        onDelete={setDeleteAppConfirm}
+      />
+
       {deleteConfirm && (
-        <div className="modal-backdrop" onClick={() => setDeleteConfirm(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Delete Job Posting?</h3>
-            <p>
-              This action cannot be undone. All associated data will be
-              permanently removed.
-            </p>
-            <div className="modal-actions">
-              <button
-                className="btn-outline"
-                onClick={() => setDeleteConfirm(null)}
-              >
-                Cancel
-              </button>
-              <button className="btn-confirm-del" onClick={confirmDelete}>
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Delete job posting"
+          message="Are you sure you want to delete this job? It will be removed from the careers page along with its data."
+          confirmLabel="Yes, delete"
+          loading={deletingJob}
+          onConfirm={confirmDelete}
+          onClose={() => setDeleteConfirm(null)}
+        />
       )}
-
-      {/* Delete application modal */}
       {deleteAppConfirm && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setDeleteAppConfirm(null)}
-        >
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Delete Application?</h3>
-            <p>
-              This will permanently remove the candidate's application and all
-              associated data.
-            </p>
-            <div className="modal-actions">
-              <button
-                className="btn-outline"
-                onClick={() => setDeleteAppConfirm(null)}
-              >
-                Cancel
-              </button>
-              <button className="btn-confirm-del" onClick={deleteApp}>
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Delete application"
+          message="This will permanently remove the candidate’s application and all associated data."
+          confirmLabel="Yes, delete"
+          loading={deletingApp}
+          onConfirm={deleteApp}
+          onClose={() => setDeleteAppConfirm(null)}
+        />
       )}
 
-      {/* Email modal */}
       {showEmailModal && selectedApp && (
         <EmailModal
           app={selectedApp}
           onClose={() => setShowEmailModal(false)}
         />
       )}
-
-      {/* CV Preview modal */}
       {showCVModal && selectedApp && (
-        <CVPreviewModal
+        <CVPanel
           appId={selectedApp._id}
           filename={selectedApp.cv?.filename}
           token={token}
           onClose={() => setShowCVModal(false)}
+          onError={(m) => showToast(m, "error")}
         />
       )}
-
-      {/* Toast */}
-      {toast && (
-        <div className={cls("toast", toast.type)}>
-          <span className="toast-dot" />
-          {toast.msg}
-        </div>
-      )}
-    </>
+    </div>
   );
 }
+
+/* ───────────── Styles ───────────── */
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html, body, #root { min-height: 100%; }
+
+.jb-page, .jb-page *, .jb-overlay, .jb-overlay *, .jb-drawer, .jb-drawer * {
+  font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important;
+  box-sizing: border-box;
+}
+.jb-page, .jb-overlay, .jb-drawer {
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --line: #E3E6EE; --line-2: #EEF0F5;
+  --brand: #4F46E5; --brand-dark: #4338CA; --brand-tint: #EEF0FF;
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --chip: #F1F5F9; --hover: #F8FAFC;
+  --solid: #0F172A; --on-solid: #FFFFFF;
+  --modal-foot: #FCFCFE;
+}
+.jb-page {
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; height: auto; flex: 0 0 auto; width: 100%;
+  background: var(--bg);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 72px; color: var(--ink); position: relative;
+  word-spacing: 0.04em;
+}
+
+/* Header (sticky) */
+.jb-header {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px;
+  padding: 20px var(--pad-x) 16px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.jb-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 0; line-height: 1.2; color: var(--ink); }
+.jb-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+.jb-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+/* Main tabs (segmented) */
+.jb-maintabs { display: inline-flex; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 20px; }
+.jb-maintabs button { display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-3); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+.jb-maintabs button span { font-size: 11.5px; font-weight: 700; background: var(--chip); color: var(--ink-2); border-radius: 999px; padding: 1px 8px; }
+.jb-maintabs button:hover:not(.on) { background: var(--hover); color: var(--ink); }
+.jb-maintabs button.on { background: var(--solid); color: var(--on-solid); }
+.jb-maintabs button.on span { background: rgba(127,127,127,.28); color: var(--on-solid); }
+
+/* Buttons */
+.jb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 16px; height: 40px; white-space: nowrap; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
+.jb-btn:focus-visible, .jb-close:focus-visible, .jb-maintabs button:focus-visible, .jb-chips button:focus-visible, .jb-kebab:focus-visible, .jb-stat:focus-visible, .jb-card-add:focus-visible, .jb-app:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.jb-btn:disabled { opacity: .55; cursor: not-allowed; }
+.jb-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
+.jb-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
+.jb-btn-primary:active:not(:disabled) { transform: scale(.98); }
+.jb-add { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; }
+.jb-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+.jb-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.jb-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
+.jb-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
+.jb-btn-danger { background: rgba(239,68,68,.1); color: #EF4444; }
+.jb-btn-danger:hover { background: #EF4444; color: #fff; }
+.jb-sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.jb-grow { flex: 1; }
+.jb-square { width: 46px; padding: 0; flex-shrink: 0; }
+.jb-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.jb-link:hover { text-decoration: underline; }
+.jb-muted { color: var(--ink-3); font-style: italic; }
+
+/* Stats (compact, clickable filters) */
+.jb-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
+.jb-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.jb-stat:hover { border-color: var(--ink-3); }
+.jb-stat.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.jb-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.jb-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.jb-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.jb-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
+.tone-neutral { --c: var(--ink-2); } .tone-green { --c: #16A34A; } .tone-amber { --c: #D97706; } .tone-red { --c: #DC2626; } .tone-sky { --c: #0284C7; }
+.jb-stat.is-zero .jb-stat-ic, .jb-stat.is-zero .jb-stat-val { color: var(--ink-3); }
+
+/* Toolbar */
+.jb-toolbar { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.jb-toolbar-row { display: flex; gap: 12px; align-items: stretch; }
+.jb-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 16px; height: 52px; color: var(--ink-3); transition: border-color .2s, box-shadow .2s, color .2s; }
+.jb-search:focus-within { border-color: var(--ink-2); color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.jb-search svg { flex-shrink: 0; }
+.jb-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14.5px; font-weight: 500; color: var(--ink); height: 100%; }
+.jb-search input::placeholder { color: var(--ink-3); font-weight: 500; }
+.jb-clear { border: 0; background: var(--chip); color: var(--ink-2); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.jb-clear:hover { background: var(--line); }
+
+.jb-sort { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 38px 0 16px; height: 52px; color: var(--ink-3); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s; max-width: 340px; }
+.jb-sort:hover, .jb-sort:focus-within { border-color: var(--ink-3); }
+.jb-sort select { appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; height: 100%; cursor: pointer; padding-right: 4px; min-width: 120px; max-width: 220px; text-overflow: ellipsis; }
+.jb-sort select option { color: var(--ink); background: var(--card); }
+.jb-sort svg { position: absolute; right: 16px; pointer-events: none; color: var(--ink-2); }
+
+.jb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.jb-chips button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; height: 38px; padding: 0 8px 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, border-color .2s, opacity .2s; }
+.jb-chips button:hover:not(.on):not(:disabled) { border-color: var(--ink-3); color: var(--ink); }
+.jb-chips button.on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.jb-chip-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--chip); color: var(--ink-2); font-size: 11.5px; font-weight: 700; }
+.jb-chips button.on .jb-chip-n { background: rgba(127,127,127,.28); color: var(--on-solid); }
+
+.jb-count { font-size: 13px; color: var(--ink-3); font-weight: 500; margin: 0 0 16px; }
+.jb-count strong { color: var(--ink-2); }
+
+/* Grid + cards (fixed card width) */
+.jb-grid { display: grid; grid-template-columns: repeat(auto-fill, 320px); justify-content: start; gap: 20px; align-items: stretch; }
+.jb-card, .jb-app { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, opacity .2s, background .2s; animation: jbRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.jb-card:hover, .jb-app:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
+.jb-card:has(.jb-menu) { z-index: 6; }
+.jb-card.is-off .jb-card-body { opacity: .65; }
+.jb-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.jb-head-right { display: flex; align-items: center; gap: 6px; margin-right: -6px; }
+.jb-card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; transition: opacity .2s; }
+.jb-job-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.005em; color: var(--ink); line-height: 1.3; }
+.jb-desc { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Status (dot + text) */
+.jb-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.st-on { color: #15803D; } .st-off { color: #B91C1C; }
+.jb-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+/* Type badge */
+.jb-dept { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--ink-2); white-space: nowrap; }
+.dp-violet { background: #EDE9FE; color: #6D28D9; }
+.dp-blue { background: #DBEAFE; color: #1D4ED8; }
+.dp-green { background: #D1FAE5; color: #047857; }
+.dp-amber { background: #FEF3C7; color: #B45309; }
+
+/* Meta */
+.jb-meta { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.jb-meta-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; min-width: 0; }
+.jb-meta-item svg { color: var(--ink-3); flex-shrink: 0; }
+.jb-meta-item strong { color: var(--ink); font-weight: 700; }
+.jb-meta-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-meta-grid { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+
+/* "⋯" menu */
+.jb-menu-wrap { position: relative; }
+.jb-kebab { width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; opacity: .75; transition: background .15s, color .15s, opacity .15s; }
+.jb-card:hover .jb-kebab, .jb-kebab[aria-expanded="true"], .jb-kebab:focus-visible { opacity: 1; }
+.jb-kebab:hover, .jb-kebab[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
+.jb-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 170px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.35); z-index: 40; animation: jbFade .12s ease both; }
+.jb-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; background: transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+.jb-menu button:hover { background: var(--soft); color: var(--ink); }
+.jb-menu button.danger { color: #EF4444; }
+.jb-menu button.danger:hover { background: rgba(239,68,68,.1); color: #EF4444; }
+.jb-menu-sep { height: 1px; background: var(--line-2); margin: 4px 2px; }
+
+/* "+ Post a new job" placeholder */
+.jb-card-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; padding: 24px; background: transparent; border: 1.5px dashed var(--line); border-radius: 20px; color: var(--ink-2); cursor: pointer; text-align: center; transition: border-color .2s, background .2s, color .2s; animation: jbRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.jb-card-add:hover { border-color: var(--ink-3); background: var(--card); color: var(--ink); }
+.jb-card-add strong { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.jb-card-add > span:last-child { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+.jb-card-add-ic { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; margin-bottom: 6px; }
+
+/* Application card */
+.jb-avatar { border-radius: 16px; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; color: var(--av); background: color-mix(in srgb, var(--av) 14%, var(--card)); box-shadow: 0 0 0 1px var(--line); }
+.jb-app { cursor: pointer; gap: 14px; overflow: hidden; }
+.jb-app.is-new::before { content: ""; position: absolute; left: 0; top: 20px; bottom: 20px; width: 3px; border-radius: 0 4px 4px 0; background: var(--ink); }
+.jb-app.is-selected { background: var(--hover); border-color: var(--ink-2); }
+.jb-app-head { display: flex; align-items: flex-start; gap: 12px; }
+.jb-app-id { flex: 1; min-width: 0; padding-top: 4px; }
+.jb-app-id h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-app.is-new .jb-app-id h3 { font-weight: 700; }
+.jb-app-id p { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-time { font-size: 12.5px; color: var(--ink-3); font-weight: 500; white-space: nowrap; padding-top: 4px; }
+.jb-app-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.jb-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
+.a-new { background: #E0E7FF; color: #4338CA; }
+.a-reviewing { background: #FEF3C7; color: #B45309; }
+.a-shortlisted { background: #DCFCE7; color: #15803D; }
+.a-rejected { background: #FEE2E2; color: #B91C1C; }
+
+/* States */
+.jb-skel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.jb-shimmer { background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%); background-size: 200% 100%; animation: jbShimmer 1.4s infinite; border-radius: 10px; }
+.jb-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 20px; background: var(--card); border: 1px dashed var(--line); border-radius: 22px; }
+.jb-empty-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 16px; }
+.jb-empty h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.jb-empty p { margin: 0 0 20px; font-size: 14px; color: var(--ink-2); max-width: 340px; line-height: 1.6; }
+.jb-spinner { width: 30px; height: 30px; border: 3px solid var(--line); border-top-color: var(--ink-2); border-radius: 50%; animation: jbSpin .8s linear infinite; }
+
+/* Toast */
+.jb-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 10px; background: #0F172A; color: #fff; font-size: 13.5px; font-weight: 600; padding: 12px 18px; border-radius: 14px; box-shadow: 0 16px 40px -10px rgba(15,23,42,.45); max-width: calc(100vw - 32px); animation: jbToast .35s cubic-bezier(.2,.7,.2,1) both; }
+.jb-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+.jb-toast.error .jb-toast-dot { background: #F87171; }
+
+/* Shared form bits */
+.jb-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.jb-field label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.jb-req { color: #EF4444; }
+.jb-hint { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.jb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.jb-input { width: 100%; height: 46px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s, box-shadow .2s, background .2s; }
+.jb-input:focus { background: var(--card); border-color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.jb-input.has-error { border-color: #EF4444; }
+.jb-input::placeholder { color: var(--ink-3); }
+.jb-textarea { height: auto; min-height: 80px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+.jb-select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 40px; cursor: pointer; }
+.jb-select option { color: var(--ink); background: var(--card); }
+.jb-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
+.jb-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.jb-pills button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--hover); color: var(--ink-3); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.jb-pills button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink-2); }
+.jb-pills button.on { border-color: currentColor; }
+.jb-pills button.on.p-on { background: #DCFCE7; color: #15803D; }
+.jb-pills button.on.p-off { background: #FEE2E2; color: #B91C1C; }
+
+/* Centered modals */
+.jb-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: jbFade .2s ease both; }
+.jb-overlay-top { z-index: 1100; }
+.jb-modal { background: var(--card); width: 100%; max-width: 440px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: jbPop .3s cubic-bezier(.2,.7,.2,1) both; max-height: calc(100vh - 32px); display: flex; flex-direction: column; color: var(--ink); border: 1px solid var(--line); }
+.jb-modal-sm { max-width: 420px; }
+.jb-modal-lg { max-width: 600px; }
+.jb-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
+.jb-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.jb-modal-head p { margin: 0; font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.jb-danger-text { color: #EF4444; }
+.jb-modal-body { padding: 4px 26px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.jb-confirm { margin: 0; font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
+.jb-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
+.jb-modal-foot .jb-btn { height: 44px; padding: 0 22px; }
+.jb-close { border: 0; background: var(--chip); color: var(--ink-2); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.jb-close:hover { background: var(--line); }
+.jb-to { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 14px; background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; font-size: 14px; }
+.jb-to strong { color: var(--ink); font-weight: 700; }
+.jb-to span { color: var(--ink-2); font-weight: 500; word-break: break-all; }
+.jb-tpls { display: flex; flex-wrap: wrap; gap: 8px; }
+.jb-tpls button { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.jb-tpls button:hover { border-color: var(--ink-3); color: var(--ink); background: var(--hover); }
+
+/* Drawers */
+.jb-scrim { position: fixed; inset: 0; z-index: 998; background: rgba(15,23,42,.45); backdrop-filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.jb-scrim.open { opacity: 1; pointer-events: auto; }
+.jb-drawer { position: fixed; top: 0; right: 0; height: 100%; z-index: 999; width: min(540px, 100vw); background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s linear .38s; box-shadow: -24px 0 60px -20px rgba(15,23,42,.25); color: var(--ink); }
+.jb-drawer.open { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.jb-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 26px 18px; border-bottom: 1px solid var(--line-2); flex-shrink: 0; }
+.jb-drawer-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.jb-drawer-head p { margin: 0; font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.jb-app-drawer-head { align-items: center; gap: 14px; background: var(--hover); }
+.jb-drawer-id { flex: 1; min-width: 0; }
+.jb-drawer-id h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; }
+.jb-drawer-id p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 10px; }
+.jb-drawer-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.jb-drawer-body { flex: 1; overflow-y: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; }
+.jb-drawer-foot { display: flex; gap: 10px; padding: 16px 26px 20px; border-top: 1px solid var(--line-2); background: var(--modal-foot); flex-shrink: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.jb-drawer-foot .jb-btn { height: 46px; flex: 1; }
+.jb-drawer-foot .jb-square { flex: none; }
+
+.jb-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jb-span2 { grid-column: 1 / -1; }
+.jb-action-row .jb-btn { height: 44px; }
+.jb-sec { margin: 6px 0 -6px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.jb-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.jb-info > div { background: var(--hover); border: 1px solid var(--line-2); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.jb-info > .full { grid-column: 1 / -1; }
+.jb-info span { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 6px; }
+.jb-info p { margin: 0; font-size: 14.5px; font-weight: 600; word-break: break-word; }
+.jb-info a { font-size: 14.5px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.jb-info a:hover { text-decoration: underline; }
+.jb-letter { background: var(--hover); border: 1px solid var(--line-2); border-radius: 16px; padding: 16px 18px; font-size: 14px; line-height: 1.75; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+.jb-status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jb-status-grid button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--hover); color: var(--ink-3); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.jb-status-grid button:hover:not(.on):not(:disabled) { border-color: var(--ink-3); color: var(--ink-2); }
+.jb-status-grid button:disabled { cursor: not-allowed; opacity: .7; }
+.jb-status-grid button.on { border-color: currentColor; }
+.jb-status-grid button.on.a-new { background: #E0E7FF; color: #4338CA; }
+.jb-status-grid button.on.a-reviewing { background: #FEF3C7; color: #B45309; }
+.jb-status-grid button.on.a-shortlisted { background: #DCFCE7; color: #15803D; }
+.jb-status-grid button.on.a-rejected { background: #FEE2E2; color: #B91C1C; }
+.jb-note-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: -6px; }
+.jb-note-view { background: var(--hover); border: 1px solid var(--line-2); border-radius: 14px; padding: 14px 16px; min-height: 54px; font-size: 14px; line-height: 1.7; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+.jb-note-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: -6px; }
+
+/* Resume panel */
+.jb-overlay-right { justify-content: flex-end; padding: 0; align-items: stretch; }
+.jb-cv { background: var(--card); width: min(820px, 100vw); height: 100vh; display: flex; flex-direction: column; box-shadow: -24px 0 60px -20px rgba(15,23,42,.35); border-left: 1px solid var(--line); color: var(--ink); animation: jbSlideIn .35s cubic-bezier(.32,.72,0,1) both; }
+.jb-cv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line-2); flex-shrink: 0; }
+.jb-cv-title { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.jb-cv-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-cv-title svg { color: var(--ink-2); flex-shrink: 0; }
+.jb-cv-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.jb-cv-body { flex: 1; min-height: 0; background: var(--soft); display: flex; }
+.jb-cv-body iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+.jb-cv-msg { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 40px 20px; color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.jb-cv-msg.err { color: #B91C1C; }
+
+/* Dark mode: darker page, lighter cards with a 1px border; purple only on primary actions */
+:root[data-theme="dark"] .jb-page,
+:root[data-theme="dark"] .jb-overlay,
+:root[data-theme="dark"] .jb-drawer {
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373;
+  --line: #2C2C2C; --line-2: #242424;
+  --brand: #818CF8; --brand-dark: #6366F1; --brand-tint: rgba(129,140,248,.16);
+  --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
+  --solid: #F2F2F2; --on-solid: #0A0A0A;
+  --modal-foot: #111111;
+}
+:root[data-theme="dark"] .jb-btn-primary { background: #6366F1; }
+:root[data-theme="dark"] .jb-btn-primary:hover:not(:disabled) { background: #5558E6; }
+:root[data-theme="dark"] .jb-toast { background: #262626; }
+:root[data-theme="dark"] .jb-overlay, :root[data-theme="dark"] .jb-scrim { background: rgba(0,0,0,.65); }
+:root[data-theme="dark"] .jb-card:hover, :root[data-theme="dark"] .jb-app:hover { box-shadow: 0 16px 32px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .jb-menu { box-shadow: 0 18px 40px -12px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .tone-green { --c: #4ADE80; }
+:root[data-theme="dark"] .tone-amber { --c: #FBBF24; }
+:root[data-theme="dark"] .tone-red { --c: #F87171; }
+:root[data-theme="dark"] .tone-sky { --c: #7DD3FC; }
+:root[data-theme="dark"] .st-on { color: #4ADE80; }
+:root[data-theme="dark"] .st-off { color: #F87171; }
+:root[data-theme="dark"] .dp-violet { background: rgba(139,92,246,.18); color: #C4B5FD; }
+:root[data-theme="dark"] .dp-blue { background: rgba(59,130,246,.18); color: #93C5FD; }
+:root[data-theme="dark"] .dp-green { background: rgba(16,185,129,.16); color: #6EE7B7; }
+:root[data-theme="dark"] .dp-amber { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .a-new { background: rgba(129,140,248,.18); color: #A5B4FC; }
+:root[data-theme="dark"] .a-reviewing { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .a-shortlisted { background: rgba(34,197,94,.14); color: #4ADE80; }
+:root[data-theme="dark"] .a-rejected { background: rgba(239,68,68,.16); color: #F87171; }
+:root[data-theme="dark"] .jb-pills button.on.p-on { background: rgba(34,197,94,.14); color: #4ADE80; }
+:root[data-theme="dark"] .jb-pills button.on.p-off { background: rgba(239,68,68,.16); color: #F87171; }
+:root[data-theme="dark"] .jb-status-grid button.on.a-new { background: rgba(129,140,248,.18); color: #A5B4FC; }
+:root[data-theme="dark"] .jb-status-grid button.on.a-reviewing { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .jb-status-grid button.on.a-shortlisted { background: rgba(34,197,94,.14); color: #4ADE80; }
+:root[data-theme="dark"] .jb-status-grid button.on.a-rejected { background: rgba(239,68,68,.16); color: #F87171; }
+:root[data-theme="dark"] .jb-btn-danger { background: rgba(239,68,68,.12); }
+:root[data-theme="dark"] .jb-sort select option, :root[data-theme="dark"] .jb-select option { background: #151515; color: #F2F2F2; }
+
+/* Animations */
+@keyframes jbRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes jbFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes jbPop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes jbSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes jbSlideIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes jbToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes jbShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes jbSpin { to { transform: rotate(360deg); } }
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .jb-page { --pad-x: 24px; --pad-t: 28px; }
+}
+@media (max-width: 640px) {
+  .jb-page { --pad-x: 14px; --pad-t: 16px; }
+  .jb-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
+  .jb-title { font-size: 21px; }
+  .jb-subtitle { display: none; }
+  .jb-add { height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+  .jb-maintabs { display: flex; width: 100%; margin-bottom: 16px; }
+  .jb-maintabs button { flex: 1; justify-content: center; padding: 0 8px; gap: 7px; }
+  .jb-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+  .jb-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; }
+  .jb-stat-ic { display: none; }
+  .jb-stat-label { font-size: 11.5px; }
+  .jb-stat-val { font-size: 20px; }
+  .jb-toolbar-row { flex-wrap: wrap; }
+  .jb-search { height: 48px; border-radius: 14px; flex-basis: 100%; }
+  .jb-sort { width: 100%; max-width: none; height: 46px; border-radius: 14px; }
+  .jb-sort select { flex: 1; max-width: none; }
+  .jb-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad-x) * -1); padding: 2px var(--pad-x) 6px; scrollbar-width: none; }
+  .jb-chips::-webkit-scrollbar { display: none; }
+  .jb-grid { grid-template-columns: 1fr; gap: 14px; }
+  .jb-card, .jb-app { padding: 18px; border-radius: 18px; }
+  .jb-overlay { align-items: flex-end; padding: 0; }
+  .jb-overlay-right { align-items: stretch; }
+  .jb-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: jbSheet; }
+  .jb-modal-head, .jb-modal-body, .jb-modal-foot { padding-left: 20px; padding-right: 20px; }
+  .jb-modal-foot .jb-btn { flex: 1; }
+  .jb-drawer { width: 100vw; }
+  .jb-drawer-head, .jb-drawer-body, .jb-drawer-foot { padding-left: 18px; padding-right: 18px; }
+  .jb-two, .jb-info { grid-template-columns: 1fr; }
+  .jb-cv-head { padding: 12px 14px; }
+}
+@media (max-width: 380px) {
+  .jb-stat-val { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-page *, .jb-overlay *, .jb-drawer *, .jb-scrim { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+`;

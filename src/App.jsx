@@ -22,6 +22,7 @@ import Analytics from "./pages/Analytics";
 import Contacts from "./pages/Contacts";
 import AboutAdmin from "./pages/AboutAdmin";
 import Expertise from "./pages/Expertise";
+import Gallery from "./pages/Gallery";
 
 const PAGE_ROUTES = {
   dashboard: "/dashboard",
@@ -39,6 +40,7 @@ const PAGE_ROUTES = {
   contacts: "/contacts",
   aboutadmin: "/aboutadmin",
   expertise: "/expertise",
+  gallery: "/gallery",
 };
 
 function ProtectedLayout() {
@@ -54,9 +56,9 @@ function ProtectedLayout() {
           alignItems: "center",
           justifyContent: "center",
           height: "100vh",
-          background: "#080f1e",
-          color: "#38bdf8",
-          fontFamily: "'DM Sans', sans-serif",
+          background: "var(--bg)",
+          color: "var(--accent)",
+          fontFamily: "'Plus Jakarta Sans', sans-serif",
           fontSize: 14,
         }}
       >
@@ -82,7 +84,8 @@ function ProtectedLayout() {
         display: "flex",
         height: "100vh",
         overflow: "auto",
-        background: "#ffffff",
+        background: "var(--bg)",
+        color: "var(--text)",
       }}
     >
       <Sidebar activePage={activePage} setActivePage={handleNavigate} />
@@ -93,6 +96,7 @@ function ProtectedLayout() {
           display: "flex",
           flexDirection: "column",
           overflow: "auto",
+          background: "var(--bg)",
         }}
       >
         <style>{`
@@ -126,6 +130,7 @@ export default function App() {
           <Route path="/locations" element={<Locations />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/expertise" element={<Expertise />} />
+          <Route path="/gallery" element={<Gallery />} />
           <Route path="/reports" element={<ComingSoon title="Reports" />} />
           <Route
             path="/appointments"
@@ -148,10 +153,10 @@ function ComingSoon({ title }) {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        height: "100%", // ← was 100vh, now fills the flex column correctly
+        height: "100%",
         gap: 12,
-        fontFamily: "'DM Sans', sans-serif",
-        background: "#0b1220",
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        background: "var(--bg)",
       }}
     >
       <div
@@ -159,7 +164,8 @@ function ComingSoon({ title }) {
           width: 48,
           height: 48,
           borderRadius: 12,
-          border: "1px solid rgba(56,189,248,0.15)",
+          border: "1px solid var(--border)",
+          background: "var(--surface)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -168,14 +174,14 @@ function ComingSoon({ title }) {
         <svg
           viewBox="0 0 24 24"
           fill="none"
-          stroke="#38bdf8"
+          stroke="var(--accent)"
           strokeWidth="1.5"
           style={{ width: 24, height: 24 }}
         >
           <path d="M12 6v6l4 2M12 2a10 10 0 100 20A10 10 0 0012 2z" />
         </svg>
       </div>
-      <div style={{ fontSize: 15, fontWeight: 500, color: "#64748b" }}>
+      <div style={{ fontSize: 15, fontWeight: 500, color: "var(--text-3)" }}>
         {title} — coming soon
       </div>
     </div>

@@ -1,90 +1,16 @@
-import { useState, useEffect } from "react";
+// src/admin/Trials.jsx — Admin panel (Plus Jakarta Sans, light + dark) — same design as ContactAdmin.jsx
+import { useState, useEffect, useMemo, useRef } from "react";
 
-/* ─── THEME ── light clinical ─── */
-const T = {
-  pageBg: "#f3f0fb",
-  cardBg: "#ffffff",
-  cardBg2: "#f9f7ff",
-  accent: "#5b4ff5",
-  accent2: "#8b5cf6",
-  accentSoft: "rgba(91,79,245,0.08)",
-  accentSoft2: "rgba(91,79,245,0.15)",
-  green: "#10b981",
-  greenSoft: "rgba(16,185,129,0.10)",
-  amber: "#f59e0b",
-  amberSoft: "rgba(245,158,11,0.10)",
-  rose: "#f43f5e",
-  roseSoft: "rgba(244,63,94,0.10)",
-  sky: "#0ea5e9",
-  purple: "#8b5cf6",
-  purpleSoft: "rgba(139,92,246,0.10)",
-  text1: "#111827",
-  text2: "#6b7280",
-  text3: "#9ca3af",
-  border: "rgba(0,0,0,0.07)",
-  border2: "rgba(91,79,245,0.18)",
-  shadow: "0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(91,79,245,0.06)",
-  shadowHover: "0 4px 12px rgba(0,0,0,0.08), 0 8px 32px rgba(91,79,245,0.12)",
-};
+/* ───────────── Config ───────────── */
+const PHASES = ["Phase I", "Phase II", "Phase III", "Phase IV"];
+const STATUSES = ["Pending", "Recruiting", "Active", "Completed", "Suspended"];
 
-const PHASE_META = {
-  "Phase I": {
-    color: "#f59e0b",
-    bg: "rgba(245,158,11,0.10)",
-    border: "rgba(245,158,11,0.22)",
-    topBar: "#f59e0b",
-  },
-  "Phase II": {
-    color: "#0ea5e9",
-    bg: "rgba(14,165,233,0.10)",
-    border: "rgba(14,165,233,0.22)",
-    topBar: "#0ea5e9",
-  },
-  "Phase III": {
-    color: "#8b5cf6",
-    bg: "rgba(139,92,246,0.10)",
-    border: "rgba(139,92,246,0.22)",
-    topBar: "#8b5cf6",
-  },
-  "Phase IV": {
-    color: "#10b981",
-    bg: "rgba(16,185,129,0.10)",
-    border: "rgba(16,185,129,0.22)",
-    topBar: "#10b981",
-  },
-};
-
-const STATUS_META = {
-  Active: {
-    color: "#10b981",
-    bg: "rgba(16,185,129,0.10)",
-    border: "rgba(16,185,129,0.25)",
-    dot: "#10b981",
-  },
-  Recruiting: {
-    color: "#0ea5e9",
-    bg: "rgba(14,165,233,0.10)",
-    border: "rgba(14,165,233,0.25)",
-    dot: "#0ea5e9",
-  },
-  Completed: {
-    color: "#6b7280",
-    bg: "rgba(107,127,163,0.10)",
-    border: "rgba(107,127,163,0.22)",
-    dot: "#9ca3af",
-  },
-  Pending: {
-    color: "#f59e0b",
-    bg: "rgba(245,158,11,0.10)",
-    border: "rgba(245,158,11,0.25)",
-    dot: "#f59e0b",
-  },
-  Suspended: {
-    color: "#f43f5e",
-    bg: "rgba(244,63,94,0.10)",
-    border: "rgba(244,63,94,0.25)",
-    dot: "#f43f5e",
-  },
+const STATUS_CLASS = {
+  Active: "st-green",
+  Recruiting: "st-blue",
+  Pending: "st-amber",
+  Completed: "st-slate",
+  Suspended: "st-red",
 };
 
 const INITIAL_TRIALS = [
@@ -205,6 +131,7 @@ const EMPTY_FORM = {
   status: "Pending",
   indication: "",
   sponsor: "",
+  patients: "",
   target: "",
   lead: "",
   startDate: "",
@@ -214,1684 +141,974 @@ const EMPTY_FORM = {
   description: "",
 };
 
-/* ─── tiny anim hook ─── */
-function useFadeIn(delay = 0) {
-  const [visible, setVisible] = useState(false);
+const FILTERS = ["All", "Active", "Recruiting", "Pending", "Completed"];
+
+const slug = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+
+/* ───────────── Icons ───────────── */
+const Icon = ({ size = 16, stroke = 1.7, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={stroke}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+const SearchIcon = () => (
+  <Icon size={18}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Icon>
+);
+const CloseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+const PlusIcon = () => (
+  <Icon size={18} stroke={2.2}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+const EditIcon = () => (
+  <Icon size={15}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Icon>
+);
+const TrashIcon = () => (
+  <Icon size={15}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </Icon>
+);
+const FlaskIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 001.3 2.2h12.4a1.5 1.5 0 001.3-2.2L14 9V3" />
+    <path d="M7.5 15h9" />
+  </Icon>
+);
+const UsersIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+  </Icon>
+);
+const CheckCircleIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12.5l2.7 2.7L16 9.8" />
+  </Icon>
+);
+const PinIcon = ({ size = 14 }) => (
+  <Icon size={size}>
+    <path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </Icon>
+);
+const CalendarIcon = () => (
+  <Icon size={14}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Icon>
+);
+const UserIcon = () => (
+  <Icon size={14}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21v-1a6 6 0 0112 0v1" />
+  </Icon>
+);
+const BuildingIcon = ({ size = 14 }) => (
+  <Icon size={size}>
+    <path d="M4 21V5a2 2 0 012-2h8a2 2 0 012 2v16M16 9h2a2 2 0 012 2v10M3 21h18" />
+    <path d="M8 7h4M8 11h4M8 15h4" />
+  </Icon>
+);
+
+/* ───────────── Small parts ───────────── */
+const pct = (p, t) => (t > 0 ? Math.min(100, Math.round((p / t) * 100)) : 0);
+
+function Progress({ patients, target }) {
+  const value = pct(patients, target);
+  const tone = value >= 80 ? "p-green" : value >= 40 ? "p-brand" : "p-amber";
+  const [w, setW] = useState(0);
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), delay);
+    const t = setTimeout(() => setW(value), 120);
     return () => clearTimeout(t);
-  }, [delay]);
-  return {
-    opacity: visible ? 1 : 0,
-    transform: visible ? "translateY(0)" : "translateY(14px)",
-    transition: "opacity 0.4s ease, transform 0.4s ease",
-  };
-}
-
-/* ─── BADGES ─── */
-function PhaseBadge({ label }) {
-  const m = PHASE_META[label] || {};
+  }, [value]);
   return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 600,
-        padding: "3px 10px",
-        borderRadius: 20,
-        background: m.bg,
-        color: m.color,
-        border: `1px solid ${m.border}`,
-        letterSpacing: "0.03em",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {label}
-    </span>
-  );
-}
-
-function StatusBadge({ label }) {
-  const m = STATUS_META[label] || STATUS_META.Pending;
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 600,
-        padding: "4px 12px",
-        borderRadius: 20,
-        background: m.bg,
-        color: m.color,
-        border: `1px solid ${m.border}`,
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        whiteSpace: "nowrap",
-      }}
-    >
-      <span
-        style={{
-          width: 5,
-          height: 5,
-          borderRadius: "50%",
-          background: m.dot,
-          flexShrink: 0,
-        }}
-      />
-      {label}
-    </span>
-  );
-}
-
-/* ─── PROGRESS BAR (CSS-only animated) ─── */
-function EnrollmentBar({ patients, target, animKey }) {
-  const pct =
-    target > 0 ? Math.min(100, Math.round((patients / target) * 100)) : 0;
-  const color = pct >= 80 ? T.green : pct >= 40 ? T.accent : T.amber;
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const t = setTimeout(() => setWidth(pct), 120);
-    return () => clearTimeout(t);
-  }, [pct, animKey]);
-
-  return (
-    <div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          marginBottom: 5,
-        }}
-      >
-        <span style={{ fontSize: 11, color: T.text3, fontWeight: 500 }}>
-          Enrollment
-        </span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: T.text1 }}>
-          {patients}{" "}
-          <span style={{ color: T.text3, fontWeight: 400 }}>/ {target}</span>
-        </span>
+    <div className="tr-progress">
+      <div className="tr-progress-top">
+        <span>Enrollment</span>
+        <strong>
+          {patients} <small>/ {target}</small>
+        </strong>
       </div>
-      <div
-        style={{
-          height: 5,
-          background: "rgba(0,0,0,0.06)",
-          borderRadius: 99,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            height: "100%",
-            width: `${width}%`,
-            background: `linear-gradient(90deg,${color},${color}cc)`,
-            borderRadius: 99,
-            transition: "width 0.85s cubic-bezier(0.22,1,0.36,1)",
-          }}
-        />
+      <div className="tr-bar">
+        <div className={`tr-bar-fill ${tone}`} style={{ width: `${w}%` }} />
       </div>
-      <div
-        style={{
-          fontSize: 10,
-          color: T.text3,
-          marginTop: 3,
-          textAlign: "right",
-        }}
-      >
-        {pct}% enrolled
-      </div>
+      <span className="tr-progress-pct">{value}% enrolled</span>
     </div>
   );
 }
 
-/* ─── FORM FIELD ─── */
-function Field({ label, required, error, children }) {
+/* ───────────── Trial card ───────────── */
+function TrialCard({ trial, index, onEdit, onDelete }) {
+  const period =
+    trial.startDate && trial.endDate
+      ? `${trial.startDate} – ${trial.endDate}`
+      : trial.startDate || "";
   return (
-    <div style={{ marginBottom: 14 }}>
-      <label
-        style={{
-          display: "block",
-          fontSize: 11,
-          fontWeight: 600,
-          color: T.text2,
-          marginBottom: 6,
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-        }}
-      >
-        {label}
-        {required && <span style={{ color: T.rose, marginLeft: 3 }}>*</span>}
-      </label>
-      {children}
-      {error && (
-        <div style={{ fontSize: 10.5, color: T.rose, marginTop: 3 }}>
-          {error}
+    <article
+      className="tr-card"
+      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
+    >
+      <div className="tr-card-top">
+        <div className="tr-badges">
+          <span className="tr-id">{trial.trialId}</span>
+          <span className={`tr-pill ph-${slug(trial.phase)}`}>
+            <span className="tr-dot" />
+            {trial.phase}
+          </span>
         </div>
-      )}
-    </div>
-  );
-}
-
-const mkInput = (focused, hasError) => ({
-  width: "100%",
-  padding: "9px 12px",
-  background: "#f9fafb",
-  border: `1.5px solid ${hasError ? T.rose : focused ? T.accent : "rgba(0,0,0,0.12)"}`,
-  borderRadius: 9,
-  color: T.text1,
-  fontSize: 13,
-  fontFamily: "'Plus Jakarta Sans',sans-serif",
-  outline: "none",
-  boxSizing: "border-box",
-  transition: "all 0.2s",
-  boxShadow: focused ? `0 0 0 3px rgba(91,79,245,0.12)` : "none",
-});
-
-/* ─── SECTION DIVIDER ─── */
-function SectionDivider({ label }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        margin: "16px 0 14px",
-        userSelect: "none",
-      }}
-    >
-      <div style={{ flex: 1, height: 1, background: T.border }} />
-      <span
-        style={{
-          fontSize: 10,
-          fontWeight: 700,
-          color: T.text3,
-          letterSpacing: "0.12em",
-          textTransform: "uppercase",
-        }}
-      >
-        {label}
-      </span>
-      <div style={{ flex: 1, height: 1, background: T.border }} />
-    </div>
-  );
-}
-
-/* ─── MODAL (no framer-motion) ─── */
-function TrialModal({ open, onClose, onSave, editData }) {
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [errors, setErrors] = useState({});
-  const [focused, setFocused] = useState(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setForm(
-        editData
-          ? {
-              ...editData,
-              target: String(editData.target),
-              sites: String(editData.sites),
-            }
-          : EMPTY_FORM,
-      );
-      setErrors({});
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => setVisible(true)),
-      );
-    } else {
-      setVisible(false);
-    }
-  }, [open, editData]);
-
-  const set = (k, v) => {
-    setForm((f) => ({ ...f, [k]: v }));
-    if (errors[k]) setErrors((e) => ({ ...e, [k]: "" }));
-  };
-  const validate = () => {
-    const e = {};
-    if (!form.name.trim()) e.name = "Required";
-    if (!form.trialId.trim()) e.trialId = "Required";
-    if (!form.lead.trim()) e.lead = "Required";
-    return e;
-  };
-  const handleSave = () => {
-    const e = validate();
-    if (Object.keys(e).length) {
-      setErrors(e);
-      return;
-    }
-    onSave({
-      ...form,
-      target: parseInt(form.target) || 0,
-      sites: parseInt(form.sites) || 0,
-    });
-  };
-
-  if (!open) return null;
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 100,
-        background: "rgba(17,24,39,0.45)",
-        backdropFilter: "blur(8px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-        opacity: visible ? 1 : 0,
-        transition: "opacity 0.22s ease",
-      }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        style={{
-          background: T.cardBg,
-          borderRadius: 20,
-          width: "100%",
-          maxWidth: 620,
-          maxHeight: "92vh",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.15)",
-          fontFamily: "'Plus Jakarta Sans',sans-serif",
-          transform: visible
-            ? "scale(1) translateY(0)"
-            : "scale(0.95) translateY(16px)",
-          transition:
-            "transform 0.28s cubic-bezier(0.34,1.56,0.64,1), opacity 0.22s ease",
-          opacity: visible ? 1 : 0,
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            padding: "22px 26px 18px",
-            borderBottom: `1px solid ${T.border}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexShrink: 0,
-            background: "linear-gradient(135deg,#f8f6ff,#fff)",
-          }}
+        <span
+          className={`tr-status ${STATUS_CLASS[trial.status] || "st-slate"}`}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 11,
-                background: `linear-gradient(135deg,${T.accent},${T.accent2})`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: `0 4px 12px rgba(91,79,245,0.3)`,
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-                style={{ width: 16, height: 16 }}
-              >
-                <path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18" />
-              </svg>
-            </div>
-            <div>
-              <div
-                style={{
-                  fontSize: 16,
-                  fontWeight: 800,
-                  color: T.text1,
-                  letterSpacing: "-0.02em",
-                }}
-              >
-                {editData ? "Edit Trial" : "New Clinical Trial"}
-              </div>
-              <div style={{ fontSize: 12, color: T.text3, marginTop: 1 }}>
-                {editData
-                  ? "Update trial configuration"
-                  : "Register a new trial to the portal"}
-              </div>
-            </div>
+          <span className="tr-dot" />
+          {trial.status}
+        </span>
+      </div>
+
+      <div className="tr-card-body">
+        <h3 className="tr-card-title">{trial.name}</h3>
+        <p className="tr-sub">
+          {trial.indication}
+          {trial.sponsor && <span> · {trial.sponsor}</span>}
+        </p>
+        {trial.description && <p className="tr-desc">{trial.description}</p>}
+        <Progress patients={trial.patients || 0} target={trial.target || 0} />
+      </div>
+
+      <div className="tr-meta">
+        {trial.lead && (
+          <span>
+            <UserIcon />
+            {trial.lead}
+          </span>
+        )}
+        {trial.country && (
+          <span>
+            <PinIcon />
+            {trial.country}
+          </span>
+        )}
+        <span>
+          <BuildingIcon />
+          {trial.sites || 0} sites
+        </span>
+        {period && (
+          <span>
+            <CalendarIcon />
+            {period}
+          </span>
+        )}
+      </div>
+
+      <div className="tr-actions">
+        <button
+          className="tr-btn tr-btn-soft tr-grow"
+          onClick={() => onEdit(trial)}
+        >
+          <EditIcon /> Edit
+        </button>
+        <button
+          className="tr-btn tr-btn-danger"
+          onClick={() => onDelete(trial)}
+        >
+          <TrashIcon /> Delete
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/* ───────────── Confirm modal ───────────── */
+function ConfirmModal({ item, onConfirm, onCancel }) {
+  if (!item) return null;
+  return (
+    <div
+      className="tr-overlay"
+      onClick={(e) => e.target === e.currentTarget && onCancel()}
+    >
+      <div className="tr-modal" role="dialog" aria-modal="true">
+        <div className="tr-modal-head">
+          <div>
+            <h2 className="tr-danger-text">Delete trial</h2>
+            <p>This action cannot be undone.</p>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 9,
-              background: "#f3f4f6",
-              border: "none",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: T.text2,
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              style={{ width: 13, height: 13 }}
-            >
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
+          <button className="tr-close" onClick={onCancel} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="tr-modal-body">
+          <p className="tr-confirm">
+            Are you sure you want to delete <strong>“{item.name}”</strong>? It
+            will be removed from the list immediately.
+          </p>
+        </div>
+        <div className="tr-modal-foot">
+          <button className="tr-btn tr-btn-ghost" onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="tr-btn tr-btn-delete" onClick={onConfirm}>
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── Drawer ───────────── */
+function TrialDrawer({ open, editId, form, setForm, errors, onSave, onClose }) {
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  return (
+    <>
+      <div
+        className={`tr-scrim ${open ? "open" : ""}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        className={`tr-drawer ${open ? "open" : ""}`}
+        aria-hidden={!open}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="tr-drawer-head">
+          <div>
+            <h2>{editId ? "Edit trial" : "New trial"}</h2>
+            <p>
+              {editId
+                ? "Update this trial's details."
+                : "Register a new clinical trial."}
+            </p>
+          </div>
+          <button className="tr-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
           </button>
         </div>
 
-        {/* Body */}
-        <div
-          style={{
-            padding: "22px 26px",
-            overflowY: "auto",
-            flex: 1,
-            scrollbarWidth: "thin",
-            scrollbarColor: `${T.border2} transparent`,
-          }}
-        >
-          <SectionDivider label="Identity" />
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 12,
-              marginBottom: 4,
-            }}
-          >
-            <Field label="Trial ID" required error={errors.trialId}>
+        <div className="tr-drawer-body">
+          <p className="tr-group">Identity</p>
+          <div className="tr-two">
+            <div className="tr-field">
+              <label>
+                Trial ID <span className="tr-req">*</span>
+              </label>
               <input
-                value={form.trialId}
-                onChange={(e) => set("trialId", e.target.value)}
-                onFocus={() => setFocused("tid")}
-                onBlur={() => setFocused(null)}
+                className={`tr-input ${errors.trialId ? "has-error" : ""}`}
                 placeholder="CT-2024-XXX"
-                style={mkInput(focused === "tid", !!errors.trialId)}
+                value={form.trialId}
+                onChange={set("trialId")}
+                autoFocus={open}
               />
-            </Field>
-            <Field label="Phase">
+              {errors.trialId && (
+                <span className="tr-error">{errors.trialId}</span>
+              )}
+            </div>
+            <div className="tr-field">
+              <label>Phase</label>
               <select
+                className="tr-input tr-select"
                 value={form.phase}
-                onChange={(e) => set("phase", e.target.value)}
-                style={{ ...mkInput(false, false), cursor: "pointer" }}
+                onChange={set("phase")}
               >
-                {["Phase I", "Phase II", "Phase III", "Phase IV"].map((p) => (
+                {PHASES.map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>
-            </Field>
+            </div>
           </div>
-          <Field label="Trial Name" required error={errors.name}>
+          <div className="tr-field">
+            <label>
+              Trial name <span className="tr-req">*</span>
+            </label>
             <input
-              value={form.name}
-              onChange={(e) => set("name", e.target.value)}
-              onFocus={() => setFocused("name")}
-              onBlur={() => setFocused(null)}
+              className={`tr-input ${errors.name ? "has-error" : ""}`}
               placeholder="Full official trial name"
-              style={mkInput(focused === "name", !!errors.name)}
+              value={form.name}
+              onChange={set("name")}
             />
-          </Field>
+            {errors.name && <span className="tr-error">{errors.name}</span>}
+          </div>
 
-          <SectionDivider label="Medical Details" />
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 12,
-              marginBottom: 4,
-            }}
-          >
-            <Field label="Indication">
+          <p className="tr-group">Medical details</p>
+          <div className="tr-two">
+            <div className="tr-field">
+              <label>Indication</label>
               <input
-                value={form.indication}
-                onChange={(e) => set("indication", e.target.value)}
-                onFocus={() => setFocused("ind")}
-                onBlur={() => setFocused(null)}
+                className="tr-input"
                 placeholder="e.g. Lung Cancer"
-                style={mkInput(focused === "ind", false)}
+                value={form.indication}
+                onChange={set("indication")}
               />
-            </Field>
-            <Field label="Sponsor">
+            </div>
+            <div className="tr-field">
+              <label>Sponsor</label>
               <input
-                value={form.sponsor}
-                onChange={(e) => set("sponsor", e.target.value)}
-                onFocus={() => setFocused("spon")}
-                onBlur={() => setFocused(null)}
+                className="tr-input"
                 placeholder="Sponsor organization"
-                style={mkInput(focused === "spon", false)}
+                value={form.sponsor}
+                onChange={set("sponsor")}
               />
-            </Field>
+            </div>
           </div>
-          <Field label="Description">
+          <div className="tr-field">
+            <label>Description</label>
             <textarea
+              className="tr-input tr-textarea"
+              placeholder="Brief description of the trial objectives…"
               value={form.description}
-              onChange={(e) => set("description", e.target.value)}
-              onFocus={() => setFocused("desc")}
-              onBlur={() => setFocused(null)}
-              placeholder="Brief description of trial objectives…"
-              rows={3}
-              style={{
-                ...mkInput(focused === "desc", false),
-                resize: "vertical",
-              }}
+              onChange={set("description")}
             />
-          </Field>
+          </div>
 
-          <SectionDivider label="Operations" />
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
-              gap: 12,
-              marginBottom: 4,
-            }}
-          >
-            <Field label="Status">
-              <select
-                value={form.status}
-                onChange={(e) => set("status", e.target.value)}
-                style={{ ...mkInput(false, false), cursor: "pointer" }}
-              >
-                {[
-                  "Pending",
-                  "Recruiting",
-                  "Active",
-                  "Completed",
-                  "Suspended",
-                ].map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Target Patients">
+          <p className="tr-group">Operations</p>
+          <div className="tr-field">
+            <label>Status</label>
+            <select
+              className="tr-input tr-select"
+              value={form.status}
+              onChange={set("status")}
+            >
+              {STATUSES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+          <div className="tr-three">
+            <div className="tr-field">
+              <label>Enrolled</label>
               <input
+                className="tr-input"
                 type="number"
+                min="0"
+                placeholder="0"
+                value={form.patients}
+                onChange={set("patients")}
+              />
+            </div>
+            <div className="tr-field">
+              <label>Target</label>
+              <input
+                className="tr-input"
+                type="number"
+                min="0"
+                placeholder="0"
                 value={form.target}
-                onChange={(e) => set("target", e.target.value)}
-                onFocus={() => setFocused("tgt")}
-                onBlur={() => setFocused(null)}
-                min="0"
-                placeholder="0"
-                style={mkInput(focused === "tgt", false)}
+                onChange={set("target")}
               />
-            </Field>
-            <Field label="Sites">
+            </div>
+            <div className="tr-field">
+              <label>Sites</label>
               <input
+                className="tr-input"
                 type="number"
-                value={form.sites}
-                onChange={(e) => set("sites", e.target.value)}
-                onFocus={() => setFocused("sit")}
-                onBlur={() => setFocused(null)}
                 min="0"
                 placeholder="0"
-                style={mkInput(focused === "sit", false)}
+                value={form.sites}
+                onChange={set("sites")}
               />
-            </Field>
+            </div>
           </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 12,
-              marginBottom: 4,
-            }}
-          >
-            <Field label="Lead Researcher" required error={errors.lead}>
+          <div className="tr-two">
+            <div className="tr-field">
+              <label>
+                Lead researcher <span className="tr-req">*</span>
+              </label>
               <input
-                value={form.lead}
-                onChange={(e) => set("lead", e.target.value)}
-                onFocus={() => setFocused("lead")}
-                onBlur={() => setFocused(null)}
+                className={`tr-input ${errors.lead ? "has-error" : ""}`}
                 placeholder="Dr. Full Name"
-                style={mkInput(focused === "lead", !!errors.lead)}
+                value={form.lead}
+                onChange={set("lead")}
               />
-            </Field>
-            <Field label="Country">
+              {errors.lead && <span className="tr-error">{errors.lead}</span>}
+            </div>
+            <div className="tr-field">
+              <label>Country</label>
               <input
-                value={form.country}
-                onChange={(e) => set("country", e.target.value)}
-                onFocus={() => setFocused("cou")}
-                onBlur={() => setFocused(null)}
+                className="tr-input"
                 placeholder="e.g. USA"
-                style={mkInput(focused === "cou", false)}
+                value={form.country}
+                onChange={set("country")}
               />
-            </Field>
+            </div>
           </div>
-          <div
-            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}
-          >
-            <Field label="Start Date">
+          <div className="tr-two">
+            <div className="tr-field">
+              <label>Start date</label>
               <input
-                value={form.startDate}
-                onChange={(e) => set("startDate", e.target.value)}
-                onFocus={() => setFocused("sd")}
-                onBlur={() => setFocused(null)}
+                className="tr-input"
                 placeholder="Jan 2024"
-                style={mkInput(focused === "sd", false)}
+                value={form.startDate}
+                onChange={set("startDate")}
               />
-            </Field>
-            <Field label="End Date">
+            </div>
+            <div className="tr-field">
+              <label>End date</label>
               <input
-                value={form.endDate}
-                onChange={(e) => set("endDate", e.target.value)}
-                onFocus={() => setFocused("ed")}
-                onBlur={() => setFocused(null)}
+                className="tr-input"
                 placeholder="Dec 2025"
-                style={mkInput(focused === "ed", false)}
+                value={form.endDate}
+                onChange={set("endDate")}
               />
-            </Field>
+            </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div
-          style={{
-            padding: "16px 26px",
-            borderTop: `1px solid ${T.border}`,
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 10,
-            flexShrink: 0,
-            background: "#fafafa",
-          }}
-        >
-          <button
-            onClick={onClose}
-            style={{
-              padding: "9px 22px",
-              borderRadius: 9,
-              background: "#f3f4f6",
-              border: "1px solid rgba(0,0,0,0.08)",
-              color: T.text2,
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
-              transition: "all 0.2s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "#e9eaec";
-              e.currentTarget.style.color = T.text1;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "#f3f4f6";
-              e.currentTarget.style.color = T.text2;
-            }}
-          >
+        <div className="tr-drawer-foot">
+          <button className="tr-btn tr-btn-ghost" onClick={onClose}>
             Cancel
           </button>
-          <button
-            onClick={handleSave}
-            style={{
-              padding: "9px 24px",
-              borderRadius: 9,
-              background: `linear-gradient(135deg,${T.accent},${T.accent2})`,
-              border: "none",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: "pointer",
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
-              display: "flex",
-              alignItems: "center",
-              gap: 7,
-              boxShadow: `0 4px 14px rgba(91,79,245,0.35)`,
-              transition: "all 0.2s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = "translateY(-1px)";
-              e.currentTarget.style.boxShadow = `0 6px 20px rgba(91,79,245,0.45)`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "";
-              e.currentTarget.style.boxShadow = `0 4px 14px rgba(91,79,245,0.35)`;
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.5"
-              style={{ width: 13, height: 13 }}
-            >
-              <path d="M5 13l4 4L19 7" />
-            </svg>
-            {editData ? "Save Changes" : "Create Trial"}
+          <button className="tr-btn tr-btn-primary" onClick={onSave}>
+            {editId ? "Save changes" : "Create trial"}
           </button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── DELETE CONFIRM ─── */
-function DeleteConfirm({ open, onClose, onConfirm, name }) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (open)
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => setVisible(true)),
-      );
-    else setVisible(false);
-  }, [open]);
-  if (!open) return null;
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 110,
-        background: "rgba(17,24,39,0.45)",
-        backdropFilter: "blur(6px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: visible ? 1 : 0,
-        transition: "opacity 0.2s",
-      }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        style={{
-          background: T.cardBg,
-          borderRadius: 18,
-          padding: 28,
-          width: 340,
-          fontFamily: "'Plus Jakarta Sans',sans-serif",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.15)",
-          transform: visible
-            ? "scale(1) translateY(0)"
-            : "scale(0.92) translateY(10px)",
-          transition: "transform 0.28s cubic-bezier(0.34,1.56,0.64,1)",
-        }}
-      >
-        <div
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 13,
-            background: T.roseSoft,
-            border: "1px solid rgba(244,63,94,0.2)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: 16,
-          }}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={T.rose}
-            strokeWidth="2"
-            style={{ width: 20, height: 20 }}
-          >
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-            <path d="M10 11v6M14 11v6M9 6V4h6v2" />
-          </svg>
-        </div>
-        <div
-          style={{
-            fontSize: 17,
-            fontWeight: 800,
-            color: T.text1,
-            marginBottom: 8,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          Delete Trial
-        </div>
-        <div
-          style={{
-            fontSize: 13,
-            color: T.text2,
-            lineHeight: 1.6,
-            marginBottom: 22,
-          }}
-        >
-          Are you sure you want to delete{" "}
-          <strong style={{ color: T.text1 }}>{name}</strong>? This cannot be
-          undone.
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button
-            onClick={onClose}
-            style={{
-              flex: 1,
-              padding: "10px 0",
-              borderRadius: 9,
-              background: "#f3f4f6",
-              border: "1px solid rgba(0,0,0,0.08)",
-              color: T.text2,
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            style={{
-              flex: 1,
-              padding: "10px 0",
-              borderRadius: 9,
-              background: T.roseSoft,
-              border: "1px solid rgba(244,63,94,0.25)",
-              color: T.rose,
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: "pointer",
-              fontFamily: "'Plus Jakarta Sans',sans-serif",
-              transition: "all 0.2s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(244,63,94,0.18)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = T.roseSoft)
-            }
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── KPI CARD ─── */
-function KpiCard({ label, value, color, icon, delay }) {
-  const style = useFadeIn(delay);
-  return (
-    <div
-      style={{
-        ...style,
-        background: T.cardBg,
-        borderRadius: 14,
-        padding: "16px 18px",
-        boxShadow: T.shadow,
-        border: `1px solid ${T.border}`,
-        display: "flex",
-        alignItems: "center",
-        gap: 14,
-      }}
-    >
-      <div
-        style={{
-          width: 42,
-          height: 42,
-          borderRadius: 12,
-          background: color + "18",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-        }}
-      >
-        {icon}
-      </div>
-      <div>
-        <div
-          style={{
-            fontSize: 22,
-            fontWeight: 800,
-            color: T.text1,
-            letterSpacing: "-0.03em",
-            lineHeight: 1,
-          }}
-        >
-          {value}
-        </div>
-        <div
-          style={{
-            fontSize: 11,
-            color: T.text3,
-            marginTop: 3,
-            fontWeight: 500,
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-          }}
-        >
-          {label}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── TRIAL CARD ─── */
-function TrialCard({ trial, onEdit, onDelete, index }) {
-  const [hovered, setHovered] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const pm = PHASE_META[trial.phase] || {};
-
-  useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 60 + index * 55);
-    return () => clearTimeout(t);
-  }, [index]);
-
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        background: T.cardBg,
-        borderRadius: 16,
-        boxShadow: hovered ? T.shadowHover : T.shadow,
-        border: `1px solid ${hovered ? "rgba(91,79,245,0.14)" : T.border}`,
-        overflow: "hidden",
-        transition:
-          "box-shadow 0.25s, border-color 0.25s, opacity 0.4s, transform 0.4s",
-        fontFamily: "'Plus Jakarta Sans',sans-serif",
-        cursor: "default",
-        opacity: mounted ? 1 : 0,
-        transform: mounted ? "translateY(0)" : "translateY(18px)",
-      }}
-    >
-      {/* Phase color top bar */}
-      <div
-        style={{
-          height: 3,
-          background: `linear-gradient(90deg,${pm.topBar || T.accent},${pm.topBar || T.accent}88)`,
-        }}
-      />
-
-      <div style={{ padding: "20px 22px" }}>
-        {/* Top row */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 14,
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 7,
-                flexWrap: "wrap",
-                marginBottom: 8,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 11,
-                  color: T.accent,
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
-                  background: T.accentSoft,
-                  padding: "2px 9px",
-                  borderRadius: 20,
-                  border: `1px solid ${T.border2}`,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {trial.trialId}
-              </span>
-              <PhaseBadge label={trial.phase} />
-              <StatusBadge label={trial.status} />
-            </div>
-            <h3
-              style={{
-                fontSize: 15.5,
-                fontWeight: 800,
-                color: T.text1,
-                margin: "0 0 4px",
-                letterSpacing: "-0.02em",
-                lineHeight: 1.3,
-              }}
-            >
-              {trial.name}
-            </h3>
-            <p
-              style={{
-                fontSize: 12.5,
-                color: T.text2,
-                margin: 0,
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                flexWrap: "wrap",
-              }}
-            >
-              <span>{trial.indication}</span>
-              {trial.sponsor && (
-                <>
-                  <span style={{ color: T.border }}>·</span>
-                  <span style={{ color: T.text3 }}>{trial.sponsor}</span>
-                </>
-              )}
-            </p>
-          </div>
-
-          {/* Action buttons */}
-          <div
-            style={{
-              display: "flex",
-              gap: 6,
-              flexShrink: 0,
-              opacity: hovered ? 1 : 0,
-              transition: "opacity 0.18s",
-            }}
-          >
-            <button
-              onClick={() => onEdit(trial)}
-              style={{
-                padding: "6px 14px",
-                borderRadius: 8,
-                background: T.accentSoft,
-                border: `1px solid ${T.border2}`,
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                cursor: "pointer",
-                color: T.accent,
-                fontSize: 12,
-                fontWeight: 600,
-                transition: "all 0.15s",
-                whiteSpace: "nowrap",
-                fontFamily: "'Plus Jakarta Sans',sans-serif",
-              }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.background = T.accentSoft2)
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.background = T.accentSoft)
-              }
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                style={{ width: 11, height: 11 }}
-              >
-                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
-              Edit
-            </button>
-            <button
-              onClick={() => onDelete(trial)}
-              style={{
-                padding: "6px 14px",
-                borderRadius: 8,
-                background: T.roseSoft,
-                border: "1px solid rgba(244,63,94,0.22)",
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                cursor: "pointer",
-                color: T.rose,
-                fontSize: 12,
-                fontWeight: 600,
-                transition: "all 0.15s",
-                whiteSpace: "nowrap",
-                fontFamily: "'Plus Jakarta Sans',sans-serif",
-              }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.background = "rgba(244,63,94,0.18)")
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.background = T.roseSoft)
-              }
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                style={{ width: 11, height: 11 }}
-              >
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-              </svg>
-              Delete
-            </button>
-          </div>
-        </div>
-
-        {/* Description */}
-        {trial.description && (
-          <p
-            style={{
-              fontSize: 12,
-              color: T.text3,
-              lineHeight: 1.65,
-              margin: "0 0 16px",
-              paddingLeft: 12,
-              borderLeft: `2.5px solid ${T.accentSoft2}`,
-            }}
-          >
-            {trial.description.length > 130
-              ? trial.description.slice(0, 130) + "…"
-              : trial.description}
-          </p>
-        )}
-
-        {/* Progress */}
-        <div style={{ marginBottom: 16 }}>
-          <EnrollmentBar
-            patients={trial.patients}
-            target={trial.target}
-            animKey={trial.id}
-          />
-        </div>
-
-        {/* Meta grid */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(90px,1fr))",
-            gap: "10px 20px",
-            paddingTop: 14,
-            borderTop: `1px solid ${T.border}`,
-          }}
-        >
-          {[
-            { label: "Lead", value: trial.lead },
-            { label: "Sites", value: trial.sites },
-            { label: "Country", value: trial.country },
-            {
-              label: "Period",
-              value:
-                trial.startDate && trial.endDate
-                  ? `${trial.startDate} – ${trial.endDate}`
-                  : trial.startDate || "—",
-            },
-          ].map((m, i) => (
-            <div key={i}>
-              <div
-                style={{
-                  fontSize: 10,
-                  color: T.text3,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.07em",
-                  marginBottom: 3,
-                  fontWeight: 600,
-                }}
-              >
-                {m.label}
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: T.text1 }}>
-                {m.value || "—"}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─── EMPTY STATE ─── */
-function EmptyState({ onAdd }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        padding: "72px 20px",
-        background: T.cardBg,
-        border: `1.5px dashed rgba(91,79,245,0.2)`,
-        borderRadius: 18,
-        textAlign: "center",
-        fontFamily: "'Plus Jakarta Sans',sans-serif",
-        boxShadow: T.shadow,
-        gridColumn: "1 / -1",
-      }}
-    >
-      <div
-        style={{
-          width: 60,
-          height: 60,
-          borderRadius: 16,
-          background: "#f5f3ff",
-          border: `1px solid rgba(91,79,245,0.15)`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: 16,
-        }}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={T.text3}
-          strokeWidth="1.5"
-          style={{ width: 26, height: 26 }}
-        >
-          <path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18" />
-        </svg>
-      </div>
-      <div
-        style={{
-          fontSize: 17,
-          fontWeight: 800,
-          color: T.text1,
-          letterSpacing: "-0.02em",
-          marginBottom: 8,
-        }}
-      >
-        No trials found
-      </div>
-      <div
-        style={{
-          fontSize: 13,
-          color: T.text2,
-          marginBottom: 22,
-          maxWidth: 280,
-          lineHeight: 1.6,
-        }}
-      >
-        No trials match your current filters. Adjust your search or add a new
-        trial.
-      </div>
-      <button
-        onClick={onAdd}
-        style={{
-          padding: "10px 24px",
-          borderRadius: 10,
-          background: `linear-gradient(135deg,${T.accent},${T.accent2})`,
-          border: "none",
-          color: "#fff",
-          fontSize: 13,
-          fontWeight: 700,
-          cursor: "pointer",
-          fontFamily: "'Plus Jakarta Sans',sans-serif",
-          boxShadow: `0 4px 14px rgba(91,79,245,0.3)`,
-        }}
-      >
-        + New Trial
-      </button>
-    </div>
-  );
-}
-
-/* ─── MAIN PAGE ─── */
-export default function Trials() {
-  const [trials, setTrials] = useState(INITIAL_TRIALS);
-  const [showModal, setShowModal] = useState(false);
-  const [editData, setEditData] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [filter, setFilter] = useState("All");
-  const [search, setSearch] = useState("");
-  const [searchFocus, setSearchFocus] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-
-  useEffect(() => {
-    requestAnimationFrame(() => setHeaderVisible(true));
-  }, []);
-
-  const openAdd = () => {
-    setEditData(null);
-    setShowModal(true);
-  };
-  const openEdit = (t) => {
-    setEditData(t);
-    setShowModal(true);
-  };
-  const handleSave = (form) => {
-    if (editData)
-      setTrials((ts) =>
-        ts.map((t) => (t.id === editData.id ? { ...t, ...form } : t)),
-      );
-    else setTrials((ts) => [...ts, { ...form, id: Date.now(), patients: 0 }]);
-    setShowModal(false);
-  };
-  const confirmDelete = () => {
-    if (deleteTarget) {
-      setTrials((ts) => ts.filter((t) => t.id !== deleteTarget.id));
-      setDeleteTarget(null);
-    }
-  };
-
-  const filtered = trials.filter((t) => {
-    const matchFilter = filter === "All" || t.status === filter;
-    const matchSearch =
-      !search ||
-      t.name.toLowerCase().includes(search.toLowerCase()) ||
-      t.trialId.toLowerCase().includes(search.toLowerCase()) ||
-      (t.indication || "").toLowerCase().includes(search.toLowerCase());
-    return matchFilter && matchSearch;
-  });
-
-  const counts = {
-    All: trials.length,
-    Active: trials.filter((t) => t.status === "Active").length,
-    Recruiting: trials.filter((t) => t.status === "Recruiting").length,
-    Pending: trials.filter((t) => t.status === "Pending").length,
-    Completed: trials.filter((t) => t.status === "Completed").length,
-  };
-
-  const totalEnrolled = trials.reduce((a, t) => a + (t.patients || 0), 0);
-  const totalTarget = trials.reduce((a, t) => a + (t.target || 0), 0);
-  const totalSites = trials.reduce((a, t) => a + (t.sites || 0), 0);
-
-  return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-        html, body, #root { background: ${T.pageBg} !important; }
-        *, *::before, *::after { box-sizing: border-box; }
-        ::placeholder { color: #9ca3af; }
-        select option { background:#fff; color:#111827; }
-        ::-webkit-scrollbar { width:5px; height:5px; }
-        ::-webkit-scrollbar-thumb { background:rgba(91,79,245,0.2); border-radius:10px; }
-        ::-webkit-scrollbar-track { background:transparent; }
-        @media(max-width:640px) {
-          .kpi-grid { grid-template-columns: repeat(2,1fr) !important; }
-          .filter-row { flex-wrap: wrap !important; }
-        }
-        @media(max-width:420px) {
-          .trials-grid { grid-template-columns: 1fr !important; }
-        }
-      `}</style>
-
-      {/* ── Full page wrapper — this is the key fix ── */}
-      <div
-        style={{
-          minHeight: "100vh",
-          width: "100%",
-          background: T.pageBg,
-          fontFamily: "'Plus Jakarta Sans',sans-serif",
-          color: T.text1,
-          /* Prevent any child from breaking the bg */
-          position: "relative",
-          zIndex: 0,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            padding: "clamp(20px,4vw,36px) clamp(16px,3vw,28px)",
-          }}
-        >
-          {/* ── Header ── */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: 16,
-              marginBottom: 28,
-              opacity: headerVisible ? 1 : 0,
-              transform: headerVisible ? "translateY(0)" : "translateY(-14px)",
-              transition: "opacity 0.38s ease, transform 0.38s ease",
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  marginBottom: 8,
-                }}
-              >
-                <div
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: T.accent,
-                    boxShadow: `0 0 0 3px rgba(91,79,245,0.2)`,
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: T.text3,
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
-                    fontWeight: 600,
-                  }}
-                >
-                  Clinical Trial Management
-                </span>
-              </div>
-              <h1
-                style={{
-                  fontSize: "clamp(22px,4vw,30px)",
-                  fontWeight: 800,
-                  color: T.text1,
-                  letterSpacing: "-0.03em",
-                  lineHeight: 1.15,
-                }}
-              >
-                Clinical Trials
-              </h1>
-              <p
-                style={{
-                  fontSize: 13.5,
-                  color: T.text2,
-                  marginTop: 6,
-                  lineHeight: 1.5,
-                }}
-              >
-                Monitor and manage all active clinical research programs
-              </p>
-            </div>
-            <button
-              onClick={openAdd}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "11px 24px",
-                borderRadius: 12,
-                background: `linear-gradient(135deg,${T.accent},${T.accent2})`,
-                border: "none",
-                color: "#fff",
-                fontSize: 13.5,
-                fontWeight: 700,
-                cursor: "pointer",
-                fontFamily: "'Plus Jakarta Sans',sans-serif",
-                boxShadow: `0 4px 18px rgba(91,79,245,0.35)`,
-                transition: "transform 0.18s, box-shadow 0.18s",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = "translateY(-2px)";
-                e.currentTarget.style.boxShadow = `0 6px 24px rgba(91,79,245,0.45)`;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = "";
-                e.currentTarget.style.boxShadow = `0 4px 18px rgba(91,79,245,0.35)`;
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2.5"
-                style={{ width: 14, height: 14 }}
-              >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              New Trial
-            </button>
-          </div>
-
-          {/* ── KPI Strip ── */}
-          <div
-            className="kpi-grid"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4,1fr)",
-              gap: 12,
-              marginBottom: 24,
-            }}
-          >
-            <KpiCard
-              label="Total Trials"
-              value={trials.length}
-              color={T.accent}
-              delay={60}
-              icon={
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={T.accent}
-                  strokeWidth="2"
-                  style={{ width: 18, height: 18 }}
-                >
-                  <path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18" />
-                </svg>
-              }
-            />
-            <KpiCard
-              label="Active Trials"
-              value={counts.Active}
-              color={T.green}
-              delay={90}
-              icon={
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={T.green}
-                  strokeWidth="2"
-                  style={{ width: 18, height: 18 }}
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 6v6l4 2" />
-                </svg>
-              }
-            />
-            <KpiCard
-              label="Enrolled"
-              value={`${totalEnrolled}/${totalTarget}`}
-              color={T.purple}
-              delay={120}
-              icon={
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={T.purple}
-                  strokeWidth="2"
-                  style={{ width: 18, height: 18 }}
-                >
-                  <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
-                </svg>
-              }
-            />
-            <KpiCard
-              label="Total Sites"
-              value={totalSites}
-              color={T.amber}
-              delay={150}
-              icon={
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={T.amber}
-                  strokeWidth="2"
-                  style={{ width: 18, height: 18 }}
-                >
-                  <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
-              }
-            />
-          </div>
-
-          {/* ── Filters ── */}
-          <div
-            className="filter-row"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              marginBottom: 22,
-              flexWrap: "wrap",
-            }}
-          >
-            {/* Search */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                background: T.cardBg,
-                border: `1.5px solid ${searchFocus ? T.accent : "rgba(0,0,0,0.10)"}`,
-                borderRadius: 11,
-                padding: "8px 14px",
-                flex: "1 1 200px",
-                minWidth: 180,
-                transition: "all 0.2s",
-                boxShadow: searchFocus
-                  ? `0 0 0 3px rgba(91,79,245,0.10)`
-                  : "none",
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={T.text3}
-                strokeWidth="2"
-                style={{ width: 14, height: 14, flexShrink: 0 }}
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Search trials…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onFocus={() => setSearchFocus(true)}
-                onBlur={() => setSearchFocus(false)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  outline: "none",
-                  color: T.text1,
-                  fontSize: 13,
-                  flex: 1,
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
-                }}
-              />
-              {search && (
-                <span
-                  onClick={() => setSearch("")}
-                  style={{
-                    cursor: "pointer",
-                    color: T.text3,
-                    fontSize: 12,
-                    lineHeight: 1,
-                  }}
-                >
-                  ✕
-                </span>
-              )}
-            </div>
-
-            {/* Filter pills */}
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {["All", "Active", "Recruiting", "Pending", "Completed"].map(
-                (f) => {
-                  const active = filter === f;
-                  const sm = f !== "All" ? STATUS_META[f] : null;
-                  return (
-                    <button
-                      key={f}
-                      onClick={() => setFilter(f)}
-                      style={{
-                        padding: "7px 15px",
-                        borderRadius: 22,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        fontFamily: "'Plus Jakarta Sans',sans-serif",
-                        transition: "all 0.18s",
-                        background: active
-                          ? `linear-gradient(135deg,${T.accent},${T.accent2})`
-                          : T.cardBg,
-                        color: active ? "#fff" : T.text2,
-                        border: active ? "none" : `1px solid ${T.border}`,
-                        boxShadow: active
-                          ? `0 3px 12px rgba(91,79,245,0.28)`
-                          : "none",
-                      }}
-                    >
-                      {f !== "All" && sm && !active && (
-                        <span
-                          style={{
-                            display: "inline-block",
-                            width: 5,
-                            height: 5,
-                            borderRadius: "50%",
-                            background: sm.dot,
-                            marginRight: 5,
-                            verticalAlign: "middle",
-                          }}
-                        />
-                      )}
-                      {f}{" "}
-                      <span style={{ fontSize: 10, opacity: 0.75 }}>
-                        {counts[f]}
-                      </span>
-                    </button>
-                  );
-                },
-              )}
-            </div>
-
-            {/* Count */}
-            <div
-              style={{
-                marginLeft: "auto",
-                fontSize: 12,
-                color: T.text2,
-                background: T.cardBg,
-                border: `1px solid ${T.border}`,
-                padding: "7px 14px",
-                borderRadius: 9,
-                fontWeight: 500,
-                whiteSpace: "nowrap",
-              }}
-            >
-              <span style={{ color: T.text1, fontWeight: 700 }}>
-                {filtered.length}
-              </span>{" "}
-              of {trials.length} trials
-            </div>
-          </div>
-
-          {/* ── Cards ── */}
-          <div
-            className="trials-grid"
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fill,minmax(min(100%,500px),1fr))",
-              gap: 16,
-            }}
-          >
-            {filtered.length === 0 ? (
-              <EmptyState onAdd={openAdd} />
-            ) : (
-              filtered.map((trial, i) => (
-                <TrialCard
-                  key={trial.id}
-                  trial={trial}
-                  index={i}
-                  onEdit={openEdit}
-                  onDelete={setDeleteTarget}
-                />
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      <TrialModal
-        open={showModal}
-        onClose={() => setShowModal(false)}
-        onSave={handleSave}
-        editData={editData}
-      />
-      <DeleteConfirm
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={confirmDelete}
-        name={deleteTarget?.name}
-      />
+      </aside>
     </>
   );
 }
+
+/* ───────────── Page ───────────── */
+export default function Trials() {
+  const [trials, setTrials] = useState(INITIAL_TRIALS);
+  const [panel, setPanel] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [errors, setErrors] = useState({});
+  const [deleteItem, setDeleteItem] = useState(null);
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef();
+
+  const showToast = (msg, type = "success") => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, type });
+    toastTimer.current = setTimeout(() => setToast(null), 3200);
+  };
+
+  const openNew = () => {
+    setEditId(null);
+    setForm({ ...EMPTY_FORM });
+    setErrors({});
+    setPanel(true);
+  };
+  const openEdit = (t) => {
+    setEditId(t.id);
+    setForm({
+      trialId: t.trialId || "",
+      name: t.name || "",
+      phase: t.phase || "Phase II",
+      status: t.status || "Pending",
+      indication: t.indication || "",
+      sponsor: t.sponsor || "",
+      patients: String(t.patients ?? ""),
+      target: String(t.target ?? ""),
+      lead: t.lead || "",
+      startDate: t.startDate || "",
+      endDate: t.endDate || "",
+      sites: String(t.sites ?? ""),
+      country: t.country || "",
+      description: t.description || "",
+    });
+    setErrors({});
+    setPanel(true);
+  };
+  const closePanel = () => {
+    setPanel(false);
+    setEditId(null);
+  };
+
+  const save = () => {
+    const e = {};
+    if (!form.name.trim()) e.name = "Trial name is required.";
+    if (!form.trialId.trim()) e.trialId = "Trial ID is required.";
+    if (!form.lead.trim()) e.lead = "Lead researcher is required.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
+    const payload = {
+      ...form,
+      trialId: form.trialId.trim(),
+      name: form.name.trim(),
+      lead: form.lead.trim(),
+      patients: parseInt(form.patients) || 0,
+      target: parseInt(form.target) || 0,
+      sites: parseInt(form.sites) || 0,
+    };
+    if (editId) {
+      setTrials((ts) =>
+        ts.map((t) => (t.id === editId ? { ...t, ...payload } : t)),
+      );
+      showToast("Trial updated.");
+    } else {
+      setTrials((ts) => [{ ...payload, id: Date.now() }, ...ts]);
+      showToast("Trial created.");
+    }
+    closePanel();
+  };
+
+  const confirmDelete = () => {
+    setTrials((ts) => ts.filter((t) => t.id !== deleteItem.id));
+    setDeleteItem(null);
+    showToast("Trial deleted.");
+  };
+
+  /* Escape closes the top-most layer */
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (deleteItem) setDeleteItem(null);
+      else if (panel) closePanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deleteItem, panel]);
+
+  const counts = useMemo(() => {
+    const c = { All: trials.length };
+    FILTERS.slice(1).forEach(
+      (f) => (c[f] = trials.filter((t) => t.status === f).length),
+    );
+    return c;
+  }, [trials]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return trials.filter((t) => {
+      const matchQ =
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        t.trialId.toLowerCase().includes(q) ||
+        (t.indication || "").toLowerCase().includes(q) ||
+        (t.lead || "").toLowerCase().includes(q);
+      const matchF = filter === "All" || t.status === filter;
+      return matchQ && matchF;
+    });
+  }, [trials, search, filter]);
+
+  const enrolled = trials.reduce((a, t) => a + (t.patients || 0), 0);
+  const target = trials.reduce((a, t) => a + (t.target || 0), 0);
+  const sites = trials.reduce((a, t) => a + (t.sites || 0), 0);
+
+  // Stat cards — those with a `key` filter the list on click
+  const stats = [
+    {
+      key: "All",
+      label: "Total trials",
+      val: trials.length,
+      tone: "neutral",
+      Ic: FlaskIcon,
+    },
+    {
+      key: "Active",
+      label: "Active",
+      val: counts.Active,
+      tone: "green",
+      Ic: CheckCircleIcon,
+    },
+    {
+      label: "Enrolled",
+      val: `${enrolled}/${target}`,
+      tone: "violet",
+      Ic: UsersIcon,
+    },
+    { label: "Total sites", val: sites, tone: "amber", Ic: BuildingIcon },
+  ];
+
+  const hasFilters = !!search.trim() || filter !== "All";
+  const clearFilters = () => {
+    setSearch("");
+    setFilter("All");
+  };
+
+  return (
+    <div className="tr-page">
+      <style>{CSS}</style>
+
+      {toast && (
+        <div className={`tr-toast ${toast.type}`} role="status">
+          <span className="tr-toast-dot" />
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Header (sticky) */}
+      <header className="tr-header">
+        <div>
+          <h1 className="tr-title">Clinical trials</h1>
+          <p className="tr-subtitle">
+            Monitor and manage all clinical research programs.
+          </p>
+        </div>
+        <button className="tr-btn tr-btn-primary tr-add" onClick={openNew}>
+          <PlusIcon /> New trial
+        </button>
+      </header>
+
+      {/* Stats */}
+      <section className="tr-stats">
+        {stats.map(({ key, label, val, tone, Ic }) => {
+          const body = (
+            <>
+              <span className="tr-stat-ic">
+                <Ic size={18} />
+              </span>
+              <span className="tr-stat-text">
+                <span className="tr-stat-label">{label}</span>
+                <span className="tr-stat-val">{val}</span>
+              </span>
+            </>
+          );
+          if (!key)
+            return (
+              <div key={label} className={`tr-stat static tone-${tone}`}>
+                {body}
+              </div>
+            );
+          const on = filter === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              className={`tr-stat tone-${tone} ${on ? "on" : ""} ${val === 0 ? "is-zero" : ""}`}
+              onClick={() => setFilter(on || key === "All" ? "All" : key)}
+            >
+              {body}
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Toolbar */}
+      <section className="tr-toolbar">
+        <div className="tr-toolbar-row">
+          <div className="tr-search">
+            <SearchIcon />
+            <input
+              placeholder="Search by name, ID, indication or lead"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                className="tr-clear"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+              >
+                <CloseIcon size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="tr-chips">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              className={filter === f ? "on" : ""}
+              onClick={() => setFilter(f)}
+            >
+              {f}
+              <span className="tr-chip-n">{counts[f]}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="tr-countrow">
+        <p className="tr-count">
+          Showing <strong>{visible.length}</strong> of {trials.length} trials
+        </p>
+        {hasFilters && (
+          <button className="tr-link" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {/* Grid */}
+      {visible.length === 0 ? (
+        <div className="tr-empty">
+          <div className="tr-empty-icon">
+            <FlaskIcon size={24} />
+          </div>
+          <h3>{trials.length === 0 ? "No trials yet" : "No trials found"}</h3>
+          <p>
+            {trials.length === 0
+              ? "Register your first clinical trial to get started."
+              : "Try a different search or status."}
+          </p>
+          {trials.length === 0 ? (
+            <button className="tr-btn tr-btn-primary" onClick={openNew}>
+              <PlusIcon /> New trial
+            </button>
+          ) : (
+            <button className="tr-btn tr-btn-ghost" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <section className="tr-grid">
+          {visible.map((t, i) => (
+            <TrialCard
+              key={t.id}
+              trial={t}
+              index={i}
+              onEdit={openEdit}
+              onDelete={setDeleteItem}
+            />
+          ))}
+        </section>
+      )}
+
+      <TrialDrawer
+        open={panel}
+        editId={editId}
+        form={form}
+        setForm={setForm}
+        errors={errors}
+        onSave={save}
+        onClose={closePanel}
+      />
+      <ConfirmModal
+        item={deleteItem}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteItem(null)}
+      />
+    </div>
+  );
+}
+
+/* ───────────── Styles ───────────── */
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+html, body, #root { min-height: 100%; }
+.tr-page, .tr-page *, .tr-overlay, .tr-overlay *, .tr-drawer, .tr-drawer * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
+:where(.tr-page, .tr-overlay, .tr-drawer) :where(h1, h2, h3, h4, p) { margin: 0; }
+.tr-page, .tr-overlay, .tr-drawer {
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --line: #E3E6EE; --line-2: #EEF0F5;
+  --brand: #4F46E5; --brand-dark: #4338CA; --brand-tint: #EEF0FF;
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --chip: #F1F5F9; --hover: #F8FAFC;
+  --solid: #0F172A; --on-solid: #FFFFFF; --modal-foot: #FCFCFE;
+}
+.tr-page {
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; height: auto; flex: 0 0 auto; width: 100%;
+  background: var(--bg);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 72px; color: var(--ink); position: relative; word-spacing: 0.04em;
+}
+/* Header (sticky) */
+.tr-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.tr-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
+.tr-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+/* Buttons */
+.tr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 16px; height: 40px; white-space: nowrap; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
+.tr-btn:focus-visible, .tr-close:focus-visible, .tr-chips button:focus-visible, .tr-stat:focus-visible, .tr-link:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.tr-btn:disabled { opacity: .55; cursor: not-allowed; }
+.tr-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
+.tr-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
+.tr-btn-primary:active:not(:disabled) { transform: scale(.98); }
+.tr-add { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; flex-shrink: 0; }
+.tr-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+.tr-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.tr-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
+.tr-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
+.tr-btn-soft { background: var(--soft); color: var(--ink-2); }
+.tr-btn-soft:hover:not(:disabled) { background: var(--line); color: var(--ink); }
+.tr-btn-danger { background: rgba(239,68,68,.1); color: #EF4444; }
+.tr-btn-danger:hover:not(:disabled) { background: #EF4444; color: #fff; }
+.tr-grow { flex: 1; }
+.tr-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.tr-link:hover { text-decoration: underline; }
+/* Stats */
+.tr-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
+.tr-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s; }
+.tr-stat.static { cursor: default; }
+.tr-stat:hover:not(.static) { border-color: var(--ink-3); }
+.tr-stat.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.tr-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.tr-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tr-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.tr-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
+.tr-stat.tone-neutral { --c: var(--ink-2); } .tr-stat.tone-green { --c: #16A34A; } .tr-stat.tone-amber { --c: #D97706; } .tr-stat.tone-violet { --c: #7C3AED; }
+.tr-stat.is-zero .tr-stat-ic, .tr-stat.is-zero .tr-stat-val { color: var(--ink-3); }
+/* Toolbar */
+.tr-toolbar { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.tr-toolbar-row { display: flex; gap: 12px; align-items: stretch; }
+.tr-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 16px; height: 52px; color: var(--ink-3); transition: border-color .2s, box-shadow .2s, color .2s; }
+.tr-search:focus-within { border-color: var(--ink-2); color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.tr-search svg { flex-shrink: 0; }
+.tr-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14.5px; font-weight: 500; color: var(--ink); height: 100%; }
+.tr-search input::placeholder { color: var(--ink-3); font-weight: 500; }
+.tr-clear { border: 0; background: var(--chip); color: var(--ink-2); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.tr-clear:hover { background: var(--line); }
+.tr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tr-chips button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; height: 38px; padding: 0 8px 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.tr-chips button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink); }
+.tr-chips button.on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.tr-chip-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--chip); color: var(--ink-2); font-size: 11.5px; font-weight: 700; }
+.tr-chips button.on .tr-chip-n { background: rgba(127,127,127,.28); color: var(--on-solid); }
+.tr-countrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 14px; }
+.tr-count { font-size: 13px; color: var(--ink-3); font-weight: 500; }
+.tr-count strong { color: var(--ink-2); }
+/* Grid + cards */
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 440px)); justify-content: start; gap: 20px; align-items: stretch; }
+.tr-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .2s; animation: trRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.tr-card:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
+.tr-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tr-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tr-id { font-size: 12px; font-weight: 700; color: var(--ink-2); background: var(--chip); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.tr-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--ink-2); white-space: nowrap; }
+.tr-pill.ph-phase-i { background: #FEF3C7; color: #B45309; } .tr-pill.ph-phase-ii { background: #DBEAFE; color: #1D4ED8; } .tr-pill.ph-phase-iii { background: #EDE9FE; color: #6D28D9; } .tr-pill.ph-phase-iv { background: #DCFCE7; color: #15803D; }
+.tr-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.tr-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.st-green { color: #15803D; } .st-blue { color: #1D4ED8; } .st-amber { color: #B45309; } .st-slate { color: var(--ink-2); } .st-red { color: #B91C1C; }
+.tr-card-body { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.tr-card-title { font-size: 17px; font-weight: 700; letter-spacing: -0.005em; line-height: 1.4; color: var(--ink); }
+.tr-sub { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.tr-sub span { color: var(--ink-3); font-weight: 500; }
+.tr-desc { font-size: 14px; line-height: 1.65; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.tr-progress { margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+.tr-progress-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.tr-progress-top strong { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.tr-progress-top small { color: var(--ink-3); font-weight: 600; font-size: 12.5px; }
+.tr-bar { height: 8px; background: var(--chip); border-radius: 999px; overflow: hidden; }
+.tr-bar-fill { height: 100%; border-radius: 999px; transition: width .9s cubic-bezier(.22,1,.36,1); }
+.p-green { background: #16A34A; } .p-brand { background: var(--brand); } .p-amber { background: #D97706; }
+.tr-progress-pct { font-size: 12px; font-weight: 600; color: var(--ink-3); text-align: right; }
+.tr-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 14px; border-top: 1px solid var(--line-2); font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.tr-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.tr-meta svg { color: var(--ink-3); }
+.tr-actions { display: flex; gap: 8px; }
+.tr-actions .tr-btn { height: 38px; font-size: 13px; border-radius: 10px; }
+/* States */
+.tr-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 20px; background: var(--card); border: 1px dashed var(--line); border-radius: 22px; }
+.tr-empty-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 16px; }
+.tr-empty h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.tr-empty p { margin: 0 0 20px; font-size: 14px; color: var(--ink-2); max-width: 340px; line-height: 1.6; }
+.tr-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 10px; background: #0F172A; color: #fff; font-size: 13.5px; font-weight: 600; padding: 12px 18px; border-radius: 14px; box-shadow: 0 16px 40px -10px rgba(15,23,42,.45); max-width: calc(100vw - 32px); animation: trToast .35s cubic-bezier(.2,.7,.2,1) both; }
+.tr-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+.tr-toast.error .tr-toast-dot { background: #F87171; }
+/* Forms */
+.tr-group { font-size: 14px; font-weight: 700; color: var(--ink); margin: 4px 0 -4px; }
+.tr-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tr-field label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.tr-req { color: #EF4444; }
+.tr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tr-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.tr-input { width: 100%; height: 46px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s, box-shadow .2s, background .2s; }
+.tr-input:focus { background: var(--card); border-color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.tr-input.has-error { border-color: #EF4444; }
+.tr-input::placeholder { color: var(--ink-3); }
+.tr-textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+.tr-select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 40px; cursor: pointer; }
+.tr-select option { color: var(--ink); background: var(--card); }
+.tr-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
+/* Modal */
+.tr-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: trFade .2s ease both; }
+.tr-modal { background: var(--card); width: 100%; max-width: 420px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: trPop .3s cubic-bezier(.2,.7,.2,1) both; color: var(--ink); border: 1px solid var(--line); }
+.tr-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
+.tr-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.tr-modal-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.tr-danger-text { color: #EF4444; }
+.tr-modal-body { padding: 4px 26px 22px; }
+.tr-confirm { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
+.tr-confirm strong { color: var(--ink); }
+.tr-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
+.tr-modal-foot .tr-btn { height: 44px; padding: 0 22px; }
+.tr-close { border: 0; background: var(--chip); color: var(--ink-2); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.tr-close:hover { background: var(--line); }
+/* Drawer */
+.tr-scrim { position: fixed; inset: 0; z-index: 998; background: rgba(15,23,42,.45); backdrop-filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.tr-scrim.open { opacity: 1; pointer-events: auto; }
+.tr-drawer { position: fixed; top: 0; right: 0; height: 100%; z-index: 999; width: min(540px, 100vw); background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s linear .38s; box-shadow: -24px 0 60px -20px rgba(15,23,42,.25); color: var(--ink); }
+.tr-drawer.open { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.tr-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 26px 18px; border-bottom: 1px solid var(--line-2); background: var(--hover); flex-shrink: 0; }
+.tr-drawer-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.tr-drawer-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.tr-drawer-body { flex: 1; overflow-y: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; }
+.tr-drawer-foot { display: flex; gap: 10px; padding: 16px 26px 20px; border-top: 1px solid var(--line-2); background: var(--modal-foot); flex-shrink: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.tr-drawer-foot .tr-btn { flex: 1; height: 46px; }
+/* Dark mode */
+:root[data-theme="dark"] .tr-page, :root[data-theme="dark"] .tr-overlay, :root[data-theme="dark"] .tr-drawer {
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373; --line: #2C2C2C; --line-2: #242424;
+  --brand: #818CF8; --brand-dark: #6366F1; --brand-tint: rgba(129,140,248,.16);
+  --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
+  --solid: #F2F2F2; --on-solid: #0A0A0A; --modal-foot: #111111;
+}
+:root[data-theme="dark"] .tr-btn-primary { background: #6366F1; }
+:root[data-theme="dark"] .tr-btn-primary:hover:not(:disabled) { background: #5558E6; }
+:root[data-theme="dark"] .tr-btn-danger { background: rgba(239,68,68,.12); }
+:root[data-theme="dark"] .tr-btn-danger:hover:not(:disabled) { background: #EF4444; }
+:root[data-theme="dark"] .tr-toast { background: #262626; }
+:root[data-theme="dark"] .tr-overlay, :root[data-theme="dark"] .tr-scrim { background: rgba(0,0,0,.65); }
+:root[data-theme="dark"] .tr-card:hover { box-shadow: 0 16px 32px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .tr-drawer { box-shadow: -24px 0 60px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .tr-stat.tone-green { --c: #4ADE80; } :root[data-theme="dark"] .tr-stat.tone-amber { --c: #FBBF24; } :root[data-theme="dark"] .tr-stat.tone-violet { --c: #C4B5FD; }
+:root[data-theme="dark"] .st-green { color: #4ADE80; } :root[data-theme="dark"] .st-blue { color: #93C5FD; } :root[data-theme="dark"] .st-amber { color: #FBBF24; } :root[data-theme="dark"] .st-red { color: #F87171; }
+:root[data-theme="dark"] .tr-pill.ph-phase-i { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .tr-pill.ph-phase-ii { background: rgba(59,130,246,.18); color: #93C5FD; }
+:root[data-theme="dark"] .tr-pill.ph-phase-iii { background: rgba(139,92,246,.18); color: #C4B5FD; }
+:root[data-theme="dark"] .tr-pill.ph-phase-iv { background: rgba(34,197,94,.14); color: #4ADE80; }
+/* Animations */
+@keyframes trRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes trFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes trPop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes trSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes trToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* Responsive */
+@media (max-width: 1024px) { .tr-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 640px) {
+  .tr-page { --pad-x: 14px; --pad-t: 16px; }
+  .tr-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
+  .tr-title { font-size: 21px; } .tr-subtitle { display: none; }
+  .tr-add { height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+  .tr-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+  .tr-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; } .tr-stat-ic { display: none; } .tr-stat-label { font-size: 11.5px; } .tr-stat-val { font-size: 20px; }
+  .tr-search { height: 48px; border-radius: 14px; }
+  .tr-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad-x) * -1); padding: 2px var(--pad-x) 6px; scrollbar-width: none; }
+  .tr-chips::-webkit-scrollbar { display: none; }
+  .tr-grid { grid-template-columns: 1fr; gap: 14px; }
+  .tr-card { padding: 18px; border-radius: 18px; }
+  .tr-countrow { flex-direction: column; align-items: flex-start; }
+  .tr-overlay { align-items: flex-end; padding: 0; }
+  .tr-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: trSheet; }
+  .tr-modal-head, .tr-modal-body, .tr-modal-foot { padding-left: 20px; padding-right: 20px; }
+  .tr-modal-foot .tr-btn { flex: 1; }
+  .tr-drawer { width: 100vw; }
+  .tr-drawer-head, .tr-drawer-body, .tr-drawer-foot { padding-left: 18px; padding-right: 18px; }
+  .tr-two { grid-template-columns: 1fr; }
+  .tr-three { gap: 10px; }
+}
+@media (max-width: 380px) { .tr-three { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .tr-page *, .tr-overlay *, .tr-drawer *, .tr-scrim { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+`;

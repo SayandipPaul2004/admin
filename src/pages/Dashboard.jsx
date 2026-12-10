@@ -1,11 +1,11 @@
 /**
  * Dashboard.jsx — Accelia Clinical Solutions
- * Modern, fully responsive, industry-standard design.
+ * Overview of everything on the public website.
  */
-
-import { useState, useEffect, createContext, useContext } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hook/useAuth";
+import { useTheme } from "../context/ThemeContext";
 
 const API_URL = `${import.meta.env.VITE_API_URL}/api`;
 const getToken = () => localStorage.getItem("token");
@@ -16,536 +16,184 @@ const getAuthHeaders = () => ({
 
 function extractArray(data) {
   if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.data)) return data.data;
-  if (Array.isArray(data?.result)) return data.result;
-  if (Array.isArray(data?.results)) return data.results;
-  if (Array.isArray(data?.items)) return data.items;
-  if (Array.isArray(data?.jobs)) return data.jobs;
-  if (Array.isArray(data?.contacts)) return data.contacts;
-  if (Array.isArray(data?.locations)) return data.locations;
-  if (Array.isArray(data?.news)) return data.news;
-  if (Array.isArray(data?.events)) return data.events;
-  if (Array.isArray(data?.team)) return data.team;
-  if (Array.isArray(data?.solutions)) return data.solutions;
-  if (Array.isArray(data?.expertise)) return data.expertise;
+  for (const k of [
+    "data",
+    "result",
+    "results",
+    "items",
+    "jobs",
+    "contacts",
+    "locations",
+    "news",
+    "events",
+    "team",
+    "solutions",
+    "expertise",
+  ]) {
+    if (Array.isArray(data?.[k])) return data[k];
+  }
   return [];
 }
 
-/* ══════════ THEME ══════════════════════════════════════════════════ */
-export const ThemeContext = createContext({ dark: false, toggle: () => {} });
-export const useTheme = () => useContext(ThemeContext);
+/* ══════════ THEME (single shared context) ══════════ */
+// re-exported so any file still importing these from Dashboard keeps working
+export { ThemeContext, ThemeProvider, useTheme } from "../context/ThemeContext";
 
-export function ThemeProvider({ children }) {
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem("accelia-theme") === "dark";
-    } catch {
-      return false;
-    }
-  });
-  const toggle = () =>
-    setDark((d) => {
-      const next = !d;
-      try {
-        localStorage.setItem("accelia-theme", next ? "dark" : "light");
-      } catch {}
-      return next;
-    });
-  return (
-    <ThemeContext.Provider value={{ dark, toggle }}>
-      {children}
-    </ThemeContext.Provider>
-  );
-}
-
-/* ══════════ TOKENS ═════════════════════════════════════════════════ */
-const T = {
-  light: {
-    bg: "#F4F6FB",
-    card: "#FFFFFF",
-    topbar: "#FFFFFF",
-    border: "#E8ECF4",
-    text: "#0D1526",
-    sub: "#5C6882",
-    muted: "#9BA6BE",
-    accent: "#1E3A8A",
-    accentMid: "#2563EB",
-    accentSoft: "#EFF4FF",
-    shadow: "0 1px 3px rgba(14,20,40,.05), 0 6px 16px rgba(14,20,40,.07)",
-    shadowHover: "0 12px 32px rgba(14,20,40,.13)",
-    rowBorder: "#F0F3F9",
-    inputBg: "#F8F9FD",
-    sidebarBg: "#0D1E3D",
-    sidebarText: "rgba(255,255,255,0.6)",
-    sidebarActive: "#FFFFFF",
-    sidebarAccent: "#3B82F6",
-  },
-  dark: {
-    bg: "#080D18",
-    card: "#0F1729",
-    topbar: "#0F1729",
-    border: "rgba(255,255,255,.07)",
-    text: "#E2E8F6",
-    sub: "#7A8BAA",
-    muted: "#4A5568",
-    accent: "#60A5FA",
-    accentMid: "#3B82F6",
-    accentSoft: "rgba(59,130,246,.1)",
-    shadow: "0 2px 8px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3)",
-    shadowHover: "0 16px 40px rgba(0,0,0,.5)",
-    rowBorder: "rgba(255,255,255,.05)",
-    inputBg: "rgba(255,255,255,.04)",
-    sidebarBg: "#080D18",
-    sidebarText: "rgba(255,255,255,0.5)",
-    sidebarActive: "#FFFFFF",
-    sidebarAccent: "#3B82F6",
-  },
+/* ══════════ ICONS ══════════ */
+const Svg = ({ size = 18, sw = 1.8, className, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={sw}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className={className}
+    style={{ display: "block", flexShrink: 0 }}
+  >
+    {children}
+  </svg>
+);
+const Ic = {
+  calendar: (p) => (
+    <Svg {...p}>
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </Svg>
+  ),
+  news: (p) => (
+    <Svg {...p}>
+      <path d="M5 4h11a2 2 0 012 2v14H7a2 2 0 01-2-2V4z" />
+      <path d="M18 9h2v9a2 2 0 01-2 2M9 8h5M9 12h5M9 16h3" />
+    </Svg>
+  ),
+  briefcase: (p) => (
+    <Svg {...p}>
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2M2 13h20" />
+    </Svg>
+  ),
+  bulb: (p) => (
+    <Svg {...p}>
+      <path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z" />
+    </Svg>
+  ),
+  mail: (p) => (
+    <Svg {...p}>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M3 8l9 6 9-6" />
+    </Svg>
+  ),
+  pin: (p) => (
+    <Svg {...p}>
+      <path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </Svg>
+  ),
+  award: (p) => (
+    <Svg {...p}>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8.5 14L7 22l5-3 5 3-1.5-8" />
+    </Svg>
+  ),
+  users: (p) => (
+    <Svg {...p}>
+      <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+    </Svg>
+  ),
+  arrow: (p) => (
+    <Svg {...p} sw={2.2}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Svg>
+  ),
+  refresh: (p) => (
+    <Svg {...p}>
+      <path d="M21 12a9 9 0 11-3-6.7L21 8" />
+      <path d="M21 3v5h-5" />
+    </Svg>
+  ),
+  sun: (p) => (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </Svg>
+  ),
+  moon: (p) => (
+    <Svg {...p}>
+      <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />
+    </Svg>
+  ),
+  plus: (p) => (
+    <Svg {...p} sw={2.2}>
+      <path d="M12 5v14M5 12h14" />
+    </Svg>
+  ),
+  inbox: (p) => (
+    <Svg {...p}>
+      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+      <path d="M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z" />
+    </Svg>
+  ),
+  alert: (p) => (
+    <Svg {...p}>
+      <path d="M12 9v4M12 17h.01" />
+      <path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" />
+    </Svg>
+  ),
 };
-function useTokens() {
-  const { dark } = useTheme();
-  return dark ? T.dark : T.light;
-}
 
-/* ══════════ STAT CARD CONFIGS ══════════════════════════════════════ */
-const STATS = [
-  {
-    key: "events",
-    label: "Events",
-    gradient: "linear-gradient(135deg,#1E3A8A 0%,#2563EB 100%)",
-    icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
-    trend: "+12%",
-  },
-  {
-    key: "news",
-    label: "News",
-    gradient: "linear-gradient(135deg,#0F4C81 0%,#0EA5E9 100%)",
-    icon: "M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z",
-    trend: "+5%",
-  },
-  {
-    key: "jobs",
-    label: "Open Jobs",
-    gradient: "linear-gradient(135deg,#065F46 0%,#10B981 100%)",
-    icon: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m8 6H8",
-    trend: "Active",
-  },
-  {
-    key: "solutions",
-    label: "Solutions",
-    gradient: "linear-gradient(135deg,#4C1D95 0%,#8B5CF6 100%)",
-    icon: "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0",
-    trend: "Live",
-  },
-  {
-    key: "contacts",
-    label: "Contacts",
-    gradient: "linear-gradient(135deg,#7C2D12 0%,#EF4444 100%)",
-    icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M12 3a4 4 0 110 8 4 4 0 010-8z",
-    trend: "+8%",
-  },
-  {
-    key: "locations",
-    label: "Locations",
-    gradient: "linear-gradient(135deg,#831843 0%,#EC4899 100%)",
-    icon: "M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z",
-    trend: "Global",
-  },
-  {
-    key: "expertise",
-    label: "Expertise",
-    gradient: "linear-gradient(135deg,#134E4A 0%,#14B8A6 100%)",
-    icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z",
-    trend: "Areas",
-  },
-  {
-    key: "team",
-    label: "Team",
-    gradient: "linear-gradient(135deg,#1E3A5F 0%,#3B82F6 100%)",
-    icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
-    trend: "Members",
-  },
+/* ══════════ HELPERS ══════════ */
+const PALETTE = [
+  "#4F46E5",
+  "#0D9488",
+  "#D97706",
+  "#E11D48",
+  "#7C3AED",
+  "#0284C7",
+  "#16A34A",
+  "#DB2777",
 ];
+const pc = (i) => PALETTE[i % PALETTE.length];
 
-/* ══════════ SIDEBAR NAV ITEMS ══════════════════════════════════════ */
-const NAV_ITEMS = [
-  {
-    label: "Dashboard",
-    path: "/dashboard",
-    icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6",
-  },
-  {
-    label: "Events",
-    path: "/events",
-    icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
-  },
-  {
-    label: "News",
-    path: "/news",
-    icon: "M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z",
-  },
-  {
-    label: "Jobs",
-    path: "/jobs",
-    icon: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2",
-  },
-  {
-    label: "Solutions",
-    path: "/solutions",
-    icon: "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3",
-  },
-  {
-    label: "Contacts",
-    path: "/contacts",
-    icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M12 3a4 4 0 110 8 4 4 0 010-8z",
-  },
-  {
-    label: "Locations",
-    path: "/locations",
-    icon: "M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z",
-  },
-  {
-    label: "Expertise",
-    path: "/expertise",
-    icon: "M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2h-2",
-  },
-  {
-    label: "Team",
-    path: "/team",
-    icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
-  },
-];
-
-/* ══════════ GLOBAL CSS ═════════════════════════════════════════════ */
-const GLOBAL_CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap');
-
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-
-::-webkit-scrollbar{width:4px;}
-::-webkit-scrollbar-track{background:transparent;}
-::-webkit-scrollbar-thumb{background:rgba(99,130,200,.2);border-radius:4px;}
-::-webkit-scrollbar-thumb:hover{background:rgba(99,130,200,.35);}
-
-@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes countUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
-@keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
-@keyframes scaleIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
-
-/* ── Shell ── */
-.dash-shell{
-  display:block;
-  width:100%;
-  font-family:'DM Sans',sans-serif;
-  transition:background .3s;
+function str(val) {
+  if (val == null) return "";
+  if (typeof val === "string") return val;
+  if (typeof val === "number") return String(val);
+  if (typeof val === "object") return val.name || val.title || val.label || "";
+  return String(val);
 }
-
-/* ── Main ── */
-.dash-main{
-  width:100%;
-  display:flex;flex-direction:column;
-  transition:background .3s;
-}
-
-/* ── Topbar ── */
-.dash-topbar{
-  height:64px;flex-shrink:0;
-  display:flex;align-items:center;
-  justify-content:space-between;
-  padding:0 24px;gap:12px;
-  border-bottom:1.5px solid;
-  transition:background .25s,border-color .25s;
-}
-
-/* ── Scroll body ── */
-.dash-body{
-  width:100%;
-  overflow-x:hidden;
-  padding:24px;
-}
-
-/* ── Stat grid ── */
-.stat-grid{
-  display:grid;
-  grid-template-columns:repeat(4,1fr);
-  gap:14px;margin-bottom:20px;
-}
-
-/* ── Main panels ── */
-.main-panels{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:16px;margin-bottom:16px;
-}
-
-/* ── Bottom row ── */
-.bottom-row{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:16px;
-}
-
-/* ── Stat card ── */
-.stat-card{
-  border-radius:16px;
-  padding:20px 18px 16px;
-  position:relative;overflow:hidden;
-  cursor:default;
-  transition:transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s;
-}
-.stat-card:hover{transform:translateY(-4px) scale(1.02);}
-.stat-card__noise{
-  position:absolute;inset:0;
-  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-  pointer-events:none;
-}
-.stat-card__glow{
-  position:absolute;top:-20px;right:-20px;
-  width:90px;height:90px;border-radius:50%;
-  background:rgba(255,255,255,.1);
-  pointer-events:none;
-}
-.stat-card__icon{
-  width:40px;height:40px;border-radius:12px;
-  background:rgba(255,255,255,.15);
-  display:flex;align-items:center;justify-content:center;
-  margin-bottom:14px;backdrop-filter:blur(4px);
-  border:1px solid rgba(255,255,255,.2);
-}
-.stat-card__num{
-  font-family:'Plus Jakarta Sans',sans-serif;
-  font-size:32px;font-weight:800;
-  color:#fff;line-height:1;
-  letter-spacing:-1px;
-  animation:countUp .5s ease both;
-}
-.stat-card__label{
-  font-size:11px;color:rgba(255,255,255,.65);
-  margin-top:4px;font-weight:600;
-  letter-spacing:.06em;text-transform:uppercase;
-}
-.stat-card__trend{
-  position:absolute;top:16px;right:14px;
-  font-size:10px;font-weight:700;
-  color:rgba(255,255,255,.7);
-  background:rgba(255,255,255,.15);
-  padding:3px 8px;border-radius:999px;
-  border:1px solid rgba(255,255,255,.2);
-}
-
-/* ── Section card ── */
-.section-card{
-  border-radius:16px;border:1.5px solid;
-  transition:box-shadow .2s,background .25s;
-  overflow:hidden;
-}
-.section-card:hover{box-shadow:var(--card-shadow-hover,none);}
-.section-card__header{
-  display:flex;align-items:center;
-  justify-content:space-between;
-  padding:16px 18px 12px;gap:8px;
-  border-bottom:1px solid;
-}
-.section-card__title{
-  font-family:'Plus Jakarta Sans',sans-serif;
-  font-size:13.5px;font-weight:700;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;
-}
-.section-card__body{padding:4px 18px 10px;}
-
-.view-all-btn{
-  font-size:10.5px;font-weight:700;
-  letter-spacing:.06em;cursor:pointer;
-  background:none;border:none;
-  font-family:'DM Sans',sans-serif;
-  transition:opacity .15s;
-  white-space:nowrap;flex-shrink:0;
-  padding:5px 10px;border-radius:8px;
-}
-.view-all-btn:hover{opacity:.7;}
-
-/* ── Row item ── */
-.row-item{
-  display:flex;align-items:center;gap:10px;
-  padding:10px 0;border-bottom:1px solid;
-  transition:background .15s;
-}
-.row-item:last-child{border-bottom:none;}
-
-/* ── Badge ── */
-.badge{
-  display:inline-flex;align-items:center;
-  font-size:9.5px;font-weight:700;
-  padding:3px 8px;border-radius:999px;
-  font-family:'DM Sans',sans-serif;
-  letter-spacing:.04em;white-space:nowrap;flex-shrink:0;
-}
-
-/* ── Avatar ── */
-.avatar{
-  border-radius:50%;flex-shrink:0;
-  display:flex;align-items:center;justify-content:center;
-  font-family:'Plus Jakarta Sans',sans-serif;
-  font-weight:700;
-}
-
-/* ── Toggle ── */
-.theme-toggle{
-  display:flex;align-items:center;gap:6px;
-  padding:6px 12px;border-radius:10px;
-  border:1.5px solid;cursor:pointer;
-  transition:all .2s;user-select:none;
-  font-family:'DM Sans',sans-serif;
-  font-size:12px;font-weight:600;flex-shrink:0;
-}
-.tt-track{
-  width:30px;height:16px;border-radius:9px;
-  position:relative;transition:background .25s;flex-shrink:0;
-}
-.tt-knob{
-  position:absolute;top:2px;left:2px;
-  width:12px;height:12px;border-radius:50%;
-  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);
-  transition:transform .25s cubic-bezier(.34,1.56,.64,1);
-}
-.tt-on .tt-knob{transform:translateX(14px);}
-
-/* ── Welcome banner ── */
-.welcome-banner{
-  margin-bottom:20px;padding:16px 20px;
-  border-radius:16px;
-  display:flex;align-items:center;
-  justify-content:space-between;
-  flex-wrap:wrap;gap:10px;
-  animation:fadeUp .4s ease both;
-  border:1.5px solid;
-}
-
-/* ── Spinner ── */
-.spinner{
-  width:20px;height:20px;
-  border:2px solid rgba(99,130,200,.15);
-  border-top-color:#3B82F6;
-  border-radius:50%;
-  animation:spin .7s linear infinite;
-  margin:16px auto;
-}
-
-/* ── Truncate ── */
-.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.expertise-desc{
-  font-size:11px;overflow:hidden;
-  display:-webkit-box;-webkit-line-clamp:2;
-  -webkit-box-orient:vertical;line-height:1.4;word-break:break-word;
-}
-
-/* ════ RESPONSIVE ════════════════════════════════════════ */
-
-@media(max-width:1100px){
-  .bottom-row{grid-template-columns:1fr 1fr;}
-}
-
-@media(max-width:900px){
-  .stat-grid{grid-template-columns:repeat(4,1fr);}
-  .main-panels{grid-template-columns:1fr;}
-  .bottom-row{grid-template-columns:1fr 1fr;}
-  .dash-body{padding:16px;}
-  .dash-topbar{padding:0 16px;}
-}
-
-@media(max-width:640px){
-  .stat-grid{
-    grid-template-columns:repeat(2,1fr);
-    gap:10px;margin-bottom:14px;
-  }
-  .main-panels{gap:12px;margin-bottom:12px;}
-  .bottom-row{grid-template-columns:1fr;gap:12px;}
-  .dash-body{padding:12px;}
-  .dash-topbar{height:56px;padding:0 14px;}
-  .stat-card{padding:16px 14px 12px;}
-  .stat-card__num{font-size:26px;}
-  .welcome-banner{padding:13px 15px;}
-}
-
-@media(max-width:380px){
-  .stat-grid{gap:8px;}
-  .stat-card__num{font-size:22px;}
-  .dash-body{padding:10px;}
-}
-`;
-
-/* ══════════ HELPERS ════════════════════════════════════════════════ */
-function SvgIcon({ d, size = 16, stroke = "currentColor" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={stroke}
-      strokeWidth="1.8"
-      style={{ width: size, height: size, flexShrink: 0 }}
-    >
-      <path d={d} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function Spinner() {
-  return <div className="spinner" />;
-}
-
-function Avatar({ name = "?", color = "#2563EB", size = 32 }) {
-  const letters =
-    name
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase() || "?";
-  return (
-    <div
-      className="avatar"
-      style={{
-        width: size,
-        height: size,
-        background: color + "1A",
-        border: `1.5px solid ${color}35`,
-        fontSize: size * 0.33,
-        color,
-      }}
-    >
-      {letters}
-    </div>
-  );
-}
-
-function Empty({ msg = "No data found." }) {
-  const tok = useTokens();
-  return (
-    <p
-      style={{
-        fontSize: 12.5,
-        color: tok.muted,
-        textAlign: "center",
-        padding: "20px 0",
-        fontStyle: "italic",
-      }}
-    >
-      {msg}
-    </p>
-  );
-}
+const fmtDate = (val) => {
+  if (!val) return "";
+  const d = new Date(val);
+  return isNaN(d)
+    ? ""
+    : d.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
+const initials = (name = "?") =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase() || "?";
 
 function useCountUp(target, go) {
   const [n, setN] = useState(0);
   useEffect(() => {
-    if (!go || target === null) return;
+    if (!go || target == null) return;
     let raf;
-    const t0 = performance.now(),
-      dur = 1400;
+    const t0 = performance.now();
+    const dur = 1100;
     const tick = (now) => {
       const p = Math.min((now - t0) / dur, 1);
       setN(Math.round((1 - Math.pow(1 - p, 3)) * target));
@@ -557,969 +205,760 @@ function useCountUp(target, go) {
   return n;
 }
 
-const STATUS_MAP = {
-  Active: { bg: "rgba(16,185,129,.12)", color: "#10B981" },
-  Completed: { bg: "rgba(59,130,246,.12)", color: "#3B82F6" },
-  Pending: { bg: "rgba(245,158,11,.12)", color: "#F59E0B" },
-  Recruiting: { bg: "rgba(239,68,68,.12)", color: "#EF4444" },
-  Published: { bg: "rgba(16,185,129,.12)", color: "#10B981" },
-  Draft: { bg: "rgba(245,158,11,.12)", color: "#F59E0B" },
-  Hidden: { bg: "rgba(148,163,184,.12)", color: "#94A3B8" },
-  Open: { bg: "rgba(16,185,129,.12)", color: "#10B981" },
-  Closed: { bg: "rgba(239,68,68,.12)", color: "#EF4444" },
+/* ══════════ CONFIG ══════════ */
+const GROUPS = [
+  {
+    id: "content",
+    title: "Content",
+    sub: "Events and news published on your website",
+  },
+  {
+    id: "people",
+    title: "Careers & team",
+    sub: "Open roles and the people behind Accelia",
+  },
+  {
+    id: "network",
+    title: "Business network",
+    sub: "Services, expertise, offices and enquiries",
+  },
+];
+
+const PANELS = [
+  {
+    key: "events",
+    group: "content",
+    title: "Events",
+    sub: "Upcoming and past events",
+    Icon: Ic.calendar,
+    route: "/events",
+    tone: "#4F46E5",
+    path: "events?admin=true",
+    empty: "No events yet.",
+  },
+  {
+    key: "news",
+    group: "content",
+    title: "News",
+    sub: "Latest articles and updates",
+    Icon: Ic.news,
+    route: "/news",
+    tone: "#0284C7",
+    path: "news?limit=100&page=1&admin=true",
+    empty: "No news yet.",
+  },
+  {
+    key: "jobs",
+    group: "people",
+    title: "Jobs",
+    sub: "Current job openings",
+    Icon: Ic.briefcase,
+    route: "/jobs",
+    tone: "#16A34A",
+    path: "jobs",
+    empty: "No job posts yet.",
+  },
+  {
+    key: "team",
+    group: "people",
+    title: "Team",
+    sub: "People shown on the website",
+    Icon: Ic.users,
+    route: "/team",
+    tone: "#2563EB",
+    path: "team",
+    empty: "No team members yet.",
+  },
+  {
+    key: "solutions",
+    group: "network",
+    title: "Solutions",
+    sub: "Services we offer",
+    Icon: Ic.bulb,
+    route: "/solutions",
+    tone: "#7C3AED",
+    path: "solutions",
+    empty: "No solutions yet.",
+  },
+  {
+    key: "expertise",
+    group: "network",
+    title: "Expertise",
+    sub: "Therapeutic areas",
+    Icon: Ic.award,
+    route: "/expertise",
+    tone: "#0D9488",
+    path: "expertise",
+    empty: "No expertise areas yet.",
+  },
+  {
+    key: "locations",
+    group: "network",
+    title: "Locations",
+    sub: "Office and site locations",
+    Icon: Ic.pin,
+    route: "/locations",
+    tone: "#D97706",
+    path: "locations",
+    empty: "No locations yet.",
+  },
+  {
+    key: "contacts",
+    group: "network",
+    title: "Contacts",
+    sub: "Recent enquiries",
+    Icon: Ic.mail,
+    route: "/contacts",
+    tone: "#E11D48",
+    path: "contacts",
+    empty: "No contacts yet.",
+  },
+];
+
+/* ══════════ ROW BUILDERS ══════════ */
+const activeBadge = (v, on = "Active", off = "Hidden") =>
+  v === true
+    ? { label: on, tone: "green" }
+    : v === false
+      ? { label: off, tone: "slate" }
+      : null;
+
+const Lead = ({ Icon, color }) => (
+  <span className="dx-lead" style={{ "--c": color }}>
+    <Icon size={18} />
+  </span>
+);
+const Avatar = ({ name, color }) => (
+  <span className="dx-av" style={{ "--c": color }}>
+    {initials(name)}
+  </span>
+);
+
+const ROW = {
+  events: (e, i) => ({
+    lead: <Lead Icon={Ic.calendar} color={pc(i)} />,
+    title: str(e.title || e.name) || "Event",
+    meta: [
+      str(e.location || e.venue || e.city),
+      fmtDate(e.date || e.eventDate || e.startDate || e.createdAt),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    badge:
+      activeBadge(e.isActive, "Upcoming", "Past") ||
+      (e.status ? { label: str(e.status), tone: "indigo" } : null),
+  }),
+  news: (n, i) => {
+    const live = n.published ?? n.isPublished ?? n.isActive;
+    return {
+      lead: <Lead Icon={Ic.news} color={pc(i + 1)} />,
+      title: str(n.title || n.headline) || "News",
+      meta: [
+        str(n.category || n.type),
+        fmtDate(n.publishedAt || n.date || n.createdAt),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      badge:
+        activeBadge(live, "Published", "Draft") ||
+        (n.status ? { label: str(n.status), tone: "indigo" } : null),
+    };
+  },
+  jobs: (j, i) => ({
+    lead: <Lead Icon={Ic.briefcase} color={pc(i + 2)} />,
+    title: str(j.title || j.position) || "Job",
+    meta: [
+      str(j.department || j.dept),
+      str(j.type || j.employmentType),
+      str(j.location),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    badge:
+      activeBadge(j.isActive, "Open", "Closed") ||
+      (j.status ? { label: str(j.status), tone: "indigo" } : null),
+  }),
+  team: (m, i) => {
+    const name = str(m.name || m.fullName) || "Member";
+    return {
+      lead: <Avatar name={name} color={pc(i)} />,
+      title: name,
+      meta: str(m.department || m.dept || m.designation || m.role),
+      badge: activeBadge(m.isActive),
+    };
+  },
+  solutions: (s, i) => ({
+    lead: <Lead Icon={Ic.bulb} color={pc(i + 4)} />,
+    title: str(s.title || s.name) || "Solution",
+    meta: str(s.category || s.type),
+    badge: activeBadge(s.isActive),
+  }),
+  expertise: (e, i) => ({
+    lead: e.icon ? (
+      <span className="dx-lead dx-emoji" style={{ "--c": pc(i + 1) }}>
+        {str(e.icon)}
+      </span>
+    ) : (
+      <Lead Icon={Ic.award} color={pc(i + 1)} />
+    ),
+    title: str(e.title || e.name) || "Expertise",
+    meta: str(e.desc),
+    clamp: true,
+    badge: activeBadge(e.isActive),
+  }),
+  locations: (l, i) => ({
+    lead: <Lead Icon={Ic.pin} color={pc(i + 3)} />,
+    title: str(l.name || l.title || l.city || l.locationName) || "Location",
+    meta: [l.city, l.state, l.country].map(str).filter(Boolean).join(", "),
+    badge: activeBadge(l.isActive),
+  }),
+  contacts: (c, i) => {
+    const name =
+      str(c.name || c.fullName) ||
+      `${str(c.firstName)} ${str(c.lastName)}`.trim() ||
+      "Contact";
+    return {
+      lead: <Avatar name={name} color={pc(i + 5)} />,
+      title: name,
+      meta: str(c.email || c.phone || c.organization),
+      badge: c.status
+        ? { label: str(c.status), tone: "indigo" }
+        : c.isRead === false
+          ? { label: "New", tone: "indigo" }
+          : null,
+    };
+  },
 };
 
-function StatusBadge({ status }) {
-  if (!status) return null;
-  const s = STATUS_MAP[status] || {
-    bg: "rgba(148,163,184,.12)",
-    color: "#94A3B8",
-  };
-  return (
-    <span className="badge" style={{ background: s.bg, color: s.color }}>
-      {status}
-    </span>
-  );
-}
+/* ══════════ SMALL COMPONENTS ══════════ */
+const Badge = ({ label, tone = "slate" }) => (
+  <span className={`dx-badge b-${tone}`}>{label}</span>
+);
 
-/* ══════════ STAT CARD ══════════════════════════════════════════════ */
-function StatCard({ stat, value, idx, go }) {
-  const num = useCountUp(value ?? 0, go);
+function Row({ lead, title, meta, clamp, badge, onClick }) {
   return (
-    <div
-      className="stat-card"
-      style={{
-        background: stat.gradient,
-        boxShadow: "0 8px 24px rgba(0,0,0,.18)",
-        animation: `scaleIn .4s ease ${idx * 50}ms both`,
-      }}
-    >
-      <div className="stat-card__noise" />
-      <div className="stat-card__glow" />
-      <div className="stat-card__trend">{stat.trend}</div>
-      <div className="stat-card__icon">
-        <SvgIcon d={stat.icon} size={18} stroke="rgba(255,255,255,.9)" />
-      </div>
-      <div className="stat-card__num">
-        {value === null ? "—" : num.toLocaleString()}
-      </div>
-      <div className="stat-card__label">{stat.label}</div>
-    </div>
-  );
-}
-
-/* ══════════ SECTION CARD ═══════════════════════════════════════════ */
-function SectionCard({
-  title,
-  iconD,
-  onViewAll,
-  delay = 0,
-  loading,
-  children,
-}) {
-  const tok = useTokens();
-  return (
-    <div
-      className="section-card"
-      style={{
-        background: tok.card,
-        borderColor: tok.border,
-        boxShadow: tok.shadow,
-        animation: `fadeUp .45s ease ${delay}ms both`,
-        "--card-shadow-hover": tok.shadowHover,
-      }}
-    >
-      <div className="section-card__header" style={{ borderColor: tok.border }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            minWidth: 0,
-            flex: 1,
-          }}
-        >
-          {iconD && (
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                background: tok.accentSoft,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <SvgIcon d={iconD} size={14} stroke={tok.accentMid} />
-            </div>
-          )}
-          <span className="section-card__title" style={{ color: tok.text }}>
-            {title}
-          </span>
-        </div>
-        {onViewAll && (
-          <button
-            className="view-all-btn"
-            onClick={onViewAll}
-            style={{ color: tok.accentMid, background: tok.accentSoft }}
-          >
-            View All →
-          </button>
+    <button type="button" className="dx-row" onClick={onClick}>
+      {lead}
+      <span className="dx-row-main">
+        <span className="dx-row-title">{title}</span>
+        {meta && (
+          <span className={`dx-row-meta ${clamp ? "clamp" : ""}`}>{meta}</span>
         )}
-      </div>
-      <div className="section-card__body">
-        {loading ? <Spinner /> : children}
-      </div>
-    </div>
-  );
-}
-
-/* ══════════ ICON BOX ═══════════════════════════════════════════════ */
-const PALETTE = [
-  "#2563EB",
-  "#10B981",
-  "#F59E0B",
-  "#EF4444",
-  "#8B5CF6",
-  "#EC4899",
-  "#0EA5E9",
-  "#14B8A6",
-];
-const pc = (i) => PALETTE[i % PALETTE.length];
-
-function IconBox({ color, iconD, size = 30 }) {
-  return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 9,
-        flexShrink: 0,
-        background: color + "15",
-        border: `1.5px solid ${color}28`,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color,
-      }}
-    >
-      <SvgIcon d={iconD} size={13} stroke={color} />
-    </div>
-  );
-}
-
-/* ══════════ THEME TOGGLE ═══════════════════════════════════════════ */
-function ThemeToggle() {
-  const { dark, toggle } = useTheme();
-  const tok = useTokens();
-  return (
-    <button
-      className="theme-toggle"
-      onClick={toggle}
-      style={{
-        border: `1.5px solid ${tok.border}`,
-        background: tok.inputBg,
-        color: tok.sub,
-      }}
-    >
-      <span style={{ fontSize: 13 }}>{dark ? "☀️" : "🌙"}</span>
-      <span
-        className="theme-label-text"
-        style={{ fontSize: 12, fontWeight: 600 }}
-      >
-        {dark ? "Light" : "Dark"}
       </span>
-      <div
-        className={`tt-track${dark ? " tt-on" : ""}`}
-        style={{ background: dark ? tok.accentMid : tok.border }}
-      >
-        <div className="tt-knob" />
-      </div>
+      {badge && <Badge {...badge} />}
     </button>
   );
 }
 
-/* ══════════ SIDEBAR ════════════════════════════════════════════════ */
-function Sidebar({ collapsed, setCollapsed }) {
-  const navigate = useNavigate();
-  const { logout } = useAuth();
-  const loc = window.location.pathname;
+// Compact stat: icon + label + number (muted when zero)
+function StatCard({ spec, value, idx, go, onClick }) {
+  const n = useCountUp(value ?? 0, go);
+  const Icon = spec.Icon;
+  return (
+    <button
+      type="button"
+      className={`dx-stat ${value === 0 ? "is-zero" : ""}`}
+      style={{ "--c": spec.tone, animationDelay: `${idx * 40}ms` }}
+      onClick={onClick}
+    >
+      <span className="dx-tile">
+        <Icon size={19} />
+      </span>
+      <span className="dx-stat-text">
+        <span className="dx-stat-label">{spec.title}</span>
+        <span className="dx-stat-val">
+          {value == null ? (
+            <span className="dx-shimmer dx-num-skel" />
+          ) : (
+            n.toLocaleString()
+          )}
+        </span>
+      </span>
+      <span className="dx-stat-arrow">
+        <Ic.arrow size={15} />
+      </span>
+    </button>
+  );
+}
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
-  };
+function Panel({ spec, items, error, navigate, delay }) {
+  const Icon = spec.Icon;
+  const loading = items === null;
+  const limit = 5;
+  const shown = (items || []).slice(0, limit);
+  const go = () => navigate(spec.route);
 
   return (
-    <div
-      className={`dash-sidebar${collapsed ? " collapsed" : ""}`}
-      style={{ background: T.light.sidebarBg }}
+    <section
+      className="dx-panel"
+      style={{ "--c": spec.tone, animationDelay: `${delay}ms` }}
     >
-      {/* Logo */}
-      <div className="sidebar-logo">
-        <div className="sidebar-logo-icon">A</div>
-        <div className="sidebar-logo-text">
-          Accelia
-          <br />
-          <span style={{ fontSize: 10, opacity: 0.6, fontWeight: 500 }}>
-            Admin Panel
-          </span>
+      <header className="dx-panel-head">
+        <span className="dx-tile">
+          <Icon size={19} />
+        </span>
+        <div className="dx-panel-title">
+          <h3>{spec.title}</h3>
+          <p>{spec.sub}</p>
         </div>
+        {!loading && !error && <span className="dx-count">{items.length}</span>}
+        <button
+          type="button"
+          className="dx-viewall"
+          onClick={go}
+          aria-label={`View all ${spec.title}`}
+        >
+          <span>View all</span>
+          <Ic.arrow size={14} />
+        </button>
+      </header>
+
+      <div className="dx-panel-body">
+        {loading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="dx-skel-row">
+              <span
+                className="dx-shimmer"
+                style={{ width: 38, height: 38, borderRadius: 12 }}
+              />
+              <span
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                <span
+                  className="dx-shimmer"
+                  style={{ height: 12, width: "62%" }}
+                />
+                <span
+                  className="dx-shimmer"
+                  style={{ height: 10, width: "40%" }}
+                />
+              </span>
+            </div>
+          ))
+        ) : error ? (
+          <div className="dx-empty">
+            <span className="dx-empty-icon warn">
+              <Ic.alert size={20} />
+            </span>
+            <strong>Couldn't load {spec.title.toLowerCase()}</strong>
+            <small>Check your connection and try Refresh.</small>
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="dx-empty">
+            <span className="dx-empty-icon">
+              <Ic.inbox size={20} />
+            </span>
+            <strong>{spec.empty}</strong>
+            <small>Add some from the {spec.title.toLowerCase()} page.</small>
+          </div>
+        ) : (
+          shown.map((it, i) => (
+            <Row key={it._id || i} {...ROW[spec.key](it, i)} onClick={go} />
+          ))
+        )}
       </div>
 
-      {/* Nav */}
-      <nav className="sidebar-nav">
-        <div
-          className="sidebar-section-label"
-          style={{ color: "rgba(255,255,255,.3)" }}
-        >
-          MAIN
-        </div>
-        {NAV_ITEMS.slice(0, 1).map((item) => (
-          <button
-            key={item.path}
-            className={`nav-item${loc === item.path ? " active" : ""}`}
-            onClick={() => navigate(item.path)}
-            style={{
-              color: loc === item.path ? "#fff" : "rgba(255,255,255,.55)",
-            }}
-            title={collapsed ? item.label : undefined}
-          >
-            <SvgIcon d={item.icon} size={17} stroke="currentColor" />
-            <span className="nav-item-label">{item.label}</span>
-          </button>
-        ))}
-
-        <div
-          className="sidebar-section-label"
-          style={{ color: "rgba(255,255,255,.3)" }}
-        >
-          CONTENT
-        </div>
-        {NAV_ITEMS.slice(1).map((item) => (
-          <button
-            key={item.path}
-            className={`nav-item${loc === item.path ? " active" : ""}`}
-            onClick={() => navigate(item.path)}
-            style={{
-              color: loc === item.path ? "#fff" : "rgba(255,255,255,.55)",
-            }}
-            title={collapsed ? item.label : undefined}
-          >
-            <SvgIcon d={item.icon} size={17} stroke="currentColor" />
-            <span className="nav-item-label">{item.label}</span>
-          </button>
-        ))}
-      </nav>
-
-      {/* Bottom */}
-      <div className="sidebar-bottom">
-        {/* Logout */}
-        <button
-          className="sidebar-collapse-btn"
-          onClick={handleLogout}
-          style={{ color: "rgba(255,255,255,.4)", fontSize: 12.5 }}
-          title={collapsed ? "Logout" : undefined}
-        >
-          <SvgIcon
-            d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"
-            size={17}
-            stroke="currentColor"
-          />
-          <span
-            className="nav-item-label"
-            style={{ color: "rgba(255,255,255,.4)" }}
-          >
-            Logout
-          </span>
+      {!loading && !error && items.length > limit && (
+        <button type="button" className="dx-more" onClick={go}>
+          View {items.length - limit} more
+          <Ic.arrow size={14} />
         </button>
-        {/* Collapse toggle */}
-        <button
-          className="sidebar-collapse-btn"
-          onClick={() => setCollapsed((c) => !c)}
-          style={{ color: "rgba(255,255,255,.35)", marginTop: 2, fontSize: 12 }}
-          title={collapsed ? "Expand" : "Collapse"}
-        >
-          <SvgIcon
-            d={
-              collapsed
-                ? "M13 5l7 7-7 7M5 5l7 7-7 7"
-                : "M11 19l-7-7 7-7m8 14l-7-7 7-7"
-            }
-            size={16}
-            stroke="currentColor"
-          />
-          <span
-            className="nav-item-label"
-            style={{ color: "rgba(255,255,255,.35)" }}
-          >
-            Collapse
-          </span>
-        </button>
+      )}
+    </section>
+  );
+}
+
+/* ══════════ DASHBOARD ══════════ */
+export default function Dashboard() {
+  const { admin } = useAuth();
+  const { dark, toggle } = useTheme();
+  const navigate = useNavigate();
+
+  const [data, setData] = useState(() =>
+    Object.fromEntries(PANELS.map((p) => [p.key, null])),
+  );
+  const [errors, setErrors] = useState({});
+  const [refreshing, setRefreshing] = useState(false);
+  const [updated, setUpdated] = useState(null);
+  const [go, setGo] = useState(false);
+  const alive = useRef(true);
+
+  const loadAll = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all(
+      PANELS.map(async (p) => {
+        try {
+          const res = await fetch(`${API_URL}/${p.path}`, {
+            headers: getAuthHeaders(),
+          });
+          if (!res.ok) throw new Error(String(res.status));
+          const arr = extractArray(await res.json());
+          if (!alive.current) return;
+          setData((d) => ({ ...d, [p.key]: arr }));
+          setErrors((e) => ({ ...e, [p.key]: false }));
+        } catch {
+          if (!alive.current) return;
+          setData((d) => ({ ...d, [p.key]: d[p.key] ?? [] }));
+          setErrors((e) => ({ ...e, [p.key]: true }));
+        }
+      }),
+    );
+    if (alive.current) {
+      setRefreshing(false);
+      setUpdated(new Date());
+    }
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    loadAll();
+    const t = setTimeout(() => setGo(true), 200);
+    return () => {
+      alive.current = false;
+      clearTimeout(t);
+    };
+  }, [loadAll]);
+
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = admin?.name?.split(" ")[0] || "there";
+  const todayStr = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const allLoaded = PANELS.every((p) => data[p.key] !== null);
+  const total = PANELS.reduce((sum, p) => sum + (data[p.key]?.length || 0), 0);
+  const timeStr = updated?.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  return (
+    <div className="dx-page" data-theme={dark ? "dark" : "light"}>
+      <style>{CSS(dark)}</style>
+
+      {/* Header (sticky) */}
+      <header className="dx-header">
+        <div className="dx-header-in">
+          <div>
+            <p className="dx-eyebrow">{todayStr}</p>
+            <h1 className="dx-title">Dashboard</h1>
+            <p className="dx-subtitle">Your Accelia website at a glance.</p>
+          </div>
+          <div className="dx-header-btns">
+            <button
+              type="button"
+              className="dx-btn dx-btn-ghost"
+              onClick={loadAll}
+              disabled={refreshing}
+              aria-label="Refresh data"
+            >
+              <Ic.refresh size={16} className={refreshing ? "dx-spin" : ""} />
+              <span className="dx-btn-label">
+                {refreshing ? "Refreshing" : "Refresh"}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="dx-btn dx-btn-ghost"
+              onClick={toggle}
+              aria-label="Toggle theme"
+            >
+              {dark ? <Ic.sun size={16} /> : <Ic.moon size={16} />}
+              <span className="dx-btn-label">{dark ? "Light" : "Dark"}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="dx-inner">
+        {/* Welcome */}
+        <section className="dx-hero">
+          <div className="dx-hero-text">
+            <span className="dx-kicker">
+              <span className="dx-dot" />
+              {updated ? `Updated ${timeStr}` : "Syncing data…"}
+            </span>
+            <h2>
+              {greeting}, {firstName} 👋
+            </h2>
+            <p>Here is what is happening across your website today.</p>
+          </div>
+          <div className="dx-hero-side">
+            {allLoaded && (
+              <div className="dx-total">
+                <strong>{total.toLocaleString()}</strong>
+                <span>total records</span>
+              </div>
+            )}
+            <div className="dx-quick">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => navigate("/news")}
+              >
+                <Ic.plus size={15} /> Post news
+              </button>
+              <button type="button" onClick={() => navigate("/events")}>
+                <Ic.plus size={15} /> Post event
+              </button>
+              <button type="button" onClick={() => navigate("/jobs")}>
+                <Ic.plus size={15} /> Add job
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Overview */}
+        <div className="dx-section-head">
+          <h2>Overview</h2>
+          <p>Tap a card to manage it</p>
+        </div>
+        <div className="dx-stats">
+          {PANELS.map((p, i) => (
+            <StatCard
+              key={p.key}
+              spec={p}
+              value={data[p.key]?.length ?? null}
+              idx={i}
+              go={go}
+              onClick={() => navigate(p.route)}
+            />
+          ))}
+        </div>
+
+        {/* Grouped panels */}
+        {GROUPS.map((g) => (
+          <div key={g.id} className="dx-group">
+            <div className="dx-section-head">
+              <h2>{g.title}</h2>
+              <p>{g.sub}</p>
+            </div>
+            <div className="dx-grid">
+              {PANELS.filter((p) => p.group === g.id).map((p, i) => (
+                <Panel
+                  key={p.key}
+                  spec={p}
+                  items={data[p.key]}
+                  error={errors[p.key]}
+                  navigate={navigate}
+                  delay={i * 70}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-/* ══════════ DASHBOARD ══════════════════════════════════════════════ */
-export default function Dashboard() {
-  const { admin, logout } = useAuth();
-  const { dark } = useTheme();
-  const tok = useTokens();
-  const navigate = useNavigate();
-  const [go, setGo] = useState(false);
+/* ══════════ STYLES ══════════ */
+const CSS = (dark) => `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-  const [counts, setCounts] = useState({
-    events: null,
-    news: null,
-    jobs: null,
-    solutions: null,
-    contacts: null,
-    locations: null,
-    expertise: null,
-    team: null,
-  });
-  const [events, setEvents] = useState(null);
-  const [news, setNews] = useState(null);
-  const [jobs, setJobs] = useState(null);
-  const [solutions, setSolutions] = useState(null);
-  const [contacts, setContacts] = useState(null);
-  const [locations, setLocations] = useState(null);
-  const [expertise, setExpertise] = useState(null);
-  const [team, setTeam] = useState(null);
+html, body, #root { min-height: 100%; }
 
-  useEffect(() => {
-    const t = setTimeout(() => setGo(true), 300);
-    return () => clearTimeout(t);
-  }, []);
+.dx-page, .dx-page * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
+.dx-page h1, .dx-page h2, .dx-page h3, .dx-page p { margin: 0; }
+.dx-page button { font: inherit; }
 
-  const loadEndpoint = async (path, setter, key) => {
-    try {
-      const res = await fetch(`${API_URL}/${path}`, {
-        headers: getAuthHeaders(),
-      });
-      const raw = await res.json();
-      const arr = extractArray(raw);
-      setter(arr);
-      setCounts((c) => ({ ...c, [key]: arr.length }));
-    } catch {
-      setter([]);
-      setCounts((c) => ({ ...c, [key]: 0 }));
-    }
-  };
-
-  useEffect(() => {
-    loadEndpoint("events", setEvents, "events");
-    loadEndpoint("news", setNews, "news");
-    loadEndpoint("jobs", setJobs, "jobs");
-    loadEndpoint("solutions", setSolutions, "solutions");
-    loadEndpoint("contacts", setContacts, "contacts");
-    loadEndpoint("locations", setLocations, "locations");
-    loadEndpoint("expertise", setExpertise, "expertise");
-    loadEndpoint("team", setTeam, "team");
-  }, []);
-
-  const fmtDate = (val) => {
-    if (!val) return "";
-    try {
-      return new Date(val).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return "";
-    }
-  };
-
-  const firstName = admin?.name?.split(" ")[0] || "Admin";
-
-  /* icon paths */
-  const I = {
-    event:
-      "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
-    news: "M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z",
-    job: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2",
-    sol: "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0",
-    loc: "M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z",
-    team: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
-  };
-
-  return (
-    <>
-      <style>{GLOBAL_CSS}</style>
-      <div className="dash-shell" style={{ background: tok.bg }}>
-        {/* ── SIDEBAR ── */}
-
-        {/* ── MAIN ── */}
-        <div className="dash-main">
-          {/* ── TOPBAR ── */}
-          <div
-            className="dash-topbar"
-            style={{
-              background: tok.topbar,
-              borderColor: tok.border,
-              boxShadow: `0 1px 0 ${tok.border}`,
-            }}
-          >
-            {/* Left */}
-            <div>
-              <div
-                style={{
-                  fontFamily: "'Plus Jakarta Sans',sans-serif",
-                  fontSize: 17,
-                  fontWeight: 800,
-                  color: tok.text,
-                  lineHeight: 1,
-                  letterSpacing: "-.3px",
-                }}
-              >
-                Overview
-              </div>
-              <div style={{ fontSize: 11, color: tok.muted, marginTop: 2 }}>
-                {new Date().toLocaleDateString("en-IN", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </div>
-            </div>
-
-            {/* Right */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <ThemeToggle />
-              {/* Admin chip */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "5px 12px 5px 6px",
-                  borderRadius: 10,
-                  border: `1.5px solid ${tok.border}`,
-                  background: tok.inputBg,
-                }}
-              >
-                <div
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: "50%",
-                    flexShrink: 0,
-                    background: "linear-gradient(135deg,#1E3A8A,#3B82F6)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 10,
-                    fontWeight: 800,
-                    color: "#fff",
-                    fontFamily: "'Plus Jakarta Sans',sans-serif",
-                  }}
-                >
-                  {(admin?.name || "AD").slice(0, 2).toUpperCase()}
-                </div>
-                <span
-                  style={{ fontSize: 12.5, fontWeight: 600, color: tok.text }}
-                >
-                  {admin?.name || "Admin"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* ── BODY ── */}
-          <div className="dash-body">
-            {/* Welcome */}
-            <div
-              className="welcome-banner"
-              style={{
-                background: dark
-                  ? "rgba(37,99,235,.07)"
-                  : "linear-gradient(135deg,#EFF4FF,#F5F7FF)",
-                borderColor: dark ? "rgba(37,99,235,.18)" : "#D5E0FF",
-              }}
-            >
-              <div>
-                <div
-                  style={{
-                    fontFamily: "'Plus Jakarta Sans',sans-serif",
-                    fontSize: 15,
-                    fontWeight: 800,
-                    color: tok.text,
-                  }}
-                >
-                  Good{" "}
-                  {new Date().getHours() < 12
-                    ? "morning"
-                    : new Date().getHours() < 17
-                      ? "afternoon"
-                      : "evening"}
-                  , {firstName} 👋
-                </div>
-                <div style={{ fontSize: 12.5, color: tok.sub, marginTop: 3 }}>
-                  Here's what's happening with your clinical network today.
-                </div>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "6px 14px",
-                  borderRadius: 999,
-                  background: dark ? "rgba(16,185,129,.12)" : "#D1FAE5",
-                  border: `1.5px solid ${dark ? "rgba(16,185,129,.25)" : "#A7F3D0"}`,
-                }}
-              >
-                <div
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: "50%",
-                    background: "#10B981",
-                    animation: "pulse 2s infinite",
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: dark ? "#6EE7B7" : "#065F46",
-                  }}
-                >
-                  All systems operational
-                </span>
-              </div>
-            </div>
-
-            {/* ── STAT GRID ── */}
-            <div className="stat-grid">
-              {STATS.map((s, i) => (
-                <StatCard
-                  key={s.key}
-                  stat={s}
-                  value={counts[s.key]}
-                  idx={i}
-                  go={go}
-                />
-              ))}
-            </div>
-
-            {/* ── ROW 1: Events + Team/Jobs ── */}
-            <div className="main-panels">
-              <SectionCard
-                title="Upcoming Events"
-                iconD={I.event}
-                onViewAll={() => navigate("/events")}
-                delay={300}
-                loading={events === null}
-              >
-                {events?.length === 0 ? (
-                  <Empty msg="No events found." />
-                ) : (
-                  events?.slice(0, 5).map((e, i) => (
-                    <div
-                      key={e._id || i}
-                      className="row-item"
-                      style={{ borderColor: tok.rowBorder }}
-                    >
-                      <div
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: "50%",
-                          background: pc(i),
-                          flexShrink: 0,
-                        }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="truncate"
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: tok.text,
-                          }}
-                        >
-                          {e.title || e.name || "Event"}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: 10.5,
-                            color: tok.muted,
-                            marginTop: 2,
-                          }}
-                        >
-                          {[
-                            e.location || e.venue || e.city,
-                            fmtDate(
-                              e.date ||
-                                e.eventDate ||
-                                e.startDate ||
-                                e.createdAt,
-                            ),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </div>
-                      </div>
-                      {e.status && <StatusBadge status={e.status} />}
-                    </div>
-                  ))
-                )}
-              </SectionCard>
-
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: 16 }}
-              >
-                <SectionCard
-                  title="Team Members"
-                  iconD={I.team}
-                  onViewAll={() => navigate("/team")}
-                  delay={370}
-                  loading={team === null}
-                >
-                  {team?.length === 0 ? (
-                    <Empty msg="No team members." />
-                  ) : (
-                    team?.slice(0, 4).map((m, i) => (
-                      <div
-                        key={m._id || i}
-                        className="row-item"
-                        style={{ borderColor: tok.rowBorder }}
-                      >
-                        <Avatar
-                          name={m.name || m.fullName || "?"}
-                          color={pc(i)}
-                          size={30}
-                        />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div
-                            className="truncate"
-                            style={{
-                              fontSize: 12.5,
-                              fontWeight: 600,
-                              color: tok.text,
-                            }}
-                          >
-                            {m.name || m.fullName || "Member"}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: tok.muted }}>
-                            {m.department ||
-                              m.dept ||
-                              m.designation ||
-                              m.role ||
-                              "—"}
-                          </div>
-                        </div>
-                        <StatusBadge
-                          status={
-                            m.status ||
-                            (m.isActive
-                              ? "Active"
-                              : m.isActive === false
-                                ? "Hidden"
-                                : null)
-                          }
-                        />
-                      </div>
-                    ))
-                  )}
-                </SectionCard>
-
-                <SectionCard
-                  title="Job Posts"
-                  iconD={I.job}
-                  onViewAll={() => navigate("/jobs")}
-                  delay={430}
-                  loading={jobs === null}
-                >
-                  {jobs?.length === 0 ? (
-                    <Empty msg="No jobs found." />
-                  ) : (
-                    jobs?.slice(0, 3).map((j, i) => (
-                      <div
-                        key={j._id || i}
-                        className="row-item"
-                        style={{ borderColor: tok.rowBorder }}
-                      >
-                        <IconBox color={pc(i + 2)} iconD={I.job} size={30} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div
-                            className="truncate"
-                            style={{
-                              fontSize: 12.5,
-                              fontWeight: 600,
-                              color: tok.text,
-                            }}
-                          >
-                            {j.title || j.position || "Job"}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: tok.muted }}>
-                            {[
-                              j.department || j.dept,
-                              j.type || j.employmentType,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ") || "—"}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </SectionCard>
-              </div>
-            </div>
-
-            {/* ── ROW 2: News + Expertise ── */}
-            <div className="main-panels">
-              <SectionCard
-                title="News & Updates"
-                iconD={I.news}
-                onViewAll={() => navigate("/news")}
-                delay={490}
-                loading={news === null}
-              >
-                {news?.length === 0 ? (
-                  <Empty msg="No news found." />
-                ) : (
-                  news?.slice(0, 5).map((n, i) => (
-                    <div
-                      key={n._id || i}
-                      className="row-item"
-                      style={{ borderColor: tok.rowBorder }}
-                    >
-                      <IconBox color={pc(i + 1)} iconD={I.news} size={30} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="truncate"
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: tok.text,
-                          }}
-                        >
-                          {n.title || n.headline || "News"}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: tok.muted }}>
-                          {[
-                            n.category || n.type,
-                            fmtDate(n.publishedAt || n.date || n.createdAt),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </div>
-                      </div>
-                      <StatusBadge
-                        status={
-                          n.isPublished === true
-                            ? "Published"
-                            : n.isPublished === false
-                              ? "Draft"
-                              : n.status || null
-                        }
-                      />
-                    </div>
-                  ))
-                )}
-              </SectionCard>
-
-              <SectionCard
-                title="Expertise Areas"
-                iconD={I.sol}
-                onViewAll={() => navigate("/expertise")}
-                delay={550}
-                loading={expertise === null}
-              >
-                {expertise?.length === 0 ? (
-                  <Empty msg="No expertise found." />
-                ) : (
-                  expertise?.slice(0, 5).map((e, i) => (
-                    <div
-                      key={e._id || i}
-                      className="row-item"
-                      style={{
-                        borderColor: tok.rowBorder,
-                        alignItems: "flex-start",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: "50%",
-                          background: e.isActive ? "#10B981" : "#F59E0B",
-                          flexShrink: 0,
-                          marginTop: 5,
-                        }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="truncate"
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: tok.text,
-                          }}
-                        >
-                          {e.title || e.name || "Expertise"}
-                        </div>
-                        {e.desc && (
-                          <div
-                            className="expertise-desc"
-                            style={{ color: tok.muted, marginTop: 2 }}
-                          >
-                            {e.desc}
-                          </div>
-                        )}
-                      </div>
-                      <StatusBadge status={e.isActive ? "Active" : "Hidden"} />
-                    </div>
-                  ))
-                )}
-              </SectionCard>
-            </div>
-
-            {/* ── BOTTOM ROW: Solutions · Contacts · Locations ── */}
-            <div className="bottom-row">
-              <SectionCard
-                title="Solutions"
-                iconD={I.sol}
-                onViewAll={() => navigate("/solutions")}
-                delay={610}
-                loading={solutions === null}
-              >
-                {solutions?.length === 0 ? (
-                  <Empty msg="No solutions." />
-                ) : (
-                  solutions?.slice(0, 4).map((s, i) => (
-                    <div
-                      key={s._id || i}
-                      className="row-item"
-                      style={{ borderColor: tok.rowBorder }}
-                    >
-                      <IconBox color={pc(i + 3)} iconD={I.sol} size={28} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="truncate"
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: tok.text,
-                          }}
-                        >
-                          {s.title || s.name || "Solution"}
-                        </div>
-                        {(s.category || s.type) && (
-                          <div style={{ fontSize: 10.5, color: tok.muted }}>
-                            {s.category || s.type}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </SectionCard>
-
-              <SectionCard
-                title="Recent Contacts"
-                iconD={I.team}
-                onViewAll={() => navigate("/contacts")}
-                delay={670}
-                loading={contacts === null}
-              >
-                {contacts?.length === 0 ? (
-                  <Empty msg="No contacts." />
-                ) : (
-                  contacts?.slice(0, 4).map((c, i) => (
-                    <div
-                      key={c._id || i}
-                      className="row-item"
-                      style={{ borderColor: tok.rowBorder }}
-                    >
-                      <Avatar
-                        name={c.name || c.fullName || c.firstName || "?"}
-                        color={pc(i + 1)}
-                        size={28}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="truncate"
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: tok.text,
-                          }}
-                        >
-                          {c.name ||
-                            c.fullName ||
-                            `${c.firstName || ""} ${c.lastName || ""}`.trim() ||
-                            "Contact"}
-                        </div>
-                        <div
-                          className="truncate"
-                          style={{ fontSize: 10.5, color: tok.muted }}
-                        >
-                          {c.email || c.phone || c.organization || "—"}
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </SectionCard>
-
-              <SectionCard
-                title="Locations"
-                iconD={I.loc}
-                onViewAll={() => navigate("/locations")}
-                delay={730}
-                loading={locations === null}
-              >
-                {locations?.length === 0 ? (
-                  <Empty msg="No locations." />
-                ) : (
-                  locations?.slice(0, 4).map((l, i) => (
-                    <div
-                      key={l._id || i}
-                      className="row-item"
-                      style={{ borderColor: tok.rowBorder }}
-                    >
-                      <IconBox color={pc(i + 5)} iconD={I.loc} size={28} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          className="truncate"
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: tok.text,
-                          }}
-                        >
-                          {l.name ||
-                            l.title ||
-                            l.city ||
-                            l.locationName ||
-                            "Location"}
-                        </div>
-                        <div
-                          className="truncate"
-                          style={{ fontSize: 10.5, color: tok.muted }}
-                        >
-                          {[l.city, l.state, l.country]
-                            .filter(Boolean)
-                            .join(", ") || "—"}
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </SectionCard>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
+.dx-page {
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --line: #E3E6EE; --line-2: #EEF0F5;
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --brand: #4F46E5; --brand-dark: #4338CA;
+  --solid: #0F172A; --on-solid: #FFFFFF;
+  --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px -16px rgba(15,23,42,.12);
+  --shadow-h: 0 16px 32px -20px rgba(15,23,42,.3);
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; width: 100%; background: var(--bg); color: var(--ink);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 72px; position: relative;
+  word-spacing: 0.04em;
 }
+/* Dark: darker page, lighter cards with a 1px border; purple only on primary actions */
+.dx-page[data-theme="dark"] {
+  --bg: #050505; --card: #151515; --soft: #202020; --line: #2C2C2C; --line-2: #242424;
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373;
+  --brand: #6366F1; --brand-dark: #5558E6;
+  --solid: #F2F2F2; --on-solid: #0A0A0A;
+  --shadow: none;
+  --shadow-h: 0 16px 32px -20px rgba(0,0,0,.8);
+}
+.dx-inner { max-width: 1400px; margin: 0 auto; }
+
+/* Header (sticky) */
+.dx-header {
+  position: sticky; top: 0; z-index: 30;
+  margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 24px;
+  padding: 18px var(--pad-x) 14px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.dx-header-in { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.dx-eyebrow { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
+.dx-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.dx-subtitle { margin-top: 4px; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+.dx-header-btns { display: flex; gap: 10px; flex-shrink: 0; }
+.dx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 13px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
+.dx-btn:hover:not(:disabled) { background: var(--soft); color: var(--ink); border-color: var(--ink-3); }
+.dx-btn:disabled { opacity: .7; cursor: not-allowed; }
+.dx-btn:focus-visible, .dx-stat:focus-visible, .dx-row:focus-visible, .dx-viewall:focus-visible, .dx-quick button:focus-visible, .dx-more:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.dx-spin { animation: dxSpin .8s linear infinite; }
+
+/* Welcome (neutral card) */
+.dx-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; box-shadow: var(--shadow); margin-bottom: 28px; animation: dxRise .5s cubic-bezier(.2,.7,.2,1) both; }
+.dx-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--soft); border-radius: 999px; padding: 5px 12px; margin-bottom: 12px; }
+.dx-dot { width: 7px; height: 7px; border-radius: 50%; background: #22C55E; animation: dxPulse 2s ease-in-out infinite; }
+.dx-hero h2 { font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; margin-bottom: 6px; }
+.dx-hero p { font-size: 14px; color: var(--ink-2); font-weight: 500; line-height: 1.6; max-width: 460px; }
+.dx-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+.dx-total { text-align: right; }
+.dx-total strong { display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.dx-total span { font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.dx-quick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.dx-quick button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s, color .18s, border-color .18s, transform .18s; }
+.dx-quick button:hover { background: var(--soft); color: var(--ink); border-color: var(--ink-3); }
+.dx-quick button.primary { background: var(--brand); border-color: transparent; color: #fff; box-shadow: 0 6px 16px -6px rgba(79,70,229,.55); }
+.dx-quick button.primary:hover { background: var(--brand-dark); transform: translateY(-1px); }
+
+/* Section heading */
+.dx-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.dx-section-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.dx-section-head p { font-size: 13px; color: var(--ink-3); font-weight: 500; }
+.dx-group { margin-top: 32px; }
+
+/* Stat cards (compact) */
+.dx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dx-stat { text-align: left; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s, transform .2s; animation: dxRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.dx-stat:hover { border-color: var(--ink-3); box-shadow: var(--shadow-h); }
+.dx-stat:active { transform: scale(.985); }
+.dx-tile, .dx-lead, .dx-av { background: var(--soft); color: var(--c); }
+.dx-page[data-theme="dark"] .dx-tile, .dx-page[data-theme="dark"] .dx-lead, .dx-page[data-theme="dark"] .dx-av { color: color-mix(in srgb, var(--c) 60%, #fff); }
+.dx-tile { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+.dx-stat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dx-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.dx-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); min-height: 22px; display: flex; align-items: center; }
+.dx-num-skel { width: 40px; height: 20px; }
+.dx-stat-arrow { color: var(--ink-3); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s, color .2s; }
+.dx-stat:hover .dx-stat-arrow { opacity: 1; transform: none; color: var(--ink); }
+@media (hover: none) { .dx-stat-arrow { opacity: 1; transform: none; } }
+.dx-stat.is-zero .dx-tile { color: var(--ink-3); }
+.dx-stat.is-zero .dx-stat-val { color: var(--ink-3); }
+
+/* Panels */
+.dx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.dx-panel { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; transition: border-color .25s ease, box-shadow .25s ease; animation: dxRise .5s cubic-bezier(.2,.7,.2,1) both; }
+.dx-panel:hover { border-color: var(--ink-3); }
+.dx-panel-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line-2); }
+.dx-panel-title { flex: 1; min-width: 0; }
+.dx-panel-title h3 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.005em; }
+.dx-panel-title p { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-count { font-size: 11.5px; font-weight: 700; background: var(--soft); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; }
+.dx-viewall { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .18s, color .18s, border-color .18s; }
+.dx-viewall:hover { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.dx-panel-body { flex: 1; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+
+/* Rows */
+.dx-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 10px; border: 0; border-radius: 14px; background: transparent; text-align: left; cursor: pointer; color: inherit; transition: background .15s ease, transform .15s ease; }
+.dx-row:hover { background: var(--soft); transform: translateX(2px); }
+.dx-lead, .dx-av { width: 38px; height: 38px; display: grid; place-items: center; flex-shrink: 0; }
+.dx-lead { border-radius: 12px; }
+.dx-emoji { font-size: 19px; }
+.dx-av { border-radius: 50%; font-size: 12px; font-weight: 700; box-shadow: 0 0 0 1px var(--line); }
+.dx-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dx-row-title { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-row-meta { font-size: 12.5px; font-weight: 500; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-row-meta.clamp { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; word-break: break-word; }
+
+/* Badges */
+.dx-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; background: var(--pb); color: var(--pt); }
+.dx-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.b-green { --pb: #DCFCE7; --pt: #15803D; }
+.b-amber { --pb: #FEF3C7; --pt: #B45309; }
+.b-slate { --pb: #F1F5F9; --pt: #475569; }
+.b-indigo { --pb: #EEF0FF; --pt: #4338CA; }
+.b-red { --pb: #FEE2E2; --pt: #B91C1C; }
+.dx-page[data-theme="dark"] .b-green { --pb: rgba(34,197,94,.14); --pt: #4ADE80; }
+.dx-page[data-theme="dark"] .b-amber { --pb: rgba(245,158,11,.14); --pt: #FBBF24; }
+.dx-page[data-theme="dark"] .b-slate { --pb: rgba(148,163,184,.14); --pt: #A3AED0; }
+.dx-page[data-theme="dark"] .b-indigo { --pb: rgba(99,102,241,.2); --pt: #A5B4FC; }
+.dx-page[data-theme="dark"] .b-red { --pb: rgba(239,68,68,.16); --pt: #F87171; }
+
+/* Footer link, empty, skeleton */
+.dx-more { display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-top: 1px solid var(--line-2); background: transparent; padding: 14px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; transition: background .15s, color .15s; }
+.dx-more:hover { background: var(--soft); color: var(--ink); }
+.dx-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 34px 16px; }
+.dx-empty-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--soft); color: var(--ink-2); margin-bottom: 8px; }
+.dx-empty-icon.warn { background: #FEF3C7; color: #B45309; }
+.dx-page[data-theme="dark"] .dx-empty-icon.warn { background: rgba(245,158,11,.14); color: #FBBF24; }
+.dx-empty strong { font-size: 14px; font-weight: 700; }
+.dx-empty small { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.dx-skel-row { display: flex; align-items: center; gap: 12px; padding: 11px 10px; }
+.dx-shimmer { display: block; background: linear-gradient(90deg, var(--soft) 25%, var(--line) 50%, var(--soft) 75%); background-size: 200% 100%; animation: dxShimmer 1.4s infinite; border-radius: 8px; }
+
+/* Animations */
+@keyframes dxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes dxShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes dxSpin { to { transform: rotate(360deg); } }
+@keyframes dxPulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .dx-page { --pad-x: 24px; --pad-t: 28px; }
+}
+@media (max-width: 960px) {
+  .dx-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .dx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dx-hero-side { align-items: flex-start; width: 100%; }
+  .dx-total { text-align: left; }
+  .dx-quick { justify-content: flex-start; }
+}
+@media (max-width: 767px) {
+  .dx-page { padding-bottom: 96px; }
+}
+@media (max-width: 640px) {
+  .dx-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: 96px; }
+  .dx-header { padding-top: 12px; padding-bottom: 12px; margin-bottom: 16px; }
+  .dx-eyebrow, .dx-subtitle { display: none; }
+  .dx-title { font-size: 21px; }
+  .dx-btn { height: 42px; padding: 0 13px; }
+  .dx-btn-label { display: none; }
+  .dx-hero { padding: 18px; border-radius: 18px; margin-bottom: 22px; gap: 16px; }
+  .dx-total strong { font-size: 26px; }
+  .dx-quick { width: 100%; }
+  .dx-quick button { flex: 1; justify-content: center; padding: 0 10px; min-width: 0; }
+  .dx-section-head h2 { font-size: 16px; }
+  .dx-stats { gap: 10px; }
+  .dx-stat { padding: 10px 12px; gap: 10px; border-radius: 14px; }
+  .dx-stat-arrow { display: none; }
+  .dx-tile { width: 34px; height: 34px; border-radius: 10px; }
+  .dx-stat-val { font-size: 20px; }
+  .dx-group { margin-top: 26px; }
+  .dx-grid { gap: 14px; }
+  .dx-panel { border-radius: 18px; }
+  .dx-panel-head { padding: 14px; gap: 10px; }
+  .dx-viewall { width: 34px; padding: 0; justify-content: center; }
+  .dx-viewall span { display: none; }
+  .dx-panel-body { padding: 6px 6px; }
+  .dx-row { padding: 10px 8px; gap: 10px; }
+}
+@media (max-width: 380px) {
+  .dx-stat-val { font-size: 18px; }
+  .dx-badge { font-size: 10.5px; padding: 3px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dx-page *, .dx-page *::before, .dx-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+`;

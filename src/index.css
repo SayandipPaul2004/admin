@@ -1,10 +1,60 @@
 @tailwind base;
 @tailwind components;
+/* stylelint-disable-next-line at-rule-no-unknown */
 @tailwind utilities;
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap");
+:root {
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --border: #e7e9f0;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #94a3b8;
+  --accent: #2b3ae7;
+  --accent-tint: #eef0fd;
 
-/* RESET */
+  --sb-bg: #f0f1f7;
+  --sb-border: #e0e2ef;
+  --sb-footer: #e8eaf2;
+
+  /* sidebar hover (light mode keeps a soft accent tint) */
+  --sb-hover-bg: color-mix(in srgb, var(--accent) 10%, transparent);
+  --sb-hover-text: var(--text);
+
+  /* sidebar active item */
+  --sb-active-text: var(--accent);
+  --sb-active-bar: var(--accent);
+  --sb-shimmer: rgba(43, 58, 231, 0.05);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #1a1a1a;
+  --border: #262626;
+  --text: #ededed;
+  --text-2: #a3a3a3;
+  --text-3: #737373;
+  --accent: #818cf8;
+  --accent-tint: rgba(129, 140, 248, 0.16);
+
+  --sb-bg: #0f0f0f;
+  --sb-border: #232323;
+  --sb-footer: #0a0a0a;
+
+  /* sidebar hover (dark mode is pure white, not purple) */
+  --sb-hover-bg: rgba(255, 255, 255, 0.08);
+  --sb-hover-text: #ffffff;
+
+  /* sidebar active item (white in dark mode) */
+  --sb-active-text: #ffffff;
+  --sb-active-bar: #ffffff;
+  --sb-shimmer: rgba(255, 255, 255, 0.06);
+}
+
+/* ───────── RESET ───────── */
 * {
   box-sizing: border-box;
 }
@@ -14,13 +64,14 @@ body,
 #root {
   height: 100%;
   width: 100%;
-  background: #ffffff; /* ✅ ONLY ONE SOURCE OF TRUTH */
   margin: 0;
-  font-family: "Inter", sans-serif;
+  background: var(--bg); /* single source of truth */
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-/* SCROLLBAR */
+/* ───────── SCROLLBAR ───────── */
 ::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -36,19 +87,31 @@ body,
   background: rgba(99, 179, 237, 0.35);
 }
 
-/* MONO FONT */
+/* ───────── MONO FONT ───────── */
 .font-mono {
   font-family: "JetBrains Mono", monospace;
 }
 
-/* SMOOTH UI */
+/* ───────── SMOOTH UI ───────── */
 * {
   transition-property:
     color, background-color, border-color, box-shadow, opacity, transform;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ⚠️ FIX INPUT DARK ISSUE */
+/* ───────── SHARED INPUT ───────── */
 .input {
-  @apply px-3 py-2 rounded-lg bg-white border border-gray-300 text-sm outline-none focus:border-blue-500;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.875rem;
+  outline: none;
+}
+.input::placeholder {
+  color: var(--text-3);
+}
+.input:focus {
+  border-color: var(--accent);
 }

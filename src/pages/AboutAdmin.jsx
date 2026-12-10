@@ -1,563 +1,192 @@
+// src/admin/AboutAdmin.jsx — Admin panel (Plus Jakarta Sans, light + dark) — same design as ContactAdmin.jsx
 import { useState, useRef, useEffect, useCallback } from "react";
-const API_BASE = `${import.meta.env.VITE_API_URL}/api/about`;
 
-/* ── Generic fetch helpers ── */
+const API_BASE = `${import.meta.env.VITE_API_URL}/api/about`;
 const apiFetch = async (path, method = "GET", body) => {
-  const opts = {
-    method,
-    headers: { "Content-Type": "application/json" },
-  };
+  const opts = { method, headers: { "Content-Type": "application/json" } };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(`${API_BASE}${path}`, opts);
   if (!res.ok) throw new Error(`API ${method} ${path} failed: ${res.status}`);
   return res.json();
 };
-
 const apiGet = (path) => apiFetch(path);
 const apiPut = (path, body) => apiFetch(path, "PUT", body);
 const apiPost = (path, body) => apiFetch(path, "POST", body);
 const apiDelete = (path) => apiFetch(path, "DELETE");
 
-/* ── Icon helper ── */
-const Ic = ({ d, size = 16, sw = 1.6, col, fill = "none" }) => (
+/* ───────────── Icons ───────────── */
+const Icon = ({ size = 16, stroke = 1.7, children }) => (
   <svg
     width={size}
     height={size}
-    viewBox="0 0 20 20"
-    fill={fill}
-    stroke={col || "currentColor"}
-    strokeWidth={sw}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={stroke}
     strokeLinecap="round"
     strokeLinejoin="round"
+    aria-hidden="true"
   >
-    {[].concat(d).map((p, i) => (
-      <path key={i} d={p} />
-    ))}
+    {children}
   </svg>
 );
+const PlusIcon = ({ size = 18 }) => (
+  <Icon size={size} stroke={2.2}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+const CloseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+const EditIcon = () => (
+  <Icon size={15}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Icon>
+);
+const TrashIcon = () => (
+  <Icon size={15}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </Icon>
+);
+const EyeIcon = () => (
+  <Icon size={16}>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+const CheckIcon = () => (
+  <Icon size={16} stroke={2.4}>
+    <path d="M5 12l5 5 9-10" />
+  </Icon>
+);
+const UploadIcon = () => (
+  <Icon size={22} stroke={1.6}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-8 8" />
+  </Icon>
+);
+const CopyIcon = () => (
+  <Icon size={14}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 012-2h9" />
+  </Icon>
+);
+const LayoutIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M3 10h18M9 10v10" />
+  </Icon>
+);
+const BookIcon = () => (
+  <Icon size={18}>
+    <path d="M5 4h11a2 2 0 012 2v14H7a2 2 0 01-2-2V4z" />
+    <path d="M9 8h5M9 12h5" />
+  </Icon>
+);
+const TargetIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1.2" />
+  </Icon>
+);
+const EyeScopeIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+const CodeIcon = () => (
+  <Icon size={18}>
+    <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />
+  </Icon>
+);
+const BarsIcon = ({ size = 17 }) => (
+  <Icon size={size}>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Icon>
+);
+const GemIcon = ({ size = 17 }) => (
+  <Icon size={size}>
+    <path d="M6 4h12l4 5-10 11L2 9l4-5z" />
+    <path d="M2 9h20M9 4l3 5 3-5M12 20L9 9M12 20l3-11" />
+  </Icon>
+);
 
-/* ── Design tokens ── */
-const T = {
-  blue: "#2B3AE7",
-  blueDk: "#1E2BC4",
-  blueLt: "#EEF0FD",
-  blueMid: "#5B6CF5",
-  bg: "#F4F5FA",
-  bgCard: "#FFFFFF",
-  border: "#E8E9F4",
-  borderMd: "#D0D3EE",
-  text1: "#0F1035",
-  text2: "#4B5280",
-  text3: "#9094B8",
-  green: "#22C55E",
-  greenBg: "#F0FDF4",
-  red: "#EF4444",
-  redBg: "#FFF1F1",
-  shadow: "0 1px 3px rgba(43,58,231,0.06), 0 4px 16px rgba(43,58,231,0.04)",
-  shadowMd: "0 4px 24px rgba(43,58,231,0.10), 0 1px 3px rgba(43,58,231,0.06)",
-  shadowLg: "0 8px 40px rgba(43,58,231,0.14), 0 2px 8px rgba(43,58,231,0.08)",
-};
-
-/* ══ GLOBAL STYLES ══ */
-const GLOBAL_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap');
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Plus Jakarta Sans', sans-serif; background: #F4F5FA !important; }
-  html { background: #F4F5FA !important; }
-
-  @keyframes fadeUp    { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:none } }
-  @keyframes fadeIn    { from { opacity:0 } to { opacity:1 } }
-  @keyframes scaleIn   { from { opacity:0; transform:scale(.94) } to { opacity:1; transform:none } }
-  @keyframes popIn     { from { opacity:0; transform:scale(.9) translateY(8px) } to { opacity:1; transform:none } }
-  @keyframes toastIn   { from { opacity:0; transform:translateX(20px) scale(.95) } to { opacity:1; transform:none } }
-  @keyframes spinDot   { to { transform: rotate(360deg) } }
-  @keyframes shimmer   { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
-
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: ${T.borderMd}; border-radius: 10px; }
-
-  input::placeholder, textarea::placeholder { color: ${T.text3} !important; }
-  textarea { font-family: 'Plus Jakarta Sans', sans-serif !important; line-height: 1.6; }
-  input, textarea, button { font-family: 'Plus Jakarta Sans', sans-serif; }
-
-  .ab-btn-primary {
-    display:inline-flex; align-items:center; gap:7px;
-    padding:9px 20px; border-radius:12px; font-size:13px; font-weight:700;
-    color:white; background:${T.blue}; border:none; cursor:pointer;
-    transition: background .2s, box-shadow .2s, transform .15s;
-    box-shadow: 0 4px 14px rgba(43,58,231,0.35);
-  }
-  .ab-btn-primary:hover { background:${T.blueDk}; box-shadow:0 6px 20px rgba(43,58,231,0.45); transform:translateY(-1px); }
-
-  .ab-btn-ghost {
-    display:inline-flex; align-items:center; gap:6px;
-    padding:8px 16px; border-radius:10px; font-size:12px; font-weight:600;
-    color:${T.text2}; background:white; border:1px solid ${T.border}; cursor:pointer;
-    transition: all .2s; box-shadow: ${T.shadow};
-  }
-  .ab-btn-ghost:hover { border-color:${T.borderMd}; color:${T.text1}; box-shadow:${T.shadowMd}; transform:translateY(-1px); }
-
-  .ab-btn-danger {
-    display:inline-flex; align-items:center; gap:6px;
-    padding:8px 16px; border-radius:10px; font-size:12px; font-weight:600;
-    color:${T.red}; background:${T.redBg}; border:1px solid rgba(239,68,68,0.2); cursor:pointer;
-    transition: all .2s;
-  }
-  .ab-btn-danger:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.35); }
-
-  .ab-card {
-    background:${T.bgCard}; border:1px solid ${T.border}; border-radius:16px;
-    box-shadow:${T.shadow}; transition: box-shadow .25s; animation: fadeUp .5s ease both;
-  }
-
-  .ab-input {
-    width:100%; padding:9px 13px; border-radius:10px; font-size:13px;
-    color:${T.text1}; background:${T.bg}; border:1.5px solid ${T.border};
-    outline:none; transition: border-color .2s, box-shadow .2s;
-    font-family:'Plus Jakarta Sans',sans-serif;
-  }
-  .ab-input:focus { border-color:${T.blue}; box-shadow:0 0 0 3px rgba(43,58,231,0.10); background:white; }
-
-  .ab-textarea {
-    width:100%; padding:10px 13px; border-radius:10px; font-size:13px;
-    color:${T.text1}; background:${T.bg}; border:1.5px solid ${T.border};
-    outline:none; resize:vertical; min-height:90px; line-height:1.6;
-    transition: border-color .2s, box-shadow .2s; font-family:'Plus Jakarta Sans',sans-serif;
-  }
-  .ab-textarea:focus { border-color:${T.blue}; box-shadow:0 0 0 3px rgba(43,58,231,0.10); background:white; }
-
-  .stat-card {
-    background:white; border:1px solid ${T.border}; border-radius:14px;
-    padding:18px 16px; position:relative; overflow:hidden;
-    transition: box-shadow .25s, border-color .25s, transform .2s; box-shadow:${T.shadow};
-  }
-  .stat-card:hover { box-shadow:${T.shadowMd}; border-color:${T.borderMd}; transform:translateY(-2px); }
-  .stat-card:hover .stat-actions { opacity:1 !important; }
-
-  .val-card {
-    background:white; border:1px solid ${T.border}; border-radius:14px;
-    padding:20px; position:relative; overflow:hidden;
-    transition: box-shadow .25s, border-color .25s, transform .2s; box-shadow:${T.shadow};
-  }
-  .val-card:hover { box-shadow:${T.shadowMd}; border-color:rgba(43,58,231,0.2); transform:translateY(-2px); }
-  .val-card:hover .val-actions { opacity:1 !important; }
-
-  .edit-btn {
-    width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center;
-    background:${T.blueLt}; border:1px solid rgba(43,58,231,0.15); color:${T.blue}; cursor:pointer; transition: all .2s;
-  }
-  .edit-btn:hover { background:${T.blue}; color:white; border-color:${T.blue}; }
-
-  .del-btn {
-    width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center;
-    background:${T.redBg}; border:1px solid rgba(239,68,68,0.2); color:${T.red}; cursor:pointer; transition: all .2s;
-  }
-  .del-btn:hover { background:${T.red}; color:white; border-color:${T.red}; }
-
-  .ghost-add {
-    border:2px dashed ${T.borderMd}; border-radius:14px; background:transparent; cursor:pointer;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:8px; color:${T.text3}; transition: all .2s;
-  }
-  .ghost-add:hover { border-color:${T.blue}; color:${T.blue}; background:${T.blueLt}; }
-
-  .field-edit-btn {
-    display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600;
-    color:${T.blue}; background:none; border:none; cursor:pointer; padding:3px 7px;
-    border-radius:6px; transition: background .2s;
-  }
-  .field-edit-btn:hover { background:${T.blueLt}; }
-
-  .section-header {
-    display:flex; align-items:center; justify-content:space-between;
-    padding:16px 22px; border-bottom:1px solid ${T.border};
-  }
-
-  .ab-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-  .ab-grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-  .ab-grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-
-  .ab-tab { position:relative; transition: color .2s; }
-  .ab-tab::after {
-    content:''; position:absolute; bottom:-1px; left:0; right:0; height:2px;
-    background:${T.blue}; transform:scaleX(0); transition: transform .2s;
-    border-radius:2px 2px 0 0;
-  }
-  .ab-tab.active { color:${T.blue} !important; }
-  .ab-tab.active::after { transform:scaleX(1); }
-
-  @media(max-width:1024px) {
-    .ab-grid-4 { grid-template-columns:1fr 1fr !important; }
-    .ab-grid-3 { grid-template-columns:1fr 1fr !important; }
-  }
-  @media(max-width:768px) {
-    .ab-grid-2 { grid-template-columns:1fr !important; }
-    .ab-grid-3 { grid-template-columns:1fr 1fr !important; }
-    .ab-grid-4 { grid-template-columns:1fr 1fr !important; }
-  }
-  @media(max-width:480px) {
-    .ab-grid-3 { grid-template-columns:1fr !important; }
-    .ab-grid-4 { grid-template-columns:1fr !important; }
-    .section-header { flex-direction:column; align-items:flex-start; gap:10px; }
-  }
-`;
-
-/* ══ TOAST ══ */
-function Toast({ items }) {
+/* ───────────── Toast ───────────── */
+function Toast({ toast }) {
+  if (!toast) return null;
   return (
-    <div
-      style={{
-        position: "fixed",
-        bottom: 24,
-        right: 20,
-        zIndex: 9999,
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        pointerEvents: "none",
-        maxWidth: "calc(100vw - 40px)",
-      }}
-    >
-      {items.map((t) => (
-        <div
-          key={t.id}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "11px 16px",
-            borderRadius: 14,
-            fontSize: 13,
-            fontWeight: 600,
-            background: t.type === "err" ? T.redBg : "white",
-            border: `1.5px solid ${t.type === "err" ? "rgba(239,68,68,0.3)" : T.border}`,
-            color: t.type === "err" ? T.red : T.text1,
-            boxShadow: T.shadowLg,
-            animation: "toastIn .35s cubic-bezier(.34,1.56,.64,1) both",
-          }}
-        >
-          <Ic
-            d={
-              t.type === "err"
-                ? ["M10 3l7 14H3L10 3z", "M10 8v4", "M10 14h.01"]
-                : "M4 10l4 4 8-8"
-            }
-            size={14}
-            col={t.type === "err" ? T.red : T.blue}
-          />
-          {t.msg}
-        </div>
-      ))}
+    <div className={`ab-toast ${toast.type}`} role="status">
+      <span className="ab-toast-dot" />
+      {toast.msg}
     </div>
   );
 }
 
-/* ══ CONFIRM MODAL ══ */
-function ConfirmModal({ open, label, onConfirm, onClose }) {
-  if (!open) return null;
+/* ───────────── Confirm modal ───────────── */
+function ConfirmModal({ item, loading, onConfirm, onCancel }) {
+  if (!item) return null;
   return (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9998,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-        background: "rgba(15,16,53,0.5)",
-        backdropFilter: "blur(6px)",
-      }}
+      className="ab-overlay"
+      onClick={(e) => e.target === e.currentTarget && onCancel()}
     >
-      <div
-        style={{
-          background: "white",
-          border: `1px solid ${T.border}`,
-          borderRadius: 24,
-          padding: 32,
-          width: "100%",
-          maxWidth: 360,
-          textAlign: "center",
-          boxShadow: T.shadowLg,
-          animation: "popIn .3s cubic-bezier(.34,1.56,.64,1) both",
-        }}
-      >
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: "50%",
-            background: T.redBg,
-            border: "1.5px solid rgba(239,68,68,0.25)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            margin: "0 auto 16px",
-          }}
-        >
-          <Ic
-            d={["M3 5h14", "M8 5V3h4v2", "M6 5l1 13h6l1-13"]}
-            size={20}
-            col={T.red}
-          />
-        </div>
-        <h3
-          style={{
-            color: T.text1,
-            fontSize: 17,
-            fontWeight: 800,
-            marginBottom: 8,
-            fontFamily: "'Syne',sans-serif",
-          }}
-        >
-          Delete {label}?
-        </h3>
-        <p
-          style={{
-            color: T.text2,
-            fontSize: 13,
-            marginBottom: 24,
-            lineHeight: 1.6,
-          }}
-        >
-          This will be permanently removed from the public site.
-        </p>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button
-            onClick={onClose}
-            className="ab-btn-ghost"
-            style={{ flex: 1, justifyContent: "center" }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            style={{
-              flex: 1,
-              padding: "10px 0",
-              borderRadius: 12,
-              fontSize: 13,
-              fontWeight: 700,
-              background: T.red,
-              border: "none",
-              color: "white",
-              cursor: "pointer",
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ══ ADD MODAL ══ */
-function AddModal({ open, title, fields, onAdd, onClose }) {
-  const [form, setForm] = useState({});
-  useEffect(() => {
-    if (open) setForm({});
-  }, [open]);
-  if (!open) return null;
-  const submit = () => {
-    const required = fields.filter((f) => f.required !== false);
-    if (required.some((f) => !form[f.key]?.trim())) return;
-    onAdd(form);
-    onClose();
-  };
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9998,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-        background: "rgba(15,16,53,0.5)",
-        backdropFilter: "blur(6px)",
-      }}
-    >
-      <div
-        style={{
-          background: "white",
-          border: `1px solid ${T.border}`,
-          borderRadius: 24,
-          padding: 28,
-          width: "100%",
-          maxWidth: 400,
-          boxShadow: T.shadowLg,
-          animation: "popIn .3s cubic-bezier(.34,1.56,.64,1) both",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 22,
-          }}
-        >
-          <h3
-            style={{
-              color: T.text1,
-              fontSize: 16,
-              fontWeight: 800,
-              fontFamily: "'Syne',sans-serif",
-            }}
-          >
-            {title}
-          </h3>
-          <button
-            onClick={onClose}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              background: T.bg,
-              border: `1px solid ${T.border}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: T.text2,
-            }}
-          >
-            <Ic d="M5 5l10 10M15 5l-10 10" size={14} />
-          </button>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {fields.map(({ key, label, placeholder, multiline, wide }) => (
-            <div key={key}>
-              <label
-                style={{
-                  display: "block",
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                  color: T.text3,
-                  marginBottom: 5,
-                }}
-              >
-                {label}
-              </label>
-              {multiline ? (
-                <textarea
-                  className="ab-textarea"
-                  value={form[key] || ""}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, [key]: e.target.value }))
-                  }
-                  placeholder={placeholder}
-                  rows={3}
-                />
-              ) : (
-                <input
-                  className="ab-input"
-                  value={form[key] || ""}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, [key]: e.target.value }))
-                  }
-                  placeholder={placeholder}
-                  style={wide ? { fontSize: 22 } : {}}
-                />
-              )}
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: 8, marginTop: 22 }}>
-          <button
-            onClick={onClose}
-            className="ab-btn-ghost"
-            style={{ flex: 1, justifyContent: "center" }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={submit}
-            className="ab-btn-primary"
-            style={{ flex: 1, justifyContent: "center" }}
-          >
-            Add {title.replace("Add ", "")}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ══ SECTION CARD ══ */
-function SectionCard({ title, icon, badge, children, actions, delay = 0 }) {
-  return (
-    <div
-      className="ab-card"
-      style={{
-        borderRadius: 18,
-        animationDelay: `${delay}ms`,
-        overflow: "hidden",
-      }}
-    >
-      <div className="section-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              background: T.blueLt,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 16,
-              flexShrink: 0,
-            }}
-          >
-            {icon}
-          </div>
+      <div className="ab-modal" role="dialog" aria-modal="true">
+        <div className="ab-modal-head">
           <div>
-            <h2
-              style={{
-                color: T.text1,
-                fontSize: 14,
-                fontWeight: 700,
-                fontFamily: "'Syne',sans-serif",
-                letterSpacing: "0.01em",
-              }}
-            >
-              {title}
-            </h2>
-            {badge && (
-              <span style={{ fontSize: 11, color: T.text3, fontWeight: 500 }}>
-                {badge}
-              </span>
-            )}
+            <h2 className="ab-danger-text">Delete {item.label}</h2>
+            <p>This action cannot be undone.</p>
           </div>
+          <button className="ab-close" onClick={onCancel} aria-label="Close">
+            <CloseIcon />
+          </button>
         </div>
-        {actions && (
-          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-            {actions}
-          </div>
-        )}
+        <div className="ab-modal-body">
+          <p className="ab-confirm">
+            Are you sure you want to delete this {item.label.toLowerCase()}? It
+            will be removed from the website immediately.
+          </p>
+        </div>
+        <div className="ab-modal-foot">
+          <button
+            className="ab-btn ab-btn-ghost"
+            onClick={onCancel}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            className="ab-btn ab-btn-delete"
+            onClick={onConfirm}
+            disabled={loading}
+          >
+            {loading ? "Deleting…" : "Yes, delete"}
+          </button>
+        </div>
       </div>
-      <div style={{ padding: 22 }}>{children}</div>
     </div>
   );
 }
 
-/* ══ EDIT FIELD ══ */
+/* ───────────── Inline editable field ───────────── */
 function EditField({ label, value, onChange, multiline = false }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useRef();
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
+
+  useEffect(() => setDraft(value), [value]);
   useEffect(() => {
     if (editing) ref.current?.focus();
   }, [editing]);
+
   const save = () => {
     onChange(draft);
     setEditing(false);
@@ -568,40 +197,25 @@ function EditField({ label, value, onChange, multiline = false }) {
   };
 
   return (
-    <div style={{ marginBottom: 16 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 5,
-        }}
-      >
-        {label && (
-          <label
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              color: T.text3,
-            }}
-          >
-            {label}
-          </label>
-        )}
+    <div className="ab-field">
+      <div className="ab-field-row">
+        {label ? <label>{label}</label> : <span />}
         {!editing && (
-          <button className="field-edit-btn" onClick={() => setEditing(true)}>
-            <Ic d="M13 3l4 4-8 8H5v-4l8-8z" size={11} /> Edit
+          <button
+            type="button"
+            className="ab-link"
+            onClick={() => setEditing(true)}
+          >
+            <EditIcon /> Edit
           </button>
         )}
       </div>
       {editing ? (
-        <div style={{ animation: "fadeIn .15s ease" }}>
+        <div className="ab-edit-wrap">
           {multiline ? (
             <textarea
               ref={ref}
-              className="ab-textarea"
+              className="ab-input ab-textarea"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
@@ -613,335 +227,233 @@ function EditField({ label, value, onChange, multiline = false }) {
               onChange={(e) => setDraft(e.target.value)}
             />
           )}
-          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+          <div className="ab-edit-btns">
             <button
+              type="button"
+              className="ab-btn ab-btn-ghost ab-btn-sm"
               onClick={cancel}
-              style={{
-                padding: "6px 14px",
-                borderRadius: 8,
-                fontSize: 12,
-                fontWeight: 600,
-                color: T.text2,
-                background: T.bg,
-                border: `1px solid ${T.border}`,
-                cursor: "pointer",
-              }}
             >
               Cancel
             </button>
             <button
+              type="button"
+              className="ab-btn ab-btn-primary ab-btn-sm"
               onClick={save}
-              className="ab-btn-primary"
-              style={{ padding: "6px 16px", fontSize: 12 }}
             >
               Save
             </button>
           </div>
         </div>
       ) : (
-        <div
-          style={{
-            padding: "10px 13px",
-            borderRadius: 10,
-            background: T.bg,
-            border: `1px solid ${T.border}`,
-            minHeight: 38,
-          }}
-        >
-          <p
-            style={{
-              color: T.text2,
-              fontSize: 13,
-              lineHeight: 1.6,
-              whiteSpace: "pre-wrap",
-            }}
-          >
-            {value || (
-              <span style={{ color: T.text3, fontStyle: "italic" }}>Empty</span>
-            )}
-          </p>
+        <div className="ab-read">
+          {value ? <p>{value}</p> : <p className="ab-empty-text">Empty</p>}
         </div>
       )}
     </div>
   );
 }
 
-/* ══ STAT CARD ══ */
-function StatItem({ stat, onEdit, onDelete }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ value: stat.value, label: stat.label });
-  const save = () => {
-    onEdit(stat._id, draft);
-    setEditing(false);
-  };
+/* ───────────── Section card ───────────── */
+function Section({ title, sub, icon, actions, children, delay = 0 }) {
   return (
-    <div className="stat-card">
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 3,
-          background: `linear-gradient(90deg,${T.blue},${T.blueMid})`,
-          opacity: editing ? 1 : 0,
-          transition: "opacity .2s",
-        }}
-      />
-      {editing ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            animation: "fadeIn .15s ease",
-          }}
-        >
-          <input
-            className="ab-input"
-            value={draft.value}
-            onChange={(e) => setDraft((d) => ({ ...d, value: e.target.value }))}
-            placeholder="Value (e.g. 30+)"
-            autoFocus
-          />
-          <input
-            className="ab-input"
-            value={draft.label}
-            onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))}
-            placeholder="Label"
-            style={{ fontSize: 12 }}
-          />
-          <div style={{ display: "flex", gap: 6 }}>
-            <button
-              onClick={() => setEditing(false)}
-              style={{
-                flex: 1,
-                padding: "6px 0",
-                borderRadius: 8,
-                fontSize: 11,
-                fontWeight: 600,
-                color: T.text2,
-                background: T.bg,
-                border: `1px solid ${T.border}`,
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={save}
-              className="ab-btn-primary"
-              style={{
-                flex: 1,
-                justifyContent: "center",
-                padding: "6px 0",
-                fontSize: 11,
-              }}
-            >
-              Save
-            </button>
+    <section className="ab-card" style={{ animationDelay: `${delay}ms` }}>
+      <div className="ab-sec-head">
+        <div className="ab-sec-title">
+          <span className="ab-sec-ico">{icon}</span>
+          <div>
+            <h2>{title}</h2>
+            {sub && <p>{sub}</p>}
           </div>
         </div>
-      ) : (
-        <>
-          <p
-            style={{
-              color: T.blue,
-              fontSize: 26,
-              fontWeight: 900,
-              fontFamily: "'Syne',sans-serif",
-              lineHeight: 1.1,
-              marginBottom: 5,
-            }}
-          >
-            {stat.value}
-          </p>
-          <p
-            style={{
-              color: T.text3,
-              fontSize: 11,
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              lineHeight: 1.4,
-            }}
-          >
-            {stat.label}
-          </p>
-          <div
-            className="stat-actions"
-            style={{
-              position: "absolute",
-              top: 10,
-              right: 10,
-              display: "flex",
-              gap: 5,
-              opacity: 0,
-              transition: "opacity .2s",
-            }}
-          >
-            <button className="edit-btn" onClick={() => setEditing(true)}>
-              <Ic d="M13 3l4 4-8 8H5v-4l8-8z" size={11} />
-            </button>
-            <button className="del-btn" onClick={() => onDelete(stat._id)}>
-              <Ic d={["M3 5h14", "M8 5V3h4v2", "M6 5l1 13h6l1-13"]} size={11} />
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+        {actions && <div className="ab-sec-actions">{actions}</div>}
+      </div>
+      <div className="ab-sec-body">{children}</div>
+    </section>
   );
 }
 
-/* ══ VALUE CARD ══ */
-function ValueItem({ val, onEdit, onDelete }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({
-    icon: val.icon,
-    title: val.title,
-    desc: val.desc,
-  });
-  const save = () => {
-    onEdit(val._id, draft);
-    setEditing(false);
-  };
+/* ───────────── Item cards ───────────── */
+function StatCard({ stat, index, onEdit, onDelete }) {
   return (
-    <div className="val-card">
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 3,
-          background: `linear-gradient(90deg,${T.blue},${T.blueMid})`,
-          opacity: editing ? 1 : 0,
-          transition: "opacity .2s",
-        }}
-      />
-      {editing ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            animation: "fadeIn .15s ease",
-          }}
+    <article
+      className="ab-item"
+      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
+    >
+      <div className="ab-item-body">
+        <span className="ab-stat-val">{stat.value}</span>
+        <span className="ab-stat-label">{stat.label}</span>
+      </div>
+      <div className="ab-actions">
+        <button
+          className="ab-btn ab-btn-soft ab-grow"
+          onClick={() => onEdit(stat)}
         >
-          <input
-            className="ab-input"
-            value={draft.icon}
-            onChange={(e) => setDraft((d) => ({ ...d, icon: e.target.value }))}
-            placeholder="Emoji"
-            style={{ fontSize: 22, width: 60 }}
-            autoFocus
-          />
-          <input
-            className="ab-input"
-            value={draft.title}
-            onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-            placeholder="Title"
-          />
-          <textarea
-            className="ab-textarea"
-            value={draft.desc}
-            rows={3}
-            onChange={(e) => setDraft((d) => ({ ...d, desc: e.target.value }))}
-            placeholder="Description"
-            style={{ minHeight: 70 }}
-          />
-          <div style={{ display: "flex", gap: 6 }}>
-            <button
-              onClick={() => setEditing(false)}
-              style={{
-                flex: 1,
-                padding: "6px 0",
-                borderRadius: 8,
-                fontSize: 11,
-                fontWeight: 600,
-                color: T.text2,
-                background: T.bg,
-                border: `1px solid ${T.border}`,
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={save}
-              className="ab-btn-primary"
-              style={{
-                flex: 1,
-                justifyContent: "center",
-                padding: "6px 0",
-                fontSize: 11,
-              }}
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 12,
-              background: T.blueLt,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 22,
-              marginBottom: 12,
-            }}
-          >
-            {val.icon}
-          </div>
-          <p
-            style={{
-              color: T.text1,
-              fontSize: 13,
-              fontWeight: 700,
-              marginBottom: 5,
-              fontFamily: "'Syne',sans-serif",
-            }}
-          >
-            {val.title}
-          </p>
-          <p style={{ color: T.text2, fontSize: 12, lineHeight: 1.6 }}>
-            {val.desc}
-          </p>
-          <div
-            className="val-actions"
-            style={{
-              position: "absolute",
-              top: 12,
-              right: 12,
-              display: "flex",
-              gap: 5,
-              opacity: 0,
-              transition: "opacity .2s",
-            }}
-          >
-            <button className="edit-btn" onClick={() => setEditing(true)}>
-              <Ic d="M13 3l4 4-8 8H5v-4l8-8z" size={11} />
-            </button>
-            <button className="del-btn" onClick={() => onDelete(val._id)}>
-              <Ic d={["M3 5h14", "M8 5V3h4v2", "M6 5l1 13h6l1-13"]} size={11} />
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+          <EditIcon /> Edit
+        </button>
+        <button
+          className="ab-btn ab-btn-danger"
+          onClick={() => onDelete(stat._id)}
+          aria-label="Delete stat"
+        >
+          <TrashIcon /> Delete
+        </button>
+      </div>
+    </article>
   );
 }
 
-/* ══════════════════════════════════════
-   MAIN PAGE
-══════════════════════════════════════ */
+function ValueCard({ val, index, onEdit, onDelete }) {
+  return (
+    <article
+      className="ab-item"
+      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
+    >
+      <div className="ab-item-body">
+        <span className="ab-val-ico">{val.icon || "•"}</span>
+        <h3 className="ab-item-title">{val.title}</h3>
+        {val.desc && <p className="ab-desc">{val.desc}</p>}
+      </div>
+      <div className="ab-actions">
+        <button
+          className="ab-btn ab-btn-soft ab-grow"
+          onClick={() => onEdit(val)}
+        >
+          <EditIcon /> Edit
+        </button>
+        <button
+          className="ab-btn ab-btn-danger"
+          onClick={() => onDelete(val._id)}
+          aria-label="Delete value"
+        >
+          <TrashIcon /> Delete
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/* ───────────── Add / edit drawer (stats + values) ───────────── */
+const DRAWER_CFG = {
+  stat: {
+    noun: "stat",
+    fields: [
+      { key: "value", label: "Value", placeholder: "e.g. 30+", required: true },
+      {
+        key: "label",
+        label: "Label",
+        placeholder: "e.g. Clinical trials completed",
+        required: true,
+      },
+    ],
+  },
+  value: {
+    noun: "value",
+    fields: [
+      { key: "icon", label: "Icon (emoji)", placeholder: "🔬" },
+      {
+        key: "title",
+        label: "Title",
+        placeholder: "e.g. Scientific rigour",
+        required: true,
+      },
+      {
+        key: "desc",
+        label: "Description",
+        placeholder: "Short description…",
+        multiline: true,
+      },
+    ],
+  },
+};
+
+function ItemDrawer({ drawer, setDrawer, saving, onSave, onClose }) {
+  const cfg = DRAWER_CFG[drawer.type];
+  const set = (k) => (e) =>
+    setDrawer((d) => ({ ...d, form: { ...d.form, [k]: e.target.value } }));
+  return (
+    <>
+      <div
+        className={`ab-scrim ${drawer.open ? "open" : ""}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        className={`ab-drawer ${drawer.open ? "open" : ""}`}
+        aria-hidden={!drawer.open}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="ab-drawer-head">
+          <div>
+            <h2>{drawer.id ? `Edit ${cfg.noun}` : `New ${cfg.noun}`}</h2>
+            <p>
+              {drawer.id
+                ? `Update this ${cfg.noun}.`
+                : `Add a ${cfg.noun} to the About page.`}
+            </p>
+          </div>
+          <button className="ab-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+
+        <div className="ab-drawer-body">
+          {cfg.fields.map((f) => (
+            <div className="ab-field" key={f.key}>
+              <label>
+                {f.label} {f.required && <span className="ab-req">*</span>}
+              </label>
+              {f.multiline ? (
+                <textarea
+                  className="ab-input ab-textarea"
+                  style={{ minHeight: 110 }}
+                  placeholder={f.placeholder}
+                  value={drawer.form[f.key] || ""}
+                  onChange={set(f.key)}
+                />
+              ) : (
+                <input
+                  className={`ab-input ${drawer.errors[f.key] ? "has-error" : ""}`}
+                  placeholder={f.placeholder}
+                  value={drawer.form[f.key] || ""}
+                  onChange={set(f.key)}
+                  style={f.key === "icon" ? { fontSize: 20 } : undefined}
+                />
+              )}
+              {drawer.errors[f.key] && (
+                <span className="ab-error">{drawer.errors[f.key]}</span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="ab-drawer-foot">
+          <button
+            className="ab-btn ab-btn-ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button
+            className="ab-btn ab-btn-primary"
+            onClick={onSave}
+            disabled={saving}
+          >
+            {saving
+              ? "Saving…"
+              : drawer.id
+                ? "Save changes"
+                : `Add ${cfg.noun}`}
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/* ───────────── Page ───────────── */
 export default function AboutAdmin() {
-  /* ── State ── */
   const [data, setData] = useState({
     hero: { badge: "", heading: "", subheading: "" },
     story: { badge: "", heading: "", body1: "", body2: "", image: null },
@@ -953,66 +465,65 @@ export default function AboutAdmin() {
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [toasts, setToasts] = useState([]);
+  const [toast, setToast] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
-  const [addStatOpen, setAddStatOpen] = useState(false);
-  const [addValOpen, setAddValOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [storyImgPreview, setStoryImgPreview] = useState(null);
-  const [activeTab, setActiveTab] = useState("content");
-  const imgRef = useRef();
-  const tid = useRef(0);
+  const [tab, setTab] = useState("content");
+  const [heroOpen, setHeroOpen] = useState(false);
+  const [drawer, setDrawer] = useState({
+    open: false,
+    type: "stat",
+    id: null,
+    form: {},
+    errors: {},
+  });
+  const [drawerSaving, setDrawerSaving] = useState(false);
 
-  /* ── Toast helper ── */
-  const toast = useCallback((msg, type = "ok") => {
-    const id = ++tid.current;
-    setToasts((t) => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+  const imgRef = useRef();
+  const toastTimer = useRef();
+
+  const showToast = useCallback((msg, type = "success") => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, type });
+    toastTimer.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  /* ══════════════════════════════════════
-     FETCH on mount — load existing data
-  ══════════════════════════════════════ */
   useEffect(() => {
     apiGet("")
       .then(({ data: d }) => {
         if (d) setData(d);
       })
-      .catch(() => toast("Failed to load About data", "err"))
+      .catch(() => showToast("Failed to load About data", "error"))
       .finally(() => setLoading(false));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /* ══════════════════════════════════════
-     HERO  — PUT /api/about/hero
-  ══════════════════════════════════════ */
+  /* hero / story / mission / vision (unchanged logic) */
   const updateHero = async (k, v) => {
-    const updated = { ...data.hero, [k]: v };
-    // Optimistic update
+    const prev = data.hero;
+    const updated = { ...prev, [k]: v };
     setData((d) => ({ ...d, hero: updated }));
     try {
       await apiPut("/hero", updated);
-      toast("Hero updated");
+      showToast("Hero updated");
     } catch {
-      // Rollback on failure
-      setData((d) => ({ ...d, hero: data.hero }));
-      toast("Failed to update hero", "err");
+      setData((d) => ({ ...d, hero: prev }));
+      showToast("Failed to update hero", "error");
     }
   };
-
-  /* ══════════════════════════════════════
-     STORY  — PUT /api/about/story
-  ══════════════════════════════════════ */
   const updateStory = async (k, v) => {
-    const updated = { ...data.story, [k]: v };
+    const prev = data.story;
+    const updated = { ...prev, [k]: v };
     setData((d) => ({ ...d, story: updated }));
     try {
       await apiPut("/story", updated);
-      toast("Story updated");
+      showToast("Story updated");
     } catch {
-      setData((d) => ({ ...d, story: data.story }));
-      toast("Failed to update story", "err");
+      setData((d) => ({ ...d, story: prev }));
+      showToast("Failed to update story", "error");
     }
   };
-
   const handleStoryImg = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1024,1045 +535,831 @@ export default function AboutAdmin() {
     };
     r.readAsDataURL(file);
   };
-
-  /* ══════════════════════════════════════
-     MISSION & VISION  — PUT /api/about/mission-vision
-  ══════════════════════════════════════ */
   const updateMission = async (v) => {
+    const prev = data.mission;
     setData((d) => ({ ...d, mission: v }));
     try {
       await apiPut("/mission-vision", { mission: v, vision: data.vision });
-      toast("Mission updated");
+      showToast("Mission updated");
     } catch {
-      toast("Failed to update mission", "err");
+      setData((d) => ({ ...d, mission: prev }));
+      showToast("Failed to update mission", "error");
     }
   };
-
   const updateVision = async (v) => {
+    const prev = data.vision;
     setData((d) => ({ ...d, vision: v }));
     try {
       await apiPut("/mission-vision", { mission: data.mission, vision: v });
-      toast("Vision updated");
+      showToast("Vision updated");
     } catch {
-      toast("Failed to update vision", "err");
+      setData((d) => ({ ...d, vision: prev }));
+      showToast("Failed to update vision", "error");
     }
   };
 
-  /* ══════════════════════════════════════
-     STATS
-     POST   /api/about/stats
-     PUT    /api/about/stats/:id
-     DELETE /api/about/stats/:id
-  ══════════════════════════════════════ */
+  /* stats */
   const addStat = async (f) => {
     try {
       const { data: newStat } = await apiPost("/stats", f);
       setData((d) => ({ ...d, stats: [...d.stats, newStat] }));
-      toast("Stat added");
+      showToast("Stat added");
+      return true;
     } catch {
-      toast("Failed to add stat", "err");
+      showToast("Failed to add stat", "error");
+      return false;
     }
   };
-
   const editStat = async (id, patch) => {
-    // Optimistic
+    const prev = data.stats;
     setData((d) => ({
       ...d,
       stats: d.stats.map((s) => (s._id === id ? { ...s, ...patch } : s)),
     }));
     try {
       await apiPut(`/stats/${id}`, patch);
-      toast("Stat updated");
+      showToast("Stat updated");
+      return true;
     } catch {
-      toast("Failed to update stat", "err");
+      setData((d) => ({ ...d, stats: prev }));
+      showToast("Failed to update stat", "error");
+      return false;
     }
   };
 
-  const deleteStat = (id) => setConfirmDel({ type: "stat", id, label: "Stat" });
-
-  /* ══════════════════════════════════════
-     VALUES
-     POST   /api/about/values
-     PUT    /api/about/values/:id
-     DELETE /api/about/values/:id
-  ══════════════════════════════════════ */
+  /* values */
   const addValue = async (f) => {
     try {
       const { data: newVal } = await apiPost("/values", f);
       setData((d) => ({ ...d, values: [...d.values, newVal] }));
-      toast("Value added");
+      showToast("Value added");
+      return true;
     } catch {
-      toast("Failed to add value", "err");
+      showToast("Failed to add value", "error");
+      return false;
     }
   };
-
   const editValue = async (id, patch) => {
+    const prev = data.values;
     setData((d) => ({
       ...d,
       values: d.values.map((v) => (v._id === id ? { ...v, ...patch } : v)),
     }));
     try {
       await apiPut(`/values/${id}`, patch);
-      toast("Value updated");
+      showToast("Value updated");
+      return true;
     } catch {
-      toast("Failed to update value", "err");
+      setData((d) => ({ ...d, values: prev }));
+      showToast("Failed to update value", "error");
+      return false;
     }
   };
 
-  const deleteValue = (id) =>
-    setConfirmDel({ type: "value", id, label: "Value" });
+  /* drawer */
+  const openDrawer = (type, item) => {
+    const form = item
+      ? type === "stat"
+        ? { value: item.value || "", label: item.label || "" }
+        : {
+            icon: item.icon || "",
+            title: item.title || "",
+            desc: item.desc || "",
+          }
+      : {};
+    setDrawer({ open: true, type, id: item?._id || null, form, errors: {} });
+  };
+  const closeDrawer = () => setDrawer((d) => ({ ...d, open: false }));
 
-  /* ══════════════════════════════════════
-     CONFIRM DELETE
-  ══════════════════════════════════════ */
+  const saveDrawer = async () => {
+    const cfg = DRAWER_CFG[drawer.type];
+    const errors = {};
+    cfg.fields.forEach((f) => {
+      if (f.required && !drawer.form[f.key]?.trim())
+        errors[f.key] = `${f.label} is required.`;
+    });
+    setDrawer((d) => ({ ...d, errors }));
+    if (Object.keys(errors).length) return;
+
+    const payload = Object.fromEntries(
+      Object.entries(drawer.form).map(([k, v]) => [
+        k,
+        typeof v === "string" ? v.trim() : v,
+      ]),
+    );
+    setDrawerSaving(true);
+    let ok;
+    if (drawer.type === "stat")
+      ok = drawer.id
+        ? await editStat(drawer.id, payload)
+        : await addStat(payload);
+    else
+      ok = drawer.id
+        ? await editValue(drawer.id, payload)
+        : await addValue(payload);
+    setDrawerSaving(false);
+    if (ok) closeDrawer();
+  };
+
+  /* delete */
   const confirmDelete = async () => {
     const { type, id } = confirmDel;
-    setConfirmDel(null);
+    setDeleting(true);
     try {
       if (type === "stat") {
         await apiDelete(`/stats/${id}`);
         setData((d) => ({ ...d, stats: d.stats.filter((s) => s._id !== id) }));
-      }
-      if (type === "value") {
+      } else {
         await apiDelete(`/values/${id}`);
         setData((d) => ({
           ...d,
           values: d.values.filter((v) => v._id !== id),
         }));
       }
-      toast("Deleted", "err");
+      showToast("Deleted.");
+      setConfirmDel(null);
     } catch {
-      toast("Failed to delete", "err");
+      showToast("Failed to delete", "error");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  /* ══════════════════════════════════════
-     PUBLISH ALL  — PUT /api/about/full
-     (the "Publish Changes" button)
-  ══════════════════════════════════════ */
+  /* publish */
   const handlePublish = async () => {
     setSaving(true);
     try {
       await apiPut("/full", data);
       setSaved(true);
-      toast("Changes published to public site ✓");
+      showToast("Changes published to the public site.");
       setTimeout(() => setSaved(false), 3000);
     } catch {
-      toast("Publish failed — please try again", "err");
+      showToast("Publish failed. Please try again.", "error");
     } finally {
       setSaving(false);
     }
   };
 
-  /* ── Loading screen ── */
+  /* Escape closes top-most layer */
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (confirmDel) setConfirmDel(null);
+      else if (drawer.open) closeDrawer();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmDel, drawer.open]);
+
+  /* ── Loading ── */
   if (loading) {
     return (
-      <>
-        <style>{GLOBAL_CSS}</style>
-        <div
-          style={{
-            minHeight: "100vh",
-            background: T.bg,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexDirection: "column",
-            gap: 14,
-          }}
-        >
+      <div className="ab-page">
+        <style>{CSS}</style>
+        <div className="ab-skel-head">
+          <div className="ab-shimmer" style={{ height: 30, width: 220 }} />
           <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: "50%",
-              border: `3px solid ${T.border}`,
-              borderTopColor: T.blue,
-              animation: "spinDot .7s linear infinite",
-            }}
+            className="ab-shimmer"
+            style={{ height: 14, width: 320, marginTop: 10 }}
           />
-          <p style={{ color: T.text3, fontSize: 13, fontWeight: 600 }}>
-            Loading About data…
-          </p>
         </div>
-      </>
+        <div
+          className="ab-shimmer"
+          style={{ height: 46, width: 360, borderRadius: 14, margin: "22px 0" }}
+        />
+        <div className="ab-stack">
+          {[180, 260, 200].map((h, i) => (
+            <div
+              key={i}
+              className="ab-shimmer"
+              style={{ height: h, borderRadius: 20 }}
+            />
+          ))}
+        </div>
+      </div>
     );
   }
 
-  const totalStats = data.stats.length;
+  const storyImg = storyImgPreview || data.story.image;
 
-  /* ══════════════════════════════════════
-     JSX — identical to original
-  ══════════════════════════════════════ */
   return (
-    <>
-      <style>{GLOBAL_CSS}</style>
+    <div className="ab-page">
+      <style>{CSS}</style>
+      <Toast toast={toast} />
 
-      <div
-        style={{ minHeight: "100vh", background: T.bg, isolation: "isolate" }}
-      >
-        {/* ══ STICKY TOP BAR ══ */}
-        <div
-          style={{
-            position: "sticky",
-            top: 0,
-            zIndex: 40,
-            background: T.bg,
-            borderBottom: `1px solid ${T.border}`,
-            boxShadow: "0 1px 0 rgba(43,58,231,0.06)",
-            animation: "fadeUp .4s ease both",
-          }}
-        >
-          <div
-            style={{
-              maxWidth: 1100,
-              margin: "0 auto",
-              padding: "0 20px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              height: 64,
-              gap: 12,
-            }}
+      {/* Header (sticky) */}
+      <header className="ab-header">
+        <div>
+          <h1 className="ab-title">About page</h1>
+          <p className="ab-subtitle">
+            Edit the content shown on your public About page.
+          </p>
+        </div>
+        <div className="ab-header-btns">
+          <a
+            href="/about"
+            target="_blank"
+            rel="noreferrer"
+            className="ab-btn ab-btn-ghost ab-top-btn"
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 14,
-                minWidth: 0,
-              }}
-            >
-              <div>
-                <div
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    letterSpacing: "0.15em",
-                    textTransform: "uppercase",
-                    color: T.blue,
-                    marginBottom: 1,
-                  }}
-                ></div>
-                <h1
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 800,
-                    color: T.text1,
-                    fontFamily: "'Syne',sans-serif",
-                    lineHeight: 1.2,
-                  }}
-                >
-                  Manage <span style={{ color: T.blue }}>&</span> Edit Content
-                </h1>
-              </div>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                flexShrink: 0,
-              }}
-            >
-              <a
-                href="/about"
-                target="_blank"
-                rel="noreferrer"
-                style={{ textDecoration: "none" }}
-              >
-                <button className="ab-btn-ghost">
-                  <Ic
-                    d={[
-                      "M1 10s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z",
-                      "M10 10a1 1 0 100-2 1 1 0 000 2z",
-                    ]}
-                    size={13}
-                  />
-                  Preview
-                </button>
-              </a>
-              <button
-                onClick={handlePublish}
-                className="ab-btn-primary"
-                style={{
-                  minWidth: 148,
-                  justifyContent: "center",
-                  background: saved ? T.green : T.blue,
-                  opacity: saving ? 0.85 : 1,
-                }}
-              >
-                {saving ? (
-                  <>
-                    <div
-                      style={{
-                        width: 14,
-                        height: 14,
-                        borderRadius: "50%",
-                        border: "2px solid rgba(255,255,255,0.3)",
-                        borderTopColor: "white",
-                        animation: "spinDot .7s linear infinite",
-                      }}
-                    />{" "}
-                    Publishing…
-                  </>
-                ) : saved ? (
-                  <>
-                    <Ic d="M4 10l4 4 8-8" size={14} /> Published!
-                  </>
-                ) : (
-                  <>
-                    <Ic d={["M4 14l1-5 4 4 5-8", "M2 16h16"]} size={14} />{" "}
-                    Publish Changes
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Tab bar */}
-          <div
-            style={{
-              maxWidth: 1100,
-              margin: "0 auto",
-              padding: "0 20px",
-              display: "flex",
-              gap: 0,
-              borderTop: `1px solid ${T.border}`,
-            }}
+            <EyeIcon /> Preview
+          </a>
+          <button
+            className={`ab-btn ab-btn-primary ab-top-btn ${saved ? "is-saved" : ""}`}
+            onClick={handlePublish}
+            disabled={saving}
           >
-            {[
-              ["content", "Content Sections", "📝"],
-              ["stats", "Stats & Numbers", "📊"],
-              ["values", "Core Values", "💎"],
-            ].map(([id, label, ico]) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id)}
-                className={`ab-tab${activeTab === id ? " active" : ""}`}
-                style={{
-                  padding: "10px 18px",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: activeTab === id ? T.blue : T.text2,
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  borderBottom:
-                    activeTab === id
-                      ? `2px solid ${T.blue}`
-                      : "2px solid transparent",
-                  transition: "color .2s, border-color .2s",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <span style={{ fontSize: 13 }}>{ico}</span> {label}
-              </button>
-            ))}
-          </div>
+            {saving ? (
+              "Publishing…"
+            ) : saved ? (
+              <>
+                <CheckIcon /> Published
+              </>
+            ) : (
+              "Publish changes"
+            )}
+          </button>
         </div>
+      </header>
 
-        {/* ══ HERO PREVIEW BANNER ══ */}
-        <div style={{ background: T.bg, paddingTop: 20, paddingBottom: 0 }}>
-          <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 20px" }}>
-            <div
-              style={{
-                borderRadius: 20,
-                overflow: "hidden",
-                position: "relative",
-                isolation: "isolate",
-                background: `linear-gradient(135deg,${T.blue} 0%,${T.blueMid} 100%)`,
-                padding: "28px 32px",
-                color: "white",
-                animation: "fadeUp .45s ease both",
-              }}
-            >
-              <div
-                style={{
-                  position: "absolute",
-                  top: -40,
-                  right: -40,
-                  width: 200,
-                  height: 200,
-                  borderRadius: "50%",
-                  background: "rgba(255,255,255,0.06)",
-                  pointerEvents: "none",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: -60,
-                  right: 60,
-                  width: 160,
-                  height: 160,
-                  borderRadius: "50%",
-                  background: "rgba(255,255,255,0.04)",
-                  pointerEvents: "none",
-                }}
-              />
-
-              <div style={{ position: "relative", zIndex: 1 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    justifyContent: "space-between",
-                    gap: 16,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div>
-                    <span
-                      style={{
-                        display: "inline-block",
-                        padding: "3px 12px",
-                        borderRadius: 20,
-                        background: "rgba(255,255,255,0.2)",
-                        border: "1px solid rgba(255,255,255,0.3)",
-                        fontSize: 10,
-                        fontWeight: 700,
-                        letterSpacing: "0.12em",
-                        textTransform: "uppercase",
-                        marginBottom: 12,
-                      }}
-                    >
-                      {data.hero.badge}
-                    </span>
-                    <h2
-                      style={{
-                        fontSize: "clamp(22px,4vw,34px)",
-                        fontWeight: 900,
-                        fontFamily: "'Syne',sans-serif",
-                        lineHeight: 1.15,
-                        marginBottom: 10,
-                      }}
-                    >
-                      {data.hero.heading}
-                    </h2>
-                    <p
-                      style={{
-                        fontSize: 13,
-                        opacity: 0.8,
-                        maxWidth: 520,
-                        lineHeight: 1.7,
-                      }}
-                    >
-                      {data.hero.subheading}
-                    </p>
-                  </div>
-                  <span
-                    style={{
-                      background: "rgba(255,255,255,0.2)",
-                      border: "1px solid rgba(255,255,255,0.3)",
-                      borderRadius: 8,
-                      padding: "4px 12px",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      letterSpacing: "0.08em",
-                      flexShrink: 0,
-                      alignSelf: "flex-start",
-                    }}
-                  >
-                    ● LIVE PREVIEW
-                  </span>
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 24,
-                    marginTop: 20,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  {data.stats.slice(0, 4).map((s) => (
-                    <div key={s._id}>
-                      <div
-                        style={{
-                          fontSize: 18,
-                          fontWeight: 900,
-                          fontFamily: "'Syne',sans-serif",
-                        }}
-                      >
-                        {s.value}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 10,
-                          opacity: 0.65,
-                          fontWeight: 600,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.06em",
-                        }}
-                      >
-                        {s.label}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ══ MAIN CONTENT ══ */}
-        <div
-          style={{
-            background: T.bg,
-            maxWidth: 1100,
-            margin: "0 auto",
-            padding: "16px 20px 60px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 16,
-          }}
+      {/* Tabs */}
+      <div className="ab-tabs" role="tablist">
+        <button
+          role="tab"
+          aria-selected={tab === "content"}
+          className={tab === "content" ? "on" : ""}
+          onClick={() => setTab("content")}
         >
-          {/* ── TAB: CONTENT ── */}
-          {activeTab === "content" && (
-            <>
-              <SectionCard
-                title="Hero Section"
-                icon="🎯"
-                delay={0}
-                badge="Public page header"
-              >
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 0 }}
-                >
-                  <EditField
-                    label="Badge Text"
-                    value={data.hero.badge}
-                    onChange={(v) => updateHero("badge", v)}
-                  />
-                  <EditField
-                    label="Main Heading"
-                    value={data.hero.heading}
-                    onChange={(v) => updateHero("heading", v)}
-                  />
-                  <EditField
-                    label="Subheading / Description"
-                    value={data.hero.subheading}
-                    onChange={(v) => updateHero("subheading", v)}
-                    multiline
-                  />
-                </div>
-              </SectionCard>
-
-              <SectionCard
-                title="Our Story"
-                icon="📖"
-                delay={60}
-                badge="Origin and background narrative"
-              >
-                <div className="ab-grid-2">
-                  <div>
-                    <EditField
-                      label="Section Badge"
-                      value={data.story.badge}
-                      onChange={(v) => updateStory("badge", v)}
-                    />
-                    <EditField
-                      label="Section Heading"
-                      value={data.story.heading}
-                      onChange={(v) => updateStory("heading", v)}
-                      multiline
-                    />
-                    <EditField
-                      label="Paragraph 1"
-                      value={data.story.body1}
-                      onChange={(v) => updateStory("body1", v)}
-                      multiline
-                    />
-                    <EditField
-                      label="Paragraph 2"
-                      value={data.story.body2}
-                      onChange={(v) => updateStory("body2", v)}
-                      multiline
-                    />
-                  </div>
-                  <div>
-                    <label
-                      style={{
-                        display: "block",
-                        fontSize: 10,
-                        fontWeight: 700,
-                        letterSpacing: "0.1em",
-                        textTransform: "uppercase",
-                        color: T.text3,
-                        marginBottom: 8,
-                      }}
-                    >
-                      Story Image
-                    </label>
-                    {storyImgPreview || data.story.image ? (
-                      <div
-                        style={{
-                          position: "relative",
-                          borderRadius: 14,
-                          overflow: "hidden",
-                          height: 220,
-                        }}
-                      >
-                        <img
-                          src={storyImgPreview || data.story.image}
-                          alt=""
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            objectFit: "cover",
-                          }}
-                        />
-                        <div
-                          style={{
-                            position: "absolute",
-                            inset: 0,
-                            background: "rgba(15,16,53,0.5)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 8,
-                            opacity: 0,
-                            transition: "opacity .2s",
-                          }}
-                          onMouseEnter={(e) =>
-                            (e.currentTarget.style.opacity = 1)
-                          }
-                          onMouseLeave={(e) =>
-                            (e.currentTarget.style.opacity = 0)
-                          }
-                        >
-                          <button
-                            onClick={() => imgRef.current?.click()}
-                            className="ab-btn-primary"
-                            style={{ fontSize: 12, padding: "7px 14px" }}
-                          >
-                            Change
-                          </button>
-                          <button
-                            onClick={() => {
-                              setStoryImgPreview(null);
-                              updateStory("image", null);
-                            }}
-                            className="ab-btn-danger"
-                            style={{ fontSize: 12, padding: "7px 14px" }}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => imgRef.current?.click()}
-                        style={{
-                          width: "100%",
-                          height: 180,
-                          borderRadius: 14,
-                          border: `2px dashed ${T.borderMd}`,
-                          background: T.blueLt,
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: 10,
-                          color: T.text3,
-                          transition: "all .2s",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = T.blue;
-                          e.currentTarget.style.color = T.blue;
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = T.borderMd;
-                          e.currentTarget.style.color = T.text3;
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: 46,
-                            height: 46,
-                            borderRadius: 14,
-                            background: "white",
-                            border: `1px solid ${T.border}`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            boxShadow: T.shadow,
-                          }}
-                        >
-                          <Ic
-                            d={["M4 14l4-4 3 3 4-5 5 6H4z", "M3 3h14v14H3z"]}
-                            size={22}
-                            col={T.blue}
-                          />
-                        </div>
-                        <div style={{ textAlign: "center" }}>
-                          <p
-                            style={{
-                              color: T.text1,
-                              fontSize: 13,
-                              fontWeight: 600,
-                              marginBottom: 3,
-                            }}
-                          >
-                            Upload story image
-                          </p>
-                          <p style={{ color: T.text3, fontSize: 11 }}>
-                            PNG, JPG up to 5 MB
-                          </p>
-                        </div>
-                      </button>
-                    )}
-                    <input
-                      ref={imgRef}
-                      type="file"
-                      accept="image/*"
-                      style={{ display: "none" }}
-                      onChange={handleStoryImg}
-                    />
-                  </div>
-                </div>
-              </SectionCard>
-
-              <SectionCard
-                title="Mission & Vision"
-                icon="🎯"
-                delay={120}
-                badge="Strategic direction statements"
-              >
-                <div className="ab-grid-2">
-                  <div
-                    style={{
-                      background: `linear-gradient(135deg,${T.blueLt},rgba(91,108,245,0.06))`,
-                      border: `1.5px solid rgba(43,58,231,0.12)`,
-                      borderRadius: 14,
-                      padding: 18,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        marginBottom: 14,
-                      }}
-                    >
-                      <span style={{ fontSize: 16 }}>🎯</span>
-                      <p
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          letterSpacing: "0.12em",
-                          textTransform: "uppercase",
-                          color: T.blue,
-                        }}
-                      >
-                        Mission
-                      </p>
-                    </div>
-                    <EditField
-                      label=""
-                      value={data.mission}
-                      onChange={updateMission}
-                      multiline
-                    />
-                  </div>
-                  <div
-                    style={{
-                      background:
-                        "linear-gradient(135deg,rgba(99,102,241,0.05),rgba(139,92,246,0.05))",
-                      border: "1.5px solid rgba(99,102,241,0.15)",
-                      borderRadius: 14,
-                      padding: 18,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        marginBottom: 14,
-                      }}
-                    >
-                      <span style={{ fontSize: 16 }}>🔭</span>
-                      <p
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          letterSpacing: "0.12em",
-                          textTransform: "uppercase",
-                          color: "#6366f1",
-                        }}
-                      >
-                        Vision
-                      </p>
-                    </div>
-                    <EditField
-                      label=""
-                      value={data.vision}
-                      onChange={updateVision}
-                      multiline
-                    />
-                  </div>
-                </div>
-              </SectionCard>
-
-              <SectionCard
-                title="Raw Data Preview"
-                icon="⚙️"
-                delay={180}
-                badge="JSON snapshot"
-                actions={
-                  <button
-                    className="ab-btn-ghost"
-                    style={{ fontSize: 11, padding: "6px 12px" }}
-                    onClick={() => {
-                      navigator.clipboard?.writeText(
-                        JSON.stringify(data, null, 2),
-                      );
-                      toast("JSON copied ✓");
-                    }}
-                  >
-                    <Ic
-                      d="M6 2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4a2 2 0 012-2zM2 6h2v12h10v2H2V6z"
-                      size={13}
-                    />{" "}
-                    Copy
-                  </button>
-                }
-              >
-                <pre
-                  style={{
-                    background: T.bg,
-                    borderRadius: 12,
-                    padding: 16,
-                    fontSize: 11,
-                    color: T.text2,
-                    overflow: "auto",
-                    maxHeight: 180,
-                    border: `1px solid ${T.border}`,
-                    lineHeight: 1.7,
-                    fontFamily: "'JetBrains Mono',monospace",
-                  }}
-                >
-                  {JSON.stringify(
-                    {
-                      hero: data.hero,
-                      mission: data.mission,
-                      vision: data.vision,
-                      statsCount: data.stats.length,
-                      valuesCount: data.values.length,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </SectionCard>
-            </>
-          )}
-
-          {/* ── TAB: STATS ── */}
-          {activeTab === "stats" && (
-            <SectionCard
-              title="Stats & Numbers"
-              icon="📊"
-              delay={0}
-              badge={`${totalStats} stats · shown on public site`}
-              actions={
-                <button
-                  className="ab-btn-primary"
-                  style={{ fontSize: 12, padding: "7px 14px" }}
-                  onClick={() => setAddStatOpen(true)}
-                >
-                  <Ic d="M10 4v12M4 10h12" size={14} /> Add Stat
-                </button>
-              }
-            >
-              <div className="ab-grid-4" style={{ marginBottom: 20 }}>
-                {[
-                  ["Total Stats", totalStats, T.blue, "📊"],
-                  ["Visible", totalStats, T.green, "✅"],
-                  ["Sections", "Hero, Story", "#f59e0b", "📄"],
-                  ["Last Edit", "Just now", T.text2, "🕐"],
-                ].map(([lbl, val, col, ico]) => (
-                  <div
-                    key={lbl}
-                    style={{
-                      background: "white",
-                      border: `1px solid ${T.border}`,
-                      borderRadius: 12,
-                      padding: "14px 16px",
-                      boxShadow: T.shadow,
-                    }}
-                  >
-                    <div style={{ fontSize: 13, marginBottom: 5 }}>{ico}</div>
-                    <div
-                      style={{
-                        fontSize: 20,
-                        fontWeight: 800,
-                        color: col,
-                        fontFamily: "'Syne',sans-serif",
-                        lineHeight: 1,
-                      }}
-                    >
-                      {val}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 10,
-                        color: T.text3,
-                        fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.08em",
-                        marginTop: 4,
-                      }}
-                    >
-                      {lbl}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="ab-grid-3">
-                {data.stats.map((s) => (
-                  <StatItem
-                    key={s._id}
-                    stat={s}
-                    onEdit={editStat}
-                    onDelete={deleteStat}
-                  />
-                ))}
-                <button
-                  className="ghost-add"
-                  style={{ minHeight: 92, padding: 16 }}
-                  onClick={() => setAddStatOpen(true)}
-                >
-                  <div
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      border: `1.5px dashed ${T.borderMd}`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 20,
-                    }}
-                  >
-                    +
-                  </div>
-                  <span style={{ fontSize: 11, fontWeight: 700 }}>
-                    Add Stat
-                  </span>
-                </button>
-              </div>
-            </SectionCard>
-          )}
-
-          {/* ── TAB: VALUES ── */}
-          {activeTab === "values" && (
-            <SectionCard
-              title="Core Values"
-              icon="💎"
-              delay={0}
-              badge={`${data.values.length} values · displayed on about page`}
-              actions={
-                <button
-                  className="ab-btn-primary"
-                  style={{ fontSize: 12, padding: "7px 14px" }}
-                  onClick={() => setAddValOpen(true)}
-                >
-                  <Ic d="M10 4v12M4 10h12" size={14} /> Add Value
-                </button>
-              }
-            >
-              <div className="ab-grid-3">
-                {data.values.map((v) => (
-                  <ValueItem
-                    key={v._id}
-                    val={v}
-                    onEdit={editValue}
-                    onDelete={deleteValue}
-                  />
-                ))}
-                <button
-                  className="ghost-add"
-                  style={{ minHeight: 120, padding: 18 }}
-                  onClick={() => setAddValOpen(true)}
-                >
-                  <div
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 12,
-                      border: `1.5px dashed ${T.borderMd}`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 22,
-                    }}
-                  >
-                    +
-                  </div>
-                  <span style={{ fontSize: 11, fontWeight: 700 }}>
-                    Add Value
-                  </span>
-                </button>
-              </div>
-            </SectionCard>
-          )}
-        </div>
+          <LayoutIcon size={16} /> Content
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "stats"}
+          className={tab === "stats" ? "on" : ""}
+          onClick={() => setTab("stats")}
+        >
+          <BarsIcon size={16} /> Stats <em>{data.stats.length}</em>
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "values"}
+          className={tab === "values" ? "on" : ""}
+          onClick={() => setTab("values")}
+        >
+          <GemIcon size={16} /> Values <em>{data.values.length}</em>
+        </button>
       </div>
 
-      {/* ══ MODALS ══ */}
-      <AddModal
-        open={addStatOpen}
-        title="Add Stat"
-        fields={[
-          {
-            key: "value",
-            label: "Value",
-            placeholder: "e.g. 30+",
-            required: true,
-          },
-          {
-            key: "label",
-            label: "Label",
-            placeholder: "e.g. Clinical Trials Completed",
-            required: true,
-          },
-        ]}
-        onAdd={addStat}
-        onClose={() => setAddStatOpen(false)}
-      />
-      <AddModal
-        open={addValOpen}
-        title="Add Value"
-        fields={[
-          { key: "icon", label: "Icon (emoji)", placeholder: "🔬", wide: true },
-          {
-            key: "title",
-            label: "Title",
-            placeholder: "e.g. Scientific Rigour",
-            required: true,
-          },
-          {
-            key: "desc",
-            label: "Description",
-            placeholder: "Short description…",
-            multiline: true,
-          },
-        ]}
-        onAdd={addValue}
-        onClose={() => setAddValOpen(false)}
+      {/* ═════ CONTENT ═════ */}
+      {tab === "content" && (
+        <div className="ab-stack">
+          {/* Live preview banner */}
+          <div className="ab-hero">
+            <div className="ab-hero-top">
+              <span className="ab-hero-badge">
+                {data.hero.badge || "Badge"}
+              </span>
+              <span className="ab-live">
+                <span className="ab-dot" /> Live preview
+              </span>
+            </div>
+
+            <h2 className="ab-hero-title">
+              {data.hero.heading || "Your main heading"}
+            </h2>
+
+            {data.hero.subheading && (
+              <>
+                <p className={`ab-hero-sub ${heroOpen ? "open" : ""}`}>
+                  {data.hero.subheading}
+                </p>
+                {data.hero.subheading.length > 200 && (
+                  <button
+                    type="button"
+                    className="ab-hero-more"
+                    onClick={() => setHeroOpen((o) => !o)}
+                  >
+                    {heroOpen ? "Show less" : "Read more"}
+                  </button>
+                )}
+              </>
+            )}
+
+            {data.stats.length > 0 && (
+              <div className="ab-hero-stats">
+                {data.stats.slice(0, 4).map((s) => (
+                  <div key={s._id} className="ab-hero-stat">
+                    <strong>{s.value}</strong>
+                    <span>{s.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Section
+            title="Hero section"
+            sub="Public page header"
+            icon={<LayoutIcon />}
+            delay={0}
+          >
+            <EditField
+              label="Badge text"
+              value={data.hero.badge}
+              onChange={(v) => updateHero("badge", v)}
+            />
+            <EditField
+              label="Main heading"
+              value={data.hero.heading}
+              onChange={(v) => updateHero("heading", v)}
+            />
+            <EditField
+              label="Subheading / description"
+              value={data.hero.subheading}
+              onChange={(v) => updateHero("subheading", v)}
+              multiline
+            />
+          </Section>
+
+          <Section
+            title="Our story"
+            sub="Origin and background narrative"
+            icon={<BookIcon />}
+            delay={50}
+          >
+            <div className="ab-two ab-two-top">
+              <div>
+                <EditField
+                  label="Section badge"
+                  value={data.story.badge}
+                  onChange={(v) => updateStory("badge", v)}
+                />
+                <EditField
+                  label="Section heading"
+                  value={data.story.heading}
+                  onChange={(v) => updateStory("heading", v)}
+                  multiline
+                />
+                <EditField
+                  label="Paragraph 1"
+                  value={data.story.body1}
+                  onChange={(v) => updateStory("body1", v)}
+                  multiline
+                />
+                <EditField
+                  label="Paragraph 2"
+                  value={data.story.body2}
+                  onChange={(v) => updateStory("body2", v)}
+                  multiline
+                />
+              </div>
+              <div className="ab-field">
+                <label>Story image</label>
+                {storyImg ? (
+                  <div className="ab-photo">
+                    <img src={storyImg} alt="Story" />
+                    <div className="ab-photo-actions">
+                      <button
+                        type="button"
+                        className="ab-chip ab-chip-main"
+                        onClick={() => imgRef.current?.click()}
+                      >
+                        <EditIcon /> Change
+                      </button>
+                      <button
+                        type="button"
+                        className="ab-chip ab-chip-danger"
+                        onClick={() => {
+                          setStoryImgPreview(null);
+                          updateStory("image", null);
+                        }}
+                      >
+                        <TrashIcon /> Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="ab-drop"
+                    onClick={() => imgRef.current?.click()}
+                  >
+                    <span className="ab-drop-icon">
+                      <UploadIcon />
+                    </span>
+                    <strong>Upload story image</strong>
+                    <small>PNG, JPG or WebP</small>
+                  </button>
+                )}
+                <input
+                  ref={imgRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={handleStoryImg}
+                />
+              </div>
+            </div>
+          </Section>
+
+          <div className="ab-two">
+            <Section
+              title="Mission"
+              sub="Our purpose"
+              icon={<TargetIcon />}
+              delay={100}
+            >
+              <EditField
+                label=""
+                value={data.mission}
+                onChange={updateMission}
+                multiline
+              />
+            </Section>
+            <Section
+              title="Vision"
+              sub="Where we are heading"
+              icon={<EyeScopeIcon />}
+              delay={130}
+            >
+              <EditField
+                label=""
+                value={data.vision}
+                onChange={updateVision}
+                multiline
+              />
+            </Section>
+          </div>
+
+          <Section
+            title="Raw data"
+            sub="JSON snapshot"
+            icon={<CodeIcon />}
+            delay={160}
+            actions={
+              <button
+                className="ab-btn ab-btn-ghost ab-btn-sm"
+                onClick={() => {
+                  navigator.clipboard?.writeText(JSON.stringify(data, null, 2));
+                  showToast("JSON copied.");
+                }}
+              >
+                <CopyIcon /> Copy
+              </button>
+            }
+          >
+            <pre className="ab-pre">
+              {JSON.stringify(
+                {
+                  hero: data.hero,
+                  mission: data.mission,
+                  vision: data.vision,
+                  statsCount: data.stats.length,
+                  valuesCount: data.values.length,
+                },
+                null,
+                2,
+              )}
+            </pre>
+          </Section>
+        </div>
+      )}
+
+      {/* ═════ STATS ═════ */}
+      {tab === "stats" && (
+        <>
+          <div className="ab-bar">
+            <p className="ab-count">
+              <strong>{data.stats.length}</strong>{" "}
+              {data.stats.length === 1 ? "stat" : "stats"} shown on the public
+              site
+            </p>
+            <button
+              className="ab-btn ab-btn-primary"
+              onClick={() => openDrawer("stat")}
+            >
+              <PlusIcon /> Add stat
+            </button>
+          </div>
+          {data.stats.length === 0 ? (
+            <div className="ab-empty">
+              <div className="ab-empty-icon">
+                <BarsIcon size={24} />
+              </div>
+              <h3>No stats yet</h3>
+              <p>
+                Add numbers like trials completed or years of experience to show
+                on the About page.
+              </p>
+              <button
+                className="ab-btn ab-btn-primary"
+                onClick={() => openDrawer("stat")}
+              >
+                <PlusIcon /> Add stat
+              </button>
+            </div>
+          ) : (
+            <section className="ab-grid">
+              {data.stats.map((s, i) => (
+                <StatCard
+                  key={s._id}
+                  stat={s}
+                  index={i}
+                  onEdit={(x) => openDrawer("stat", x)}
+                  onDelete={(id) =>
+                    setConfirmDel({ type: "stat", id, label: "Stat" })
+                  }
+                />
+              ))}
+            </section>
+          )}
+        </>
+      )}
+
+      {/* ═════ VALUES ═════ */}
+      {tab === "values" && (
+        <>
+          <div className="ab-bar">
+            <p className="ab-count">
+              <strong>{data.values.length}</strong>{" "}
+              {data.values.length === 1 ? "value" : "values"} displayed on the
+              About page
+            </p>
+            <button
+              className="ab-btn ab-btn-primary"
+              onClick={() => openDrawer("value")}
+            >
+              <PlusIcon /> Add value
+            </button>
+          </div>
+          {data.values.length === 0 ? (
+            <div className="ab-empty">
+              <div className="ab-empty-icon">
+                <GemIcon size={24} />
+              </div>
+              <h3>No values yet</h3>
+              <p>Add the core values that guide your company.</p>
+              <button
+                className="ab-btn ab-btn-primary"
+                onClick={() => openDrawer("value")}
+              >
+                <PlusIcon /> Add value
+              </button>
+            </div>
+          ) : (
+            <section className="ab-grid">
+              {data.values.map((v, i) => (
+                <ValueCard
+                  key={v._id}
+                  val={v}
+                  index={i}
+                  onEdit={(x) => openDrawer("value", x)}
+                  onDelete={(id) =>
+                    setConfirmDel({ type: "value", id, label: "Value" })
+                  }
+                />
+              ))}
+            </section>
+          )}
+        </>
+      )}
+
+      <ItemDrawer
+        drawer={drawer}
+        setDrawer={setDrawer}
+        saving={drawerSaving}
+        onSave={saveDrawer}
+        onClose={closeDrawer}
       />
       <ConfirmModal
-        open={!!confirmDel}
-        label={confirmDel?.label}
+        item={confirmDel}
+        loading={deleting}
         onConfirm={confirmDelete}
-        onClose={() => setConfirmDel(null)}
+        onCancel={() => setConfirmDel(null)}
       />
-      <Toast items={toasts} />
-    </>
+    </div>
   );
 }
+
+/* ───────────── Styles ───────────── */
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+html, body, #root { min-height: 100%; }
+.ab-page, .ab-page *, .ab-overlay, .ab-overlay *, .ab-drawer, .ab-drawer * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
+:where(.ab-page, .ab-overlay, .ab-drawer) :where(h1, h2, h3, h4, p) { margin: 0; }
+.ab-page, .ab-overlay, .ab-drawer {
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --line: #E3E6EE; --line-2: #EEF0F5;
+  --brand: #4F46E5; --brand-dark: #4338CA; --brand-tint: #EEF0FF;
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --chip: #F1F5F9; --hover: #F8FAFC;
+  --solid: #0F172A; --on-solid: #FFFFFF; --modal-foot: #FCFCFE;
+}
+.ab-page {
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; height: auto; flex: 0 0 auto; width: 100%;
+  background: var(--bg);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 72px; color: var(--ink); position: relative; word-spacing: 0.04em;
+}
+.ab-stack { display: flex; flex-direction: column; gap: 20px; }
+/* Header (sticky) */
+.ab-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.ab-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
+.ab-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+.ab-header-btns { display: flex; gap: 10px; flex-shrink: 0; }
+.ab-top-btn { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; text-decoration: none; }
+/* Tabs (segmented) */
+.ab-tabs { display: inline-flex; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 22px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ab-tabs::-webkit-scrollbar { display: none; }
+.ab-tabs button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+.ab-tabs button em { font-style: normal; font-size: 11.5px; font-weight: 700; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--chip); color: var(--ink-2); }
+.ab-tabs button:hover:not(.on) { background: var(--hover); color: var(--ink); }
+.ab-tabs button.on { background: var(--solid); color: var(--on-solid); }
+.ab-tabs button.on em { background: rgba(127,127,127,.28); color: var(--on-solid); }
+/* Buttons */
+.ab-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 16px; height: 40px; white-space: nowrap; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
+.ab-btn:focus-visible, .ab-close:focus-visible, .ab-tabs button:focus-visible, .ab-link:focus-visible, .ab-hero-more:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.ab-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ab-btn-sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.ab-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
+.ab-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
+.ab-btn-primary:active:not(:disabled) { transform: scale(.98); }
+.ab-btn-primary.is-saved { background: #16A34A; box-shadow: 0 6px 16px -4px rgba(22,163,74,.45); }
+.ab-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+.ab-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.ab-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
+.ab-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
+.ab-btn-soft { background: var(--soft); color: var(--ink-2); }
+.ab-btn-soft:hover:not(:disabled) { background: var(--line); color: var(--ink); }
+.ab-btn-danger { background: rgba(239,68,68,.1); color: #EF4444; }
+.ab-btn-danger:hover:not(:disabled) { background: #EF4444; color: #fff; }
+.ab-grow { flex: 1; }
+.ab-link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 8px; margin-right: -8px; border-radius: 8px; color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.ab-link:hover { background: var(--soft); }
+/* Section card */
+.ab-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; animation: abRise .45s cubic-bezier(.2,.7,.2,1) both; overflow: hidden; }
+.ab-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--line-2); background: var(--hover); flex-wrap: wrap; }
+.ab-sec-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ab-sec-ico { width: 38px; height: 38px; border-radius: 12px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; flex-shrink: 0; }
+.ab-sec-title h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.005em; color: var(--ink); }
+.ab-sec-title p { margin-top: 3px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.ab-sec-body { padding: 22px 24px; }
+.ab-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ab-two-top { gap: 28px; align-items: start; }
+/* Inline edit field */
+.ab-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 18px; }
+.ab-field:last-child { margin-bottom: 0; }
+.ab-field > label, .ab-field-row label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.ab-field-row { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.ab-read { background: var(--hover); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; min-height: 46px; }
+.ab-read p { font-size: 14px; line-height: 1.65; color: var(--ink-2); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+.ab-read .ab-empty-text { color: var(--ink-3); font-style: italic; }
+.ab-edit-wrap { display: flex; flex-direction: column; gap: 10px; animation: abFade .15s ease both; }
+.ab-edit-btns { display: flex; gap: 8px; }
+/* Form bits */
+.ab-req { color: #EF4444; }
+.ab-input { width: 100%; height: 46px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s, box-shadow .2s, background .2s; }
+.ab-input:focus { background: var(--card); border-color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.ab-input.has-error { border-color: #EF4444; }
+.ab-input::placeholder { color: var(--ink-3); }
+.ab-textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+.ab-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
+/* Image upload */
+.ab-drop { width: 100%; border: 1.5px dashed var(--line); background: var(--hover); border-radius: 16px; padding: 38px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: var(--ink-2); transition: border-color .2s, background .2s; }
+.ab-drop:hover { border-color: var(--ink-2); background: var(--card); }
+.ab-drop-icon { width: 48px; height: 48px; border-radius: 14px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 6px; }
+.ab-drop strong { font-size: 14px; color: var(--ink); font-weight: 700; }
+.ab-drop small { font-size: 12.5px; font-weight: 500; }
+.ab-photo { position: relative; height: 240px; border-radius: 16px; overflow: hidden; }
+.ab-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ab-photo-actions { position: absolute; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; gap: 8px; opacity: 0; transition: opacity .2s; }
+.ab-photo:hover .ab-photo-actions, .ab-photo:focus-within .ab-photo-actions { opacity: 1; }
+@media (hover: none) { .ab-photo-actions { opacity: 1; background: rgba(15,23,42,.35); } }
+.ab-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; height: 36px; padding: 0 14px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ab-chip-main { background: var(--brand); } .ab-chip-danger { background: #EF4444; }
+/* Live preview banner */
+.ab-hero { position: relative; overflow: hidden; border-radius: 22px; padding: 28px 32px 26px; background: var(--solid); color: var(--on-solid); animation: abRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.ab-hero::before { content: ""; position: absolute; top: -140px; right: -100px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--brand) 22%, transparent), transparent 70%); pointer-events: none; }
+.ab-hero > * { position: relative; }
+.ab-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 22px; flex-wrap: wrap; }
+.ab-hero-badge { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--on-solid) 10%, transparent); }
+.ab-live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--on-solid) 8%, transparent); border-radius: 999px; padding: 6px 12px; }
+.ab-dot { width: 7px; height: 7px; border-radius: 50%; background: #22C55E; flex-shrink: 0; animation: abPulse 2s infinite; }
+.ab-hero-title { font-size: clamp(30px, 4vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 14px; }
+.ab-hero-sub { max-width: 68ch; font-size: 15.5px; line-height: 1.75; font-weight: 500; color: var(--on-solid); opacity: .68; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ab-hero-sub.open { -webkit-line-clamp: unset; display: block; }
+.ab-hero-more { margin-top: 10px; border: 0; background: none; padding: 0; font-size: 13px; font-weight: 700; color: var(--on-solid); opacity: .9; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ab-hero-more:hover { opacity: 1; }
+.ab-hero-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-top: 28px; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--on-solid) 14%, transparent); }
+.ab-hero-stat { padding: 0 20px; border-left: 1px solid color-mix(in srgb, var(--on-solid) 14%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.ab-hero-stat:first-child { padding-left: 0; border-left: 0; }
+.ab-hero-stat strong { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.ab-hero-stat span { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; opacity: .55; line-height: 1.4; }
+/* Raw data */
+.ab-pre { margin: 0; background: var(--hover); border: 1px solid var(--line-2); border-radius: 14px; padding: 16px; font-size: 12px; color: var(--ink-2); overflow: auto; max-height: 200px; line-height: 1.7; font-family: ui-monospace, 'JetBrains Mono', Menlo, monospace !important; }
+/* Bar + grid + item cards */
+.ab-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.ab-count { font-size: 13px; color: var(--ink-3); font-weight: 500; }
+.ab-count strong { color: var(--ink-2); }
+.ab-grid { display: grid; grid-template-columns: repeat(auto-fill, 320px); justify-content: start; gap: 20px; align-items: stretch; }
+.ab-item { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; animation: abRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.ab-item:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
+.ab-item-body { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.ab-stat-val { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; color: var(--ink); }
+.ab-stat-label { font-size: 13.5px; font-weight: 600; color: var(--ink-2); line-height: 1.5; }
+.ab-val-ico { width: 46px; height: 46px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; font-size: 24px; margin-bottom: 4px; }
+.ab-item-title { font-size: 17px; font-weight: 700; letter-spacing: -0.005em; line-height: 1.4; color: var(--ink); }
+.ab-desc { font-size: 14px; line-height: 1.65; color: var(--ink-2); font-weight: 500; word-break: break-word; }
+.ab-actions { display: flex; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.ab-actions .ab-btn { height: 38px; font-size: 13px; border-radius: 10px; }
+/* Empty + skeleton */
+.ab-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 20px; background: var(--card); border: 1px dashed var(--line); border-radius: 22px; }
+.ab-empty-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 16px; }
+.ab-empty h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.ab-empty p { margin: 0 0 20px; font-size: 14px; color: var(--ink-2); max-width: 340px; line-height: 1.6; }
+.ab-shimmer { background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%); background-size: 200% 100%; animation: abShimmer 1.4s infinite; border-radius: 10px; }
+/* Toast */
+.ab-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 10px; background: #0F172A; color: #fff; font-size: 13.5px; font-weight: 600; padding: 12px 18px; border-radius: 14px; box-shadow: 0 16px 40px -10px rgba(15,23,42,.45); max-width: calc(100vw - 32px); animation: abToast .35s cubic-bezier(.2,.7,.2,1) both; }
+.ab-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+.ab-toast.error .ab-toast-dot { background: #F87171; }
+/* Modal */
+.ab-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: abFade .2s ease both; }
+.ab-modal { background: var(--card); width: 100%; max-width: 420px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: abPop .3s cubic-bezier(.2,.7,.2,1) both; color: var(--ink); border: 1px solid var(--line); }
+.ab-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
+.ab-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.ab-modal-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.ab-danger-text { color: #EF4444; }
+.ab-modal-body { padding: 4px 26px 22px; }
+.ab-confirm { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
+.ab-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
+.ab-modal-foot .ab-btn { height: 44px; padding: 0 22px; }
+.ab-close { border: 0; background: var(--chip); color: var(--ink-2); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.ab-close:hover { background: var(--line); }
+/* Drawer */
+.ab-scrim { position: fixed; inset: 0; z-index: 998; background: rgba(15,23,42,.45); backdrop-filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.ab-scrim.open { opacity: 1; pointer-events: auto; }
+.ab-drawer { position: fixed; top: 0; right: 0; height: 100%; z-index: 999; width: min(480px, 100vw); background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s linear .38s; box-shadow: -24px 0 60px -20px rgba(15,23,42,.25); color: var(--ink); }
+.ab-drawer.open { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.ab-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 26px 18px; border-bottom: 1px solid var(--line-2); background: var(--hover); flex-shrink: 0; }
+.ab-drawer-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.ab-drawer-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.ab-drawer-body { flex: 1; overflow-y: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 4px; }
+.ab-drawer-foot { display: flex; gap: 10px; padding: 16px 26px 20px; border-top: 1px solid var(--line-2); background: var(--modal-foot); flex-shrink: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.ab-drawer-foot .ab-btn { flex: 1; height: 46px; }
+/* Dark mode */
+:root[data-theme="dark"] .ab-page, :root[data-theme="dark"] .ab-overlay, :root[data-theme="dark"] .ab-drawer {
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373; --line: #2C2C2C; --line-2: #242424;
+  --brand: #818CF8; --brand-dark: #6366F1; --brand-tint: rgba(129,140,248,.16);
+  --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
+  --solid: #F2F2F2; --on-solid: #0A0A0A; --modal-foot: #111111;
+}
+:root[data-theme="dark"] .ab-btn-primary { background: #6366F1; }
+:root[data-theme="dark"] .ab-btn-primary:hover:not(:disabled) { background: #5558E6; }
+:root[data-theme="dark"] .ab-btn-primary.is-saved { background: #16A34A; }
+:root[data-theme="dark"] .ab-btn-danger { background: rgba(239,68,68,.12); }
+:root[data-theme="dark"] .ab-btn-danger:hover:not(:disabled) { background: #EF4444; }
+:root[data-theme="dark"] .ab-toast { background: #262626; }
+:root[data-theme="dark"] .ab-overlay, :root[data-theme="dark"] .ab-scrim { background: rgba(0,0,0,.65); }
+:root[data-theme="dark"] .ab-item:hover { box-shadow: 0 16px 32px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .ab-drawer { box-shadow: -24px 0 60px -20px rgba(0,0,0,.8); }
+/* Animations */
+@keyframes abRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes abFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes abPop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes abSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes abToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes abShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes abPulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+/* Responsive */
+@media (max-width: 1024px) { .ab-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 860px) { .ab-two, .ab-two-top { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .ab-header { flex-direction: column; align-items: stretch; gap: 12px; }
+  .ab-header-btns { width: 100%; }
+  .ab-header-btns .ab-top-btn { flex: 1; }
+}
+@media (max-width: 640px) {
+  .ab-page { --pad-x: 14px; --pad-t: 16px; }
+  .ab-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
+  .ab-title { font-size: 21px; } .ab-subtitle { display: none; }
+  .ab-top-btn { height: 42px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+  .ab-tabs { display: flex; width: 100%; margin-bottom: 18px; }
+  .ab-tabs button { flex: 1; justify-content: center; padding: 0 10px; }
+  .ab-sec-head { padding: 14px 16px; }
+  .ab-sec-body { padding: 18px 16px; }
+  .ab-hero { padding: 22px 18px; }
+  .ab-hero-stats { grid-template-columns: 1fr 1fr; gap: 18px 0; }
+  .ab-hero-stat:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .ab-grid { grid-template-columns: 1fr; gap: 14px; }
+  .ab-item { padding: 18px; border-radius: 18px; }
+  .ab-photo { height: 200px; }
+  .ab-bar .ab-btn { width: 100%; }
+  .ab-overlay { align-items: flex-end; padding: 0; }
+  .ab-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: abSheet; }
+  .ab-modal-head, .ab-modal-body, .ab-modal-foot { padding-left: 20px; padding-right: 20px; }
+  .ab-modal-foot .ab-btn { flex: 1; }
+  .ab-drawer { width: 100vw; }
+  .ab-drawer-head, .ab-drawer-body, .ab-drawer-foot { padding-left: 18px; padding-right: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .ab-page *, .ab-overlay *, .ab-drawer *, .ab-scrim { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+`;

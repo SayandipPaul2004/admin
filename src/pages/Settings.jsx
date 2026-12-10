@@ -1,229 +1,252 @@
+// src/admin/Settings.jsx — Admin panel (Plus Jakarta Sans, light + dark) — same design as ContactAdmin.jsx
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 
-/* ─── THEME — matches reference light clinical palette ─────────────── */
-const T = {
-  pageBg: "#f0f1f7",
-  cardBg: "#ffffff",
-  footerBg: "#e8eaf2",
-  border: "#e0e2ef",
-  borderFocus: "#2B3AE7",
-  accent: "#2B3AE7",
-  accentLight: "#eef0fd",
-  accentSoft: "rgba(43,58,231,0.08)",
-  text1: "#1a1b2e",
-  text2: "#6b7090",
-  text3: "#a8adcb",
-  green: "#10b981",
-  greenSoft: "rgba(16,185,129,0.1)",
-  amber: "#f59e0b",
-  amberSoft: "rgba(245,158,11,0.1)",
-  rose: "#f43f5e",
-  roseSoft: "rgba(244,63,94,0.08)",
-  sky: "#0ea5e9",
-  shadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(43,58,231,0.06)",
-  shadowHover: "0 4px 20px rgba(43,58,231,0.12), 0 1px 4px rgba(0,0,0,0.06)",
+/* ───────────── Config ───────────── */
+const DEFAULTS = {
+  profile: {
+    orgName: "Accelia Clinical Solutions",
+    email: "admin@accelia.in",
+    phone: "+91 98300 00000",
+    website: "https://accelia.in",
+    bio: "Leading clinical research organization focused on innovative trial management.",
+    logo: null,
+  },
+  notifs: {
+    emailNotifs: true,
+    smsNotifs: false,
+    trialAlerts: true,
+    jobAlerts: true,
+    weeklyDigest: false,
+    systemAlerts: true,
+  },
+  security: {
+    twoFactor: false,
+    sessionTimeout: true,
+    loginAlerts: true,
+    apiAccess: false,
+    ipRestriction: false,
+  },
+  portal: {
+    publicPortal: true,
+    allowRegistration: true,
+    autoPublish: false,
+    seoEnabled: true,
+    maintenanceMode: false,
+    analyticsEnabled: true,
+  },
 };
 
-const tabs = [
-  { id: "profile", label: "Profile", icon: ProfileIcon, color: T.accent },
-  {
-    id: "notifications",
-    label: "Notifications",
-    icon: BellIcon,
-    color: T.amber,
-  },
-  { id: "security", label: "Security", icon: ShieldIcon, color: T.sky },
-  { id: "portal", label: "Portal", icon: GlobeIcon, color: T.green },
-  { id: "danger", label: "Danger Zone", icon: AlertIcon, color: T.rose },
+const PORTAL_DEFAULTS = {
+  publicPortal: true,
+  allowRegistration: true,
+  autoPublish: false,
+  seoEnabled: true,
+  maintenanceMode: false,
+  analyticsEnabled: true,
+};
+
+const TABS = [
+  { id: "profile", label: "Profile" },
+  { id: "notifications", label: "Notifications" },
+  { id: "security", label: "Security" },
+  { id: "portal", label: "Portal" },
+  { id: "danger", label: "Danger zone" },
 ];
 
-/* ─── ICONS ─────────────────────────────────────────────────────────── */
-function Ico({ d, size = 16, sw = 1.8 }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={sw}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size, flexShrink: 0 }}
-    >
-      {[].concat(d).map((path, i) => (
-        <path key={i} d={path} />
-      ))}
-    </svg>
-  );
-}
-function ProfileIcon({ size = 16, color }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size }}
-    >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-    </svg>
-  );
-}
-function BellIcon({ size = 16, color }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size }}
-    >
-      <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
-    </svg>
-  );
-}
-function ShieldIcon({ size = 16, color }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size }}
-    >
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  );
-}
-function GlobeIcon({ size = 16, color }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size }}
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20" />
-    </svg>
-  );
-}
-function AlertIcon({ size = 16, color }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color || "currentColor"}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size }}
-    >
-      <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  );
-}
-function CheckIcon({ size = 14 }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: size, height: size }}
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
-function BackIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 16, height: 16 }}
-    >
-      <path d="M19 12H5M12 5l-7 7 7 7" />
-    </svg>
-  );
-}
-function EyeIcon({ open }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ width: 15, height: 15 }}
-    >
-      {open ? (
-        <>
-          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-          <circle cx="12" cy="12" r="3" />
-        </>
-      ) : (
-        <>
-          <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
-          <line x1="1" y1="1" x2="23" y2="23" />
-        </>
-      )}
-    </svg>
-  );
-}
+const NOTIF_GROUPS = [
+  {
+    title: "Channels",
+    items: [
+      {
+        key: "emailNotifs",
+        label: "Email notifications",
+        desc: "Receive updates and alerts via email.",
+      },
+      {
+        key: "smsNotifs",
+        label: "SMS notifications",
+        desc: "Critical alerts sent to your registered phone.",
+      },
+    ],
+  },
+  {
+    title: "Activity alerts",
+    items: [
+      {
+        key: "trialAlerts",
+        label: "Clinical trial alerts",
+        desc: "Notify me when a trial’s status changes.",
+      },
+      {
+        key: "jobAlerts",
+        label: "Job application alerts",
+        desc: "Notify me when a new application is submitted.",
+      },
+      {
+        key: "systemAlerts",
+        label: "System alerts",
+        desc: "Platform health and error notifications.",
+      },
+    ],
+  },
+  {
+    title: "Summaries",
+    items: [
+      {
+        key: "weeklyDigest",
+        label: "Weekly digest",
+        desc: "A summary email every Monday morning.",
+      },
+    ],
+  },
+];
 
-/* ─── REUSABLE PRIMITIVES ──────────────────────────────────────────── */
+const SECURITY_ITEMS = [
+  {
+    key: "twoFactor",
+    label: "Two-factor authentication",
+    desc: "Require a verification code on every login.",
+  },
+  {
+    key: "loginAlerts",
+    label: "Login alerts",
+    desc: "Email me when a new device logs in.",
+  },
+  {
+    key: "sessionTimeout",
+    label: "Session timeout",
+    desc: "Auto-logout after 30 minutes of inactivity.",
+  },
+  {
+    key: "apiAccess",
+    label: "API access",
+    desc: "Allow external integrations via the REST API.",
+  },
+  {
+    key: "ipRestriction",
+    label: "IP restriction",
+    desc: "Limit access to approved IP ranges only.",
+  },
+];
 
-function Toggle({ value, onChange, accent = T.accent }) {
+const PORTAL_ITEMS = [
+  {
+    key: "publicPortal",
+    label: "Public portal",
+    desc: "Make your research portal publicly accessible.",
+  },
+  {
+    key: "allowRegistration",
+    label: "Public registration",
+    desc: "Let visitors create accounts on the portal.",
+  },
+  {
+    key: "autoPublish",
+    label: "Auto-publish jobs",
+    desc: "Automatically publish approved job listings.",
+  },
+  {
+    key: "seoEnabled",
+    label: "SEO optimization",
+    desc: "Enable meta tags and structured data.",
+  },
+  {
+    key: "analyticsEnabled",
+    label: "Analytics tracking",
+    desc: "Enable page-view and event analytics.",
+  },
+  {
+    key: "maintenanceMode",
+    label: "Maintenance mode",
+    desc: "Take the portal offline for maintenance.",
+    danger: true,
+  },
+];
+
+/* ───────────── Icons ───────────── */
+const Icon = ({ size = 16, stroke = 1.7, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={stroke}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+const CloseIcon = () => (
+  <Icon size={18}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+const CheckIcon = ({ size = 13 }) => (
+  <Icon size={size} stroke={3}>
+    <path d="M5 12l5 5 9-10" />
+  </Icon>
+);
+const EyeIcon = ({ open }) => (
+  <Icon size={17}>
+    {open ? (
+      <>
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ) : (
+      <>
+        <path d="M17.9 17.9A10.1 10.1 0 0112 20c-7 0-10-8-10-8a17 17 0 014.1-5.2M9.9 4.2A9.7 9.7 0 0112 4c7 0 10 8 10 8a17 17 0 01-2.2 3.4" />
+        <path d="M1 1l22 22" />
+      </>
+    )}
+  </Icon>
+);
+const AlertIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M12 3l10 18H2L12 3z" />
+    <path d="M12 10v4M12 17.5h.01" />
+  </Icon>
+);
+const CameraIcon = () => (
+  <Icon size={15}>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </Icon>
+);
+const FlaskIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 001.3 2.2h12.4a1.5 1.5 0 001.3-2.2L14 9V3" />
+    <path d="M7.5 15h9" />
+  </Icon>
+);
+const PinIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </Icon>
+);
+const BriefcaseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" />
+  </Icon>
+);
+
+/* ───────────── Parts ───────────── */
+function Switch({ checked, onChange, danger, label }) {
   return (
     <button
       type="button"
-      onClick={() => onChange(!value)}
-      style={{
-        width: 44,
-        height: 24,
-        borderRadius: 12,
-        border: "none",
-        cursor: "pointer",
-        flexShrink: 0,
-        position: "relative",
-        transition: "background 0.28s ease",
-        background: value ? accent : "#d1d5e8",
-        boxShadow: value ? `0 0 0 3px ${accent}22` : "none",
-      }}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`se-switch ${checked ? "on" : ""} ${danger ? "danger" : ""}`}
+      onClick={() => onChange(!checked)}
     >
-      <span
-        style={{
-          position: "absolute",
-          top: 3,
-          left: value ? 23 : 3,
-          width: 18,
-          height: 18,
-          borderRadius: "50%",
-          background: "#fff",
-          transition: "left 0.25s cubic-bezier(.4,0,.2,1)",
-          boxShadow: "0 1px 4px rgba(0,0,0,0.18)",
-        }}
-      />
+      <span />
     </button>
   );
 }
@@ -234,1309 +257,830 @@ function Field({
   onChange,
   type = "text",
   placeholder,
-  accent = T.accent,
   hint,
+  error,
+  autoComplete,
 }) {
-  const [focused, setFocused] = useState(false);
-  const [showPw, setShowPw] = useState(false);
-  const isPassword = type === "password";
+  const [show, setShow] = useState(false);
+  const isPw = type === "password";
   return (
-    <div style={{ marginBottom: 16 }}>
-      <label
-        style={{
-          fontSize: 11,
-          fontWeight: 700,
-          display: "block",
-          marginBottom: 6,
-          textTransform: "uppercase",
-          letterSpacing: "0.07em",
-          color: focused ? accent : T.text3,
-          transition: "color 0.2s",
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-        }}
-      >
-        {label}
-      </label>
-      <div style={{ position: "relative" }}>
+    <div className="se-field">
+      <label>{label}</label>
+      <div className="se-input-wrap">
         <input
-          type={isPassword && showPw ? "text" : type}
+          className={`se-input ${error ? "has-error" : ""} ${isPw ? "has-eye" : ""}`}
+          type={isPw && show ? "text" : type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={{
-            width: "100%",
-            padding: isPassword ? "10px 38px 10px 12px" : "10px 12px",
-            fontSize: 13.5,
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
-            border: `1px solid ${focused ? accent : T.border}`,
-            borderRadius: 10,
-            background: focused ? "#fff" : "#fafbff",
-            color: T.text1,
-            outline: "none",
-            boxSizing: "border-box",
-            boxShadow: focused ? `0 0 0 3px ${accent}14` : "none",
-            transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
-          }}
+          autoComplete={autoComplete}
         />
-        {isPassword && (
+        {isPw && (
           <button
             type="button"
-            onClick={() => setShowPw(!showPw)}
-            style={{
-              position: "absolute",
-              right: 11,
-              top: "50%",
-              transform: "translateY(-50%)",
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              color: T.text3,
-              padding: 2,
-            }}
+            className="se-eye"
+            onClick={() => setShow((s) => !s)}
+            aria-label={show ? "Hide password" : "Show password"}
           >
-            <EyeIcon open={showPw} />
+            <EyeIcon open={show} />
           </button>
         )}
       </div>
-      {hint && (
-        <p style={{ fontSize: 11, color: T.text3, marginTop: 4 }}>{hint}</p>
-      )}
+      {error ? (
+        <span className="se-error">{error}</span>
+      ) : hint ? (
+        <span className="se-hint">{hint}</span>
+      ) : null}
     </div>
   );
 }
 
-function SettingRow({ label, desc, children, accent }) {
-  const [hov, setHov] = useState(false);
+function Card({ title, desc, children, danger }) {
   return (
-    <div
-      onMouseEnter={() => setHov(true)}
-      onMouseLeave={() => setHov(false)}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "14px 18px",
-        gap: 16,
-        borderBottom: `1px solid ${T.border}`,
-        background: hov ? T.accentSoft : "transparent",
-        transition: "background 0.18s",
-      }}
-    >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p
-          style={{ fontSize: 13.5, fontWeight: 600, color: T.text1, margin: 0 }}
-        >
-          {label}
-        </p>
-        {desc && (
-          <p
-            style={{
-              fontSize: 11.5,
-              color: T.text3,
-              margin: "3px 0 0",
-              lineHeight: 1.5,
-            }}
-          >
-            {desc}
-          </p>
-        )}
-      </div>
-      <div style={{ flexShrink: 0 }}>{children}</div>
-    </div>
-  );
-}
-
-function Card({ title, children, accent = T.accent, icon, noPad }) {
-  return (
-    <div
-      className="settings-card"
-      style={{
-        background: T.cardBg,
-        borderRadius: 16,
-        border: `1px solid ${T.border}`,
-        marginBottom: 16,
-        overflow: "hidden",
-        boxShadow: T.shadow,
-        transition: "box-shadow 0.22s",
-      }}
-    >
+    <section className={`se-card ${danger ? "is-danger" : ""}`}>
       {title && (
-        <div
-          style={{
-            padding: "12px 18px",
-            borderBottom: `1px solid ${T.border}`,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            background: "#fafbff",
-          }}
-        >
-          {icon && (
-            <span style={{ color: accent, display: "flex" }}>{icon}</span>
-          )}
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: accent,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-            }}
-          >
-            {title}
-          </span>
-        </div>
+        <header className="se-card-head">
+          <h3>{title}</h3>
+          {desc && <p>{desc}</p>}
+        </header>
       )}
-      <div style={noPad ? {} : { padding: "4px 0" }}>{children}</div>
-    </div>
+      {children}
+    </section>
   );
 }
 
-function DangerBtn({ label, desc, btnLabel, onClick, destructive }) {
-  const [hov, setHov] = useState(false);
+function Row({ label, desc, children }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "16px 18px",
-        gap: 12,
-        flexWrap: "wrap",
-        borderBottom: `1px solid ${T.roseSoft}`,
-      }}
-    >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p
-          style={{ fontSize: 13.5, fontWeight: 600, color: T.text1, margin: 0 }}
-        >
-          {label}
-        </p>
-        {desc && (
-          <p style={{ fontSize: 11.5, color: T.text3, margin: "3px 0 0" }}>
-            {desc}
-          </p>
-        )}
+    <div className="se-row">
+      <div className="se-row-text">
+        <strong>{label}</strong>
+        {desc && <span>{desc}</span>}
       </div>
-      <button
-        onClick={onClick}
-        onMouseEnter={() => setHov(true)}
-        onMouseLeave={() => setHov(false)}
-        style={{
-          flexShrink: 0,
-          padding: "8px 16px",
-          borderRadius: 9,
-          border: `1px solid ${destructive ? T.rose + "55" : T.border}`,
-          background: hov
-            ? destructive
-              ? T.roseSoft
-              : T.accentSoft
-            : T.cardBg,
-          color: destructive ? T.rose : T.text2,
-          fontSize: 13,
-          fontWeight: 600,
-          cursor: "pointer",
-          transition: "all 0.2s",
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-          boxShadow: hov ? T.shadowHover : "none",
-          transform: hov ? "translateY(-1px)" : "none",
-        }}
-      >
-        {btnLabel}
-      </button>
+      <div className="se-row-ctl">{children}</div>
     </div>
   );
 }
 
-function StatBadge({ value, label, color }) {
-  const [count, setCount] = useState(0);
+function ConfirmModal({ cfg, onClose, onConfirm, loading }) {
+  const [typed, setTyped] = useState("");
   useEffect(() => {
-    let n = 0;
-    const step = Math.ceil(value / 30);
-    const t = setInterval(() => {
-      n += step;
-      if (n >= value) {
-        setCount(value);
-        clearInterval(t);
-      } else setCount(n);
-    }, 30);
-    return () => clearInterval(t);
-  }, [value]);
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const blocked = cfg.requireText && typed.trim() !== cfg.requireText;
   return (
     <div
-      style={{
-        background: T.cardBg,
-        border: `1px solid ${T.border}`,
-        borderRadius: 12,
-        padding: "14px 18px",
-        boxShadow: T.shadow,
-        flex: 1,
-        minWidth: 100,
-      }}
+      className="se-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        style={{
-          fontSize: 24,
-          fontWeight: 800,
-          color,
-          letterSpacing: "-0.03em",
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-        }}
-      >
-        {count}
-      </div>
-      <div
-        style={{
-          fontSize: 11.5,
-          color: T.text3,
-          marginTop: 2,
-          fontWeight: 500,
-        }}
-      >
-        {label}
+      <div className="se-modal" role="dialog" aria-modal="true">
+        <div className="se-modal-head">
+          <div>
+            <h2 className="se-danger-text">{cfg.title}</h2>
+            <p>This action may not be reversible.</p>
+          </div>
+          <button className="se-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="se-modal-body">
+          <p className="se-confirm">{cfg.message}</p>
+          {cfg.requireText && (
+            <div className="se-field" style={{ marginTop: 16 }}>
+              <label>
+                Type <strong className="se-mono">{cfg.requireText}</strong> to
+                confirm
+              </label>
+              <input
+                className="se-input"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder={cfg.requireText}
+                autoFocus
+              />
+            </div>
+          )}
+        </div>
+        <div className="se-modal-foot">
+          <button
+            className="se-btn se-btn-ghost"
+            onClick={onClose}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            className="se-btn se-btn-delete"
+            onClick={onConfirm}
+            disabled={loading || blocked}
+          >
+            {loading ? "Working…" : cfg.confirmLabel}
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
-/* ─── MAIN COMPONENT ──────────────────────────────────────────────── */
-export default function Settings() {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("profile");
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [animKey, setAnimKey] = useState(0);
-  const scrollRef = useRef(null);
+/* ───────────── Password helpers ───────────── */
+const pwRules = (pw) => [
+  { ok: pw.length >= 8, label: "At least 8 characters" },
+  { ok: /[A-Z]/.test(pw), label: "One uppercase letter" },
+  { ok: /\d/.test(pw), label: "One number" },
+];
+const pwScore = (pw) => {
+  if (!pw) return 0;
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12) s++;
+  return pw.length < 8 ? 1 : Math.max(s, 2);
+};
+const PW_LABEL = ["", "Weak", "Fair", "Good", "Strong"];
 
-  const [profile, setProfile] = useState({
-    orgName: "Accelia Clinical Solutions",
-    email: "admin@accelia.in",
-    phone: "+91 98300 00000",
-    website: "https://accelia.in",
-    bio: "Leading clinical research organization focused on innovative trial management.",
-  });
-  const [notifs, setNotifs] = useState({
-    emailNotifs: true,
-    smsNotifs: false,
-    trialAlerts: true,
-    jobAlerts: true,
-    weeklyDigest: false,
-    systemAlerts: true,
-  });
-  const [security, setSecurity] = useState({
-    twoFactor: false,
-    sessionTimeout: true,
-    loginAlerts: true,
-    apiAccess: false,
-    ipRestriction: false,
-  });
-  const [portal, setPortal] = useState({
-    publicPortal: true,
-    allowRegistration: true,
-    autoPublish: false,
-    seoEnabled: true,
-    maintenanceMode: false,
-    analyticsEnabled: true,
-  });
+/* ───────────── Page ───────────── */
+export default function Settings() {
+  const [activeTab, setActiveTab] = useState("profile");
+
+  const [saved, setSaved] = useState(DEFAULTS);
+  const [profile, setProfile] = useState(DEFAULTS.profile);
+  const [notifs, setNotifs] = useState(DEFAULTS.notifs);
+  const [security, setSecurity] = useState(DEFAULTS.security);
+  const [portal, setPortal] = useState(DEFAULTS.portal);
+  const [saving, setSaving] = useState(false);
+
   const [passwords, setPasswords] = useState({
     current: "",
     next: "",
     confirm: "",
   });
+  const [pwErrors, setPwErrors] = useState({});
+  const [pwSaving, setPwSaving] = useState(false);
 
+  const [confirmCfg, setConfirmCfg] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef();
+  const logoRef = useRef();
+
+  const showToast = (msg, type = "success") => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, type });
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
+  };
+
+  const current = { profile, notifs, security, portal };
+  const dirty = JSON.stringify(current) !== JSON.stringify(saved);
+
+  const setProf = (k) => (v) => setProfile((s) => ({ ...s, [k]: v }));
   const setN = (k) => (v) => setNotifs((s) => ({ ...s, [k]: v }));
   const setSec = (k) => (v) => setSecurity((s) => ({ ...s, [k]: v }));
   const setP = (k) => (v) => setPortal((s) => ({ ...s, [k]: v }));
-  const setProf = (k) => (v) => setProfile((s) => ({ ...s, [k]: v }));
-  const setPw = (k) => (v) => setPasswords((s) => ({ ...s, [k]: v }));
-
-  const tab = tabs.find((t) => t.id === activeTab);
-  const accent = tab?.color || T.accent;
-
-  const switchTab = (id) => {
-    setActiveTab(id);
-    setAnimKey((k) => k + 1);
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  const setPw = (k) => (v) => {
+    setPwErrors((e) => ({ ...e, [k]: undefined }));
+    setPasswords((s) => ({ ...s, [k]: v }));
   };
 
+  /* NOTE: saving is simulated. Replace the timeout with your API call. */
   const handleSave = async () => {
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise((r) => setTimeout(r, 800));
+    setSaved(current);
     setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2800);
+    showToast("Settings saved.");
   };
 
-  const TabIcon = tab?.icon;
+  const handleDiscard = () => {
+    setProfile(saved.profile);
+    setNotifs(saved.notifs);
+    setSecurity(saved.security);
+    setPortal(saved.portal);
+  };
+
+  const onLogo = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024)
+      return showToast("Logo must be under 2 MB.", "error");
+    const reader = new FileReader();
+    reader.onload = (ev) => setProf("logo")(ev.target.result);
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const updatePassword = async () => {
+    const e = {};
+    if (!passwords.current) e.current = "Enter your current password.";
+    if (!pwRules(passwords.next).every((r) => r.ok))
+      e.next = "Password doesn’t meet the requirements.";
+    if (passwords.confirm !== passwords.next)
+      e.confirm = "Passwords don’t match.";
+    setPwErrors(e);
+    if (Object.keys(e).length) return;
+    setPwSaving(true);
+    await new Promise((r) => setTimeout(r, 700)); // replace with API call
+    setPwSaving(false);
+    setPasswords({ current: "", next: "", confirm: "" });
+    showToast("Password updated.");
+  };
+
+  const runConfirm = async () => {
+    setConfirmLoading(true);
+    await new Promise((r) => setTimeout(r, 500)); // replace with API call
+    confirmCfg.onDone?.();
+    setConfirmLoading(false);
+    setConfirmCfg(null);
+  };
+
+  const dangerActions = [
+    {
+      label: "Clear all cache",
+      desc: "Flush platform cache and temporary files.",
+      btn: "Clear cache",
+      onClick: () => showToast("Cache cleared."),
+    },
+    {
+      label: "Export all data",
+      desc: "Download a full JSON export of your platform data.",
+      btn: "Export",
+      onClick: () => showToast("Export started."),
+    },
+    {
+      label: "Reset portal settings",
+      desc: "Restore all portal settings to their defaults.",
+      btn: "Reset",
+      destructive: true,
+      onClick: () =>
+        setConfirmCfg({
+          title: "Reset portal settings",
+          message:
+            "All portal toggles will be restored to their default values.",
+          confirmLabel: "Yes, reset",
+          onDone: () => {
+            setPortal(PORTAL_DEFAULTS);
+            setSaved((s) => ({ ...s, portal: PORTAL_DEFAULTS }));
+            showToast("Portal settings reset.");
+          },
+        }),
+    },
+    {
+      label: "Delete organization",
+      desc: "Permanently delete this organization and all of its data.",
+      btn: "Delete org",
+      destructive: true,
+      onClick: () =>
+        setConfirmCfg({
+          title: "Delete organization",
+          message:
+            "This will permanently delete the organization and all of its data. This cannot be undone.",
+          confirmLabel: "Delete organization",
+          requireText: profile.orgName,
+          onDone: () => showToast("Deletion requested."),
+        }),
+    },
+  ];
+
+  const stats = [
+    { label: "Total trials", val: 130, tone: "neutral", Ic: FlaskIcon },
+    { label: "Locations", val: 24, tone: "green", Ic: PinIcon },
+    { label: "Open jobs", val: 31, tone: "amber", Ic: BriefcaseIcon },
+  ];
+
+  const score = pwScore(passwords.next);
+  const initials = (profile.orgName || "AC").trim().slice(0, 2).toUpperCase();
 
   return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    <div className="se-page">
+      <style>{CSS}</style>
 
-        .s-root {
-          display: flex; flex-direction: column; height: 100%;
-          background: ${T.pageBg};
-          font-family: 'Plus Jakarta Sans', sans-serif;
-          color: ${T.text1};
-          overflow: hidden;
-        }
-
-        /* ── topbar ── */
-        .s-topbar {
-          display: flex; align-items: center; gap: 12; padding: 0 20px;
-          height: 60px; flex-shrink: 0;
-          background: ${T.cardBg};
-          border-bottom: 1px solid ${T.border};
-          box-shadow: 0 1px 0 ${T.border};
-        }
-
-        .s-back {
-          width: 34px; height: 34px; border-radius: 10px;
-          border: 1px solid ${T.border};
-          background: ${T.pageBg}; color: ${T.text2};
-          cursor: pointer; display: flex; align-items: center; justify-content: center;
-          transition: all 0.18s; flex-shrink: 0;
-        }
-        .s-back:hover { background: ${T.accentLight}; color: ${T.accent}; border-color: ${T.accent}44; transform: translateX(-1px); }
-
-        .s-title {
-          font-size: 18px; font-weight: 800; color: ${T.text1};
-          letter-spacing: -0.02em;
-        }
-
-        .s-live {
-          margin-left: auto; display: flex; align-items: center; gap: 6px;
-          padding: 5px 12px; border-radius: 20px;
-          background: ${T.accentSoft}; border: 1px solid ${T.accent}22;
-          font-size: 11px; color: ${T.text2}; font-weight: 600;
-        }
-
-        /* ── tab strip ── */
-        .s-tabstrip {
-          display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
-          border-bottom: 1px solid ${T.border};
-          background: ${T.cardBg}; flex-shrink: 0; padding: 0 16px;
-        }
-        .s-tabstrip::-webkit-scrollbar { display: none; }
-
-        .s-tab {
-          display: flex; align-items: center; gap: 7px;
-          padding: 14px 14px 12px; border: none; cursor: pointer;
-          font-size: 12.5px; font-weight: 600;
-          background: transparent; color: ${T.text3};
-          transition: color 0.18s; white-space: nowrap;
-          border-bottom: 2.5px solid transparent; margin-bottom: -1px;
-          font-family: 'Plus Jakarta Sans', sans-serif;
-          position: relative;
-        }
-        .s-tab:hover { color: ${T.text2}; }
-        .s-tab.active { font-weight: 700; }
-        .s-tab .tab-ripple {
-          position: absolute; inset: 0; border-radius: 6px;
-          pointer-events: none; overflow: hidden;
-        }
-
-        /* ── scroll area ── */
-        .s-scroll {
-          flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
-          padding: 24px 20px 120px;
-          scroll-behavior: smooth;
-        }
-        .s-scroll::-webkit-scrollbar { width: 4px; }
-        .s-scroll::-webkit-scrollbar-thumb { background: ${T.border}; border-radius: 4px; }
-
-        /* ── page header ── */
-        .s-page-header {
-          margin-bottom: 24px;
-          display: flex; align-items: flex-start; justify-content: space-between;
-          gap: 16px; flex-wrap: wrap;
-        }
-
-        /* ── save bar ── */
-        .s-savebar {
-          flex-shrink: 0; padding: 12px 20px;
-          background: ${T.cardBg}; border-top: 1px solid ${T.border};
-          display: flex; align-items: center; justify-content: flex-end; gap: 12px;
-          box-shadow: 0 -2px 12px rgba(43,58,231,0.06);
-        }
-
-        .s-save-btn {
-          padding: 10px 28px; border-radius: 11px; border: none;
-          font-size: 13.5px; font-weight: 700; min-width: 136px;
-          font-family: 'Plus Jakarta Sans', sans-serif; cursor: pointer;
-          transition: all 0.22s;
-          letter-spacing: 0.01em;
-        }
-        .s-save-btn:not(:disabled):hover { transform: translateY(-1px); }
-        .s-save-btn:not(:disabled):active { transform: translateY(0); }
-
-        .settings-card:hover { box-shadow: ${T.shadowHover} !important; }
-
-        .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
-
-        /* ── animations ── */
-        @keyframes fadeSlideUp {
-          from { opacity: 0; transform: translateY(14px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        @keyframes scaleIn {
-          from { opacity: 0; transform: scale(0.94); }
-          to   { opacity: 1; transform: scale(1); }
-        }
-        @keyframes successPop {
-          0%   { transform: scale(0.7); opacity: 0; }
-          60%  { transform: scale(1.12); opacity: 1; }
-          100% { transform: scale(1); opacity: 1; }
-        }
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to   { transform: rotate(360deg); }
-        }
-        @keyframes barFill {
-          from { width: 0%; }
-          to   { width: var(--w); }
-        }
-        @keyframes pulse {
-          0%,100% { opacity: 1; }
-          50%  { opacity: 0.5; }
-        }
-        @keyframes slideDown {
-          from { opacity: 0; max-height: 0; }
-          to   { opacity: 1; max-height: 200px; }
-        }
-
-        .page-enter { animation: fadeSlideUp 0.32s cubic-bezier(0.22,1,0.36,1) both; }
-        .card-enter { animation: scaleIn 0.28s cubic-bezier(0.22,1,0.36,1) both; }
-        .success-enter { animation: successPop 0.36s cubic-bezier(0.34,1.56,0.64,1) both; }
-        .slide-down { animation: slideDown 0.28s ease both; overflow: hidden; }
-
-        .stagger-1 { animation-delay: 0.04s; }
-        .stagger-2 { animation-delay: 0.08s; }
-        .stagger-3 { animation-delay: 0.12s; }
-        .stagger-4 { animation-delay: 0.16s; }
-        .stagger-5 { animation-delay: 0.20s; }
-        .stagger-6 { animation-delay: 0.24s; }
-
-        @media (max-width: 600px) {
-          .twocol { grid-template-columns: 1fr !important; }
-          .s-page-header { flex-direction: column; }
-          .s-topbar { padding: 0 14px; }
-          .s-scroll { padding: 16px 14px 120px; }
-          .s-savebar { padding: 10px 14px; }
-        }
-        @media (max-width: 400px) {
-          .s-tab { padding: 12px 10px 10px; font-size: 11.5px; }
-          .s-title { font-size: 15px; }
-        }
-      `}</style>
-
-      <div className="s-root">
-        {/* ── Top bar ──────────────────────────────────── */}
-        <div className="s-topbar" style={{ gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            {TabIcon && (
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 9,
-                  background: `${accent}15`,
-                  border: `1px solid ${accent}30`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: accent,
-                  transition: "all 0.2s",
-                }}
-              >
-                <TabIcon size={15} color={accent} />
-              </div>
-            )}
-            <span className="s-title">Settings</span>
-          </div>
-
-          <div className="s-live">
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: accent,
-                display: "inline-block",
-                animation: "pulse 2s ease infinite",
-                boxShadow: `0 0 6px ${accent}88`,
-              }}
-            />
-            Live
-          </div>
+      {toast && (
+        <div className={`se-toast ${toast.type}`} role="status">
+          <span className="se-toast-dot" />
+          {toast.msg}
         </div>
+      )}
 
-        {/* ── Tab strip ────────────────────────────────── */}
-        <div className="s-tabstrip">
-          {tabs.map((t) => {
-            const on = activeTab === t.id;
-            const TIcon = t.icon;
-            return (
-              <button
-                key={t.id}
-                className={`s-tab${on ? " active" : ""}`}
-                onClick={() => switchTab(t.id)}
-                style={{
-                  color: on ? t.color : undefined,
-                  borderBottomColor: on ? t.color : "transparent",
-                }}
-              >
-                <TIcon size={14} color={on ? t.color : T.text3} />
-                {t.label}
-              </button>
-            );
-          })}
+      {/* Header (sticky) */}
+      <header className="se-header">
+        <div>
+          <h1 className="se-title">Settings</h1>
+          <p className="se-subtitle">
+            Manage your organization, alerts, security and portal preferences.
+          </p>
         </div>
+      </header>
 
-        {/* ── Scrollable content ───────────────────────── */}
-        <div className="s-scroll" ref={scrollRef}>
-          <div key={animKey}>
-            {/* Page header */}
-            <div className="s-page-header page-enter">
-              <div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    marginBottom: 8,
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 7,
-                      height: 7,
-                      borderRadius: "50%",
-                      background: accent,
-                      boxShadow: `0 0 0 3px ${accent}28`,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      color: T.text3,
-                      letterSpacing: "0.11em",
-                      textTransform: "uppercase",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Accelia Admin
+      {/* Tabs */}
+      <div className="se-tabs" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={activeTab === t.id}
+            className={`${activeTab === t.id ? "on" : ""} ${t.id === "danger" ? "is-danger" : ""}`}
+            onClick={() => setActiveTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="se-content" key={activeTab}>
+        {/* ═════ PROFILE ═════ */}
+        {activeTab === "profile" && (
+          <>
+            <div className="se-stats">
+              {stats.map(({ label, val, tone, Ic }) => (
+                <div key={label} className={`se-stat tone-${tone}`}>
+                  <span className="se-stat-ic">
+                    <Ic size={18} />
+                  </span>
+                  <span className="se-stat-text">
+                    <span className="se-stat-label">{label}</span>
+                    <span className="se-stat-val">{val}</span>
                   </span>
                 </div>
-                <h1
-                  style={{
-                    fontSize: "clamp(22px,5vw,30px)",
-                    fontWeight: 800,
-                    color: T.text1,
-                    letterSpacing: "-0.025em",
-                    lineHeight: 1.1,
-                  }}
-                >
-                  {tab?.label}
-                </h1>
-                <p style={{ fontSize: 13, color: T.text3, marginTop: 6 }}>
-                  Manage your {tab?.label?.toLowerCase()} settings and
-                  preferences
-                </p>
-              </div>
-
-              {/* Stats for profile tab */}
-              {activeTab === "profile" && (
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <StatBadge
-                    value={130}
-                    label="Total Trials"
-                    color={T.accent}
-                  />
-                  <StatBadge value={24} label="Locations" color={T.green} />
-                  <StatBadge value={31} label="Open Jobs" color={T.amber} />
-                </div>
-              )}
+              ))}
             </div>
 
-            {/* ── PROFILE ───────────────────────────────── */}
-            {activeTab === "profile" && (
-              <>
-                <div className="card-enter stagger-1">
-                  <Card
-                    title="Organization Info"
-                    accent={accent}
-                    icon={<ProfileIcon size={13} />}
-                  >
-                    <div style={{ padding: "16px 18px" }}>
-                      <Field
-                        label="Organization Name"
-                        value={profile.orgName}
-                        onChange={setProf("orgName")}
-                        accent={accent}
-                      />
-                      <div className="twocol">
-                        <Field
-                          label="Admin Email"
-                          value={profile.email}
-                          type="email"
-                          onChange={setProf("email")}
-                          accent={accent}
-                        />
-                        <Field
-                          label="Phone"
-                          value={profile.phone}
-                          onChange={setProf("phone")}
-                          accent={accent}
-                        />
-                      </div>
-                      <Field
-                        label="Website"
-                        value={profile.website}
-                        onChange={setProf("website")}
-                        accent={accent}
-                      />
-                      <div style={{ marginBottom: 0 }}>
-                        <label
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            display: "block",
-                            marginBottom: 6,
-                            textTransform: "uppercase",
-                            letterSpacing: "0.07em",
-                            color: T.text3,
-                          }}
-                        >
-                          Bio / Description
-                        </label>
-                        <textarea
-                          value={profile.bio}
-                          onChange={(e) => setProf("bio")(e.target.value)}
-                          rows={3}
-                          style={{
-                            width: "100%",
-                            padding: "10px 12px",
-                            fontSize: 13.5,
-                            fontFamily: "'Plus Jakarta Sans', sans-serif",
-                            border: `1px solid ${T.border}`,
-                            borderRadius: 10,
-                            background: "#fafbff",
-                            color: T.text1,
-                            outline: "none",
-                            resize: "vertical",
-                            boxSizing: "border-box",
-                            transition: "border-color 0.2s",
-                          }}
-                          onFocus={(e) => (e.target.style.borderColor = accent)}
-                          onBlur={(e) =>
-                            (e.target.style.borderColor = T.border)
-                          }
-                        />
-                      </div>
-                    </div>
-                  </Card>
-                </div>
-
-                <div className="card-enter stagger-2">
-                  <Card
-                    title="Organization Logo"
-                    accent={accent}
-                    icon={<GlobeIcon size={13} />}
-                  >
-                    <div
-                      style={{
-                        padding: "16px 18px",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 18,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: 60,
-                          height: 60,
-                          borderRadius: 16,
-                          flexShrink: 0,
-                          background: `linear-gradient(135deg, ${T.accent}, ${T.accent}99)`,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: 20,
-                          fontWeight: 800,
-                          color: "#fff",
-                          boxShadow: `0 4px 16px ${T.accent}30`,
-                        }}
-                      >
-                        {profile.orgName?.slice(0, 2).toUpperCase() || "AC"}
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <p
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: 600,
-                            color: T.text1,
-                            marginBottom: 4,
-                          }}
-                        >
-                          Upload Logo
-                        </p>
-                        <p
-                          style={{
-                            fontSize: 11.5,
-                            color: T.text3,
-                            marginBottom: 12,
-                          }}
-                        >
-                          PNG or SVG · max 2 MB · recommended 200×200
-                        </p>
-                        <div style={{ display: "flex", gap: 8 }}>
-                          <button
-                            style={{
-                              padding: "8px 16px",
-                              borderRadius: 9,
-                              border: `1px solid ${T.accent}`,
-                              background: T.accentLight,
-                              color: T.accent,
-                              fontSize: 12.5,
-                              fontWeight: 600,
-                              cursor: "pointer",
-                              fontFamily: "'Plus Jakarta Sans', sans-serif",
-                              transition: "all 0.18s",
-                            }}
-                            onMouseEnter={(e) => {
-                              e.target.style.background = T.accent;
-                              e.target.style.color = "#fff";
-                            }}
-                            onMouseLeave={(e) => {
-                              e.target.style.background = T.accentLight;
-                              e.target.style.color = T.accent;
-                            }}
-                          >
-                            Choose File
-                          </button>
-                          <button
-                            style={{
-                              padding: "8px 14px",
-                              borderRadius: 9,
-                              border: `1px solid ${T.border}`,
-                              background: T.cardBg,
-                              color: T.text3,
-                              fontSize: 12.5,
-                              cursor: "pointer",
-                              fontFamily: "'Plus Jakarta Sans', sans-serif",
-                            }}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                </div>
-              </>
-            )}
-
-            {/* ── NOTIFICATIONS ─────────────────────────── */}
-            {activeTab === "notifications" && (
-              <div className="card-enter stagger-1">
-                <Card
-                  title="Notification Preferences"
-                  accent={accent}
-                  icon={<BellIcon size={13} />}
-                  noPad
-                >
-                  {[
-                    {
-                      key: "emailNotifs",
-                      label: "Email Notifications",
-                      desc: "Receive updates and alerts via email",
-                    },
-                    {
-                      key: "smsNotifs",
-                      label: "SMS Notifications",
-                      desc: "Critical alerts sent to your registered phone",
-                    },
-                    {
-                      key: "trialAlerts",
-                      label: "Clinical Trial Alerts",
-                      desc: "Notify when trial status changes",
-                    },
-                    {
-                      key: "jobAlerts",
-                      label: "Job Application Alerts",
-                      desc: "New applications submitted",
-                    },
-                    {
-                      key: "systemAlerts",
-                      label: "System Alerts",
-                      desc: "Platform health and error notifications",
-                    },
-                    {
-                      key: "weeklyDigest",
-                      label: "Weekly Digest",
-                      desc: "Summary email every Monday morning",
-                    },
-                  ].map(({ key, label, desc }, i) => (
-                    <div
-                      key={key}
-                      className={`page-enter stagger-${Math.min(i + 1, 6)}`}
-                    >
-                      <SettingRow label={label} desc={desc} accent={accent}>
-                        <Toggle
-                          value={notifs[key]}
-                          onChange={setN(key)}
-                          accent={accent}
-                        />
-                      </SettingRow>
-                    </div>
-                  ))}
-                </Card>
-              </div>
-            )}
-
-            {/* ── SECURITY ──────────────────────────────── */}
-            {activeTab === "security" && (
-              <>
-                <div className="card-enter stagger-1">
-                  <Card
-                    title="Authentication"
-                    accent={accent}
-                    icon={<ShieldIcon size={13} />}
-                    noPad
-                  >
-                    {[
-                      {
-                        key: "twoFactor",
-                        label: "Two-Factor Authentication",
-                        desc: "Require a verification code on every login",
-                      },
-                      {
-                        key: "loginAlerts",
-                        label: "Login Alerts",
-                        desc: "Email me when a new device logs in",
-                      },
-                      {
-                        key: "sessionTimeout",
-                        label: "Session Timeout",
-                        desc: "Auto-logout after 30 minutes of inactivity",
-                      },
-                      {
-                        key: "apiAccess",
-                        label: "Enable API Access",
-                        desc: "Allow external integrations via REST API",
-                      },
-                      {
-                        key: "ipRestriction",
-                        label: "IP Restriction",
-                        desc: "Limit access to approved IP ranges only",
-                      },
-                    ].map(({ key, label, desc }, i) => (
-                      <div
-                        key={key}
-                        className={`page-enter stagger-${Math.min(i + 1, 6)}`}
-                      >
-                        <SettingRow label={label} desc={desc} accent={accent}>
-                          <Toggle
-                            value={security[key]}
-                            onChange={setSec(key)}
-                            accent={accent}
-                          />
-                        </SettingRow>
-                      </div>
-                    ))}
-                  </Card>
-                </div>
-
-                <div className="card-enter stagger-2">
-                  <Card
-                    title="Change Password"
-                    accent={accent}
-                    icon={<ShieldIcon size={13} />}
-                  >
-                    <div style={{ padding: "16px 18px" }}>
-                      <Field
-                        label="Current Password"
-                        value={passwords.current}
-                        onChange={setPw("current")}
-                        type="password"
-                        placeholder="••••••••"
-                        accent={accent}
-                      />
-                      <div className="twocol">
-                        <Field
-                          label="New Password"
-                          value={passwords.next}
-                          onChange={setPw("next")}
-                          type="password"
-                          placeholder="••••••••"
-                          accent={accent}
-                          hint="Min 8 chars, 1 uppercase, 1 number"
-                        />
-                        <Field
-                          label="Confirm Password"
-                          value={passwords.confirm}
-                          onChange={setPw("confirm")}
-                          type="password"
-                          placeholder="••••••••"
-                          accent={accent}
-                        />
-                      </div>
-
-                      {/* Password strength bar */}
-                      {passwords.next.length > 0 && (
-                        <div
-                          className="slide-down"
-                          style={{ marginBottom: 16 }}
-                        >
-                          {(() => {
-                            const s =
-                              passwords.next.length >= 12
-                                ? 4
-                                : passwords.next.length >= 8
-                                  ? 3
-                                  : passwords.next.length >= 5
-                                    ? 2
-                                    : 1;
-                            const labels = [
-                              "",
-                              "Weak",
-                              "Fair",
-                              "Good",
-                              "Strong",
-                            ];
-                            const colors = [
-                              "",
-                              T.rose,
-                              T.amber,
-                              T.sky,
-                              T.green,
-                            ];
-                            return (
-                              <>
-                                <div
-                                  style={{
-                                    display: "flex",
-                                    gap: 4,
-                                    marginBottom: 4,
-                                  }}
-                                >
-                                  {[1, 2, 3, 4].map((n) => (
-                                    <div
-                                      key={n}
-                                      style={{
-                                        flex: 1,
-                                        height: 4,
-                                        borderRadius: 4,
-                                        background:
-                                          n <= s ? colors[s] : T.border,
-                                        transition: "background 0.3s",
-                                      }}
-                                    />
-                                  ))}
-                                </div>
-                                <span
-                                  style={{
-                                    fontSize: 11,
-                                    color: colors[s],
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  {labels[s]}
-                                </span>
-                              </>
-                            );
-                          })()}
-                        </div>
-                      )}
-
-                      <button
-                        onClick={() => alert("Password updated")}
-                        style={{
-                          padding: "10px 22px",
-                          borderRadius: 10,
-                          border: "none",
-                          background: `linear-gradient(135deg, ${accent}, ${accent}cc)`,
-                          color: "#fff",
-                          fontSize: 13,
-                          fontWeight: 700,
-                          cursor: "pointer",
-                          marginBottom: 4,
-                          fontFamily: "'Plus Jakarta Sans', sans-serif",
-                          boxShadow: `0 4px 14px ${accent}38`,
-                          transition: "transform 0.18s, box-shadow 0.18s",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.target.style.transform = "translateY(-1px)";
-                          e.target.style.boxShadow = `0 6px 20px ${accent}50`;
-                        }}
-                        onMouseLeave={(e) => {
-                          e.target.style.transform = "";
-                          e.target.style.boxShadow = `0 4px 14px ${accent}38`;
-                        }}
-                      >
-                        Update Password
-                      </button>
-                    </div>
-                  </Card>
-                </div>
-              </>
-            )}
-
-            {/* ── PORTAL ────────────────────────────────── */}
-            {activeTab === "portal" && (
-              <div className="card-enter stagger-1">
-                <Card
-                  title="Portal Configuration"
-                  accent={accent}
-                  icon={<GlobeIcon size={13} />}
-                  noPad
-                >
-                  {[
-                    {
-                      key: "publicPortal",
-                      label: "Public Portal",
-                      desc: "Make your research portal publicly accessible",
-                      ac: accent,
-                    },
-                    {
-                      key: "allowRegistration",
-                      label: "Allow Public Registration",
-                      desc: "Let visitors create accounts on the portal",
-                      ac: accent,
-                    },
-                    {
-                      key: "autoPublish",
-                      label: "Auto-Publish Jobs",
-                      desc: "Automatically publish approved job listings",
-                      ac: accent,
-                    },
-                    {
-                      key: "seoEnabled",
-                      label: "SEO Optimization",
-                      desc: "Enable meta tags and structured data",
-                      ac: accent,
-                    },
-                    {
-                      key: "analyticsEnabled",
-                      label: "Analytics Tracking",
-                      desc: "Enable page-view and event analytics",
-                      ac: accent,
-                    },
-                    {
-                      key: "maintenanceMode",
-                      label: "Maintenance Mode",
-                      desc: "Take the portal offline for maintenance",
-                      ac: T.rose,
-                    },
-                  ].map(({ key, label, desc, ac }, i) => (
-                    <div
-                      key={key}
-                      className={`page-enter stagger-${Math.min(i + 1, 6)}`}
-                    >
-                      <SettingRow label={label} desc={desc} accent={ac}>
-                        <Toggle
-                          value={portal[key]}
-                          onChange={setP(key)}
-                          accent={ac}
-                        />
-                      </SettingRow>
-                    </div>
-                  ))}
-                  {portal.maintenanceMode && (
-                    <div
-                      className="slide-down"
-                      style={{
-                        margin: "4px 16px 14px",
-                        padding: "12px 16px",
-                        borderRadius: 11,
-                        background: T.roseSoft,
-                        border: `1px solid ${T.rose}33`,
-                        fontSize: 13,
-                        color: T.rose,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <AlertIcon size={15} color={T.rose} />
-                      Maintenance mode active — portal is offline for visitors.
-                    </div>
-                  )}
-                </Card>
-              </div>
-            )}
-
-            {/* ── DANGER ────────────────────────────────── */}
-            {activeTab === "danger" && (
-              <div className="card-enter stagger-1">
-                <div
-                  style={{
-                    background: T.cardBg,
-                    borderRadius: 16,
-                    border: `1px solid ${T.rose}33`,
-                    overflow: "hidden",
-                    boxShadow: `0 4px 24px ${T.rose}0a`,
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: "12px 18px",
-                      borderBottom: `1px solid ${T.rose}22`,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: T.rose,
-                      letterSpacing: "0.1em",
-                      textTransform: "uppercase",
-                      background: T.roseSoft,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 7,
-                      fontFamily: "'Plus Jakarta Sans', sans-serif",
-                    }}
-                  >
-                    <AlertIcon size={13} color={T.rose} />
-                    Danger Zone
-                  </div>
-                  {[
-                    {
-                      label: "Clear All Cache",
-                      desc: "Flush platform cache and temporary files",
-                      btn: "Clear Cache",
-                      dest: false,
-                      fn: () => alert("Cache cleared"),
-                    },
-                    {
-                      label: "Export All Data",
-                      desc: "Download a full JSON export of your platform data",
-                      btn: "Export",
-                      dest: false,
-                      fn: () => alert("Export started"),
-                    },
-                    {
-                      label: "Reset Portal Settings",
-                      desc: "Restore all portal settings to factory defaults",
-                      btn: "Reset",
-                      dest: true,
-                      fn: () =>
-                        window.confirm("Reset all portal settings?") &&
-                        alert("Reset done"),
-                    },
-                    {
-                      label: "Delete Organization",
-                      desc: "Permanently delete this org and all data. Cannot be undone.",
-                      btn: "Delete Org",
-                      dest: true,
-                      fn: () =>
-                        window.confirm("Permanently delete organization?") &&
-                        alert("Deleted"),
-                    },
-                  ].map(({ label, desc, btn, dest, fn }, i) => (
-                    <div key={i} className={`page-enter stagger-${i + 1}`}>
-                      <DangerBtn
-                        label={label}
-                        desc={desc}
-                        btnLabel={btn}
-                        onClick={fn}
-                        destructive={dest}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── Save bar ─────────────────────────────────── */}
-        {activeTab !== "danger" && (
-          <div className="s-savebar">
-            {saved && (
-              <div
-                className="success-enter"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontSize: 13,
-                  color: T.green,
-                  fontWeight: 600,
-                }}
-              >
-                <div
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: "50%",
-                    background: T.greenSoft,
-                    border: `1px solid ${T.green}44`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: T.green,
-                  }}
-                >
-                  <CheckIcon size={12} />
-                </div>
-                Saved successfully
-              </div>
-            )}
-
-            <button
-              className="s-save-btn"
-              onClick={handleSave}
-              disabled={saving}
-              style={{
-                background: saving
-                  ? T.pageBg
-                  : `linear-gradient(135deg, ${accent}, ${accent}cc)`,
-                color: saving ? T.text3 : "#fff",
-                cursor: saving ? "not-allowed" : "pointer",
-                boxShadow: saving ? "none" : `0 4px 16px ${accent}38`,
-                border: `1px solid ${saving ? T.border : "transparent"}`,
-              }}
+            <Card
+              title="Organization info"
+              desc="Shown across your website and in emails."
             >
-              {saving ? (
-                <span
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                  }}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    style={{
-                      width: 14,
-                      height: 14,
-                      animation: "spin 0.8s linear infinite",
-                    }}
+              <div className="se-card-body">
+                <Field
+                  label="Organization name"
+                  value={profile.orgName}
+                  onChange={setProf("orgName")}
+                />
+                <div className="se-two">
+                  <Field
+                    label="Admin email"
+                    type="email"
+                    value={profile.email}
+                    onChange={setProf("email")}
+                  />
+                  <Field
+                    label="Phone"
+                    value={profile.phone}
+                    onChange={setProf("phone")}
+                  />
+                </div>
+                <Field
+                  label="Website"
+                  value={profile.website}
+                  onChange={setProf("website")}
+                />
+                <div className="se-field">
+                  <label>Bio / description</label>
+                  <textarea
+                    className="se-input se-textarea"
+                    rows={3}
+                    value={profile.bio}
+                    onChange={(e) => setProf("bio")(e.target.value)}
+                  />
+                </div>
+              </div>
+            </Card>
+
+            <Card
+              title="Organization logo"
+              desc="PNG or SVG, up to 2 MB. Recommended 200×200."
+            >
+              <div className="se-card-body se-logo">
+                <div className="se-logo-tile">
+                  {profile.logo ? (
+                    <img src={profile.logo} alt="Organization logo" />
+                  ) : (
+                    <span>{initials}</span>
+                  )}
+                </div>
+                <div className="se-logo-actions">
+                  <button
+                    className="se-btn se-btn-soft"
+                    onClick={() => logoRef.current?.click()}
                   >
-                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                  </svg>
-                  Saving…
-                </span>
-              ) : (
-                "Save Settings"
-              )}
-            </button>
-          </div>
+                    <CameraIcon />{" "}
+                    {profile.logo ? "Change logo" : "Upload logo"}
+                  </button>
+                  {profile.logo && (
+                    <button
+                      className="se-btn se-btn-ghost"
+                      onClick={() => setProf("logo")(null)}
+                    >
+                      Remove
+                    </button>
+                  )}
+                  <input
+                    ref={logoRef}
+                    type="file"
+                    accept="image/png,image/svg+xml,image/jpeg,image/webp"
+                    hidden
+                    onChange={onLogo}
+                  />
+                </div>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {/* ═════ NOTIFICATIONS ═════ */}
+        {activeTab === "notifications" &&
+          NOTIF_GROUPS.map((g) => (
+            <Card key={g.title} title={g.title}>
+              {g.items.map((it) => (
+                <Row key={it.key} label={it.label} desc={it.desc}>
+                  <Switch
+                    checked={notifs[it.key]}
+                    onChange={setN(it.key)}
+                    label={it.label}
+                  />
+                </Row>
+              ))}
+            </Card>
+          ))}
+
+        {/* ═════ SECURITY ═════ */}
+        {activeTab === "security" && (
+          <>
+            <Card
+              title="Authentication"
+              desc="Protect access to your admin account."
+            >
+              {SECURITY_ITEMS.map((it) => (
+                <Row key={it.key} label={it.label} desc={it.desc}>
+                  <Switch
+                    checked={security[it.key]}
+                    onChange={setSec(it.key)}
+                    label={it.label}
+                  />
+                </Row>
+              ))}
+            </Card>
+
+            <Card
+              title="Change password"
+              desc="Use a strong password you don’t use anywhere else."
+            >
+              <div className="se-card-body">
+                <Field
+                  label="Current password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passwords.current}
+                  onChange={setPw("current")}
+                  placeholder="••••••••"
+                  error={pwErrors.current}
+                />
+                <div className="se-two">
+                  <Field
+                    label="New password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={passwords.next}
+                    onChange={setPw("next")}
+                    placeholder="••••••••"
+                    error={pwErrors.next}
+                  />
+                  <Field
+                    label="Confirm new password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={passwords.confirm}
+                    onChange={setPw("confirm")}
+                    placeholder="••••••••"
+                    error={pwErrors.confirm}
+                  />
+                </div>
+
+                {passwords.next && (
+                  <div className="se-strength">
+                    <div className="se-bars">
+                      {[1, 2, 3, 4].map((n) => (
+                        <span
+                          key={n}
+                          className={n <= score ? `on s${score}` : ""}
+                        />
+                      ))}
+                    </div>
+                    <strong className={`s${score}`}>{PW_LABEL[score]}</strong>
+                  </div>
+                )}
+                {passwords.next && (
+                  <ul className="se-rules">
+                    {pwRules(passwords.next).map((r) => (
+                      <li key={r.label} className={r.ok ? "ok" : ""}>
+                        <span>{r.ok && <CheckIcon size={11} />}</span>
+                        {r.label}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <button
+                  className="se-btn se-btn-primary"
+                  onClick={updatePassword}
+                  disabled={pwSaving || !passwords.current || !passwords.next}
+                >
+                  {pwSaving ? "Updating…" : "Update password"}
+                </button>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {/* ═════ PORTAL ═════ */}
+        {activeTab === "portal" && (
+          <Card
+            title="Portal configuration"
+            desc="Control how visitors see and use your research portal."
+          >
+            {PORTAL_ITEMS.map((it) => (
+              <Row key={it.key} label={it.label} desc={it.desc}>
+                <Switch
+                  checked={portal[it.key]}
+                  onChange={setP(it.key)}
+                  danger={it.danger}
+                  label={it.label}
+                />
+              </Row>
+            ))}
+            {portal.maintenanceMode && (
+              <div className="se-banner">
+                <AlertIcon size={17} />
+                Maintenance mode is on. The portal is offline for visitors.
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* ═════ DANGER ═════ */}
+        {activeTab === "danger" && (
+          <Card
+            title="Danger zone"
+            desc="These actions affect your whole platform. Proceed with care."
+            danger
+          >
+            {dangerActions.map((a) => (
+              <Row key={a.label} label={a.label} desc={a.desc}>
+                <button
+                  className={`se-btn ${a.destructive ? "se-btn-danger" : "se-btn-soft"}`}
+                  onClick={a.onClick}
+                >
+                  {a.btn}
+                </button>
+              </Row>
+            ))}
+          </Card>
         )}
       </div>
-    </>
+
+      {/* Unsaved changes bar */}
+      <div className={`se-savebar ${dirty ? "show" : ""}`} aria-hidden={!dirty}>
+        <div className="se-savebar-inner">
+          <span className="se-savebar-text">
+            <span className="se-pulse" />
+            You have unsaved changes
+          </span>
+          <div className="se-savebar-actions">
+            <button
+              className="se-btn se-btn-ghost"
+              onClick={handleDiscard}
+              disabled={saving}
+              tabIndex={dirty ? 0 : -1}
+            >
+              Discard
+            </button>
+            <button
+              className="se-btn se-btn-primary"
+              onClick={handleSave}
+              disabled={saving}
+              tabIndex={dirty ? 0 : -1}
+            >
+              {saving ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {confirmCfg && (
+        <ConfirmModal
+          cfg={confirmCfg}
+          loading={confirmLoading}
+          onClose={() => setConfirmCfg(null)}
+          onConfirm={runConfirm}
+        />
+      )}
+    </div>
   );
 }
+
+/* ───────────── Styles ───────────── */
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+html, body, #root { min-height: 100%; }
+.se-page, .se-page *, .se-overlay, .se-overlay * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
+.se-mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace !important; }
+:where(.se-page, .se-overlay) :where(h1, h2, h3, h4, p) { margin: 0; }
+.se-page, .se-overlay {
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --line: #E3E6EE; --line-2: #EEF0F5;
+  --brand: #4F46E5; --brand-dark: #4338CA; --brand-tint: #EEF0FF;
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --chip: #F1F5F9; --hover: #F8FAFC;
+  --solid: #0F172A; --on-solid: #FFFFFF; --modal-foot: #FCFCFE;
+}
+.se-page {
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; height: auto; flex: 0 0 auto; width: 100%;
+  background: var(--bg);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 140px; color: var(--ink); position: relative; word-spacing: 0.04em;
+}
+/* Header (sticky) */
+.se-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.se-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
+.se-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+/* Tabs (segmented, same as the list/card switch) */
+.se-tabs { display: inline-flex; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 22px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.se-tabs::-webkit-scrollbar { display: none; }
+.se-tabs button { height: 38px; padding: 0 18px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+.se-tabs button:hover:not(.on) { background: var(--hover); color: var(--ink); }
+.se-tabs button.on { background: var(--solid); color: var(--on-solid); }
+.se-tabs button.is-danger:not(.on) { color: #DC2626; }
+.se-tabs button.is-danger:hover:not(.on) { background: rgba(239,68,68,.1); }
+.se-tabs button.is-danger.on { background: #EF4444; color: #fff; }
+.se-tabs button:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.se-content { max-width: 880px; animation: seRise .35s cubic-bezier(.2,.7,.2,1) both; }
+/* Buttons */
+.se-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 18px; height: 40px; white-space: nowrap; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
+.se-btn:focus-visible, .se-close:focus-visible, .se-switch:focus-visible, .se-eye:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.se-btn:disabled { opacity: .55; cursor: not-allowed; }
+.se-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
+.se-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
+.se-btn-primary:active:not(:disabled) { transform: scale(.98); }
+.se-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+.se-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.se-btn-soft { background: var(--soft); color: var(--ink-2); }
+.se-btn-soft:hover:not(:disabled) { background: var(--line); color: var(--ink); }
+.se-btn-danger { background: rgba(239,68,68,.1); color: #EF4444; }
+.se-btn-danger:hover:not(:disabled) { background: #EF4444; color: #fff; }
+.se-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
+.se-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
+/* Stats (compact, static) */
+.se-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.se-stat { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 18px; min-width: 190px; }
+.se-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.se-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.se-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.se-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
+.se-stat.tone-neutral { --c: var(--ink-2); } .se-stat.tone-green { --c: #16A34A; } .se-stat.tone-amber { --c: #D97706; }
+/* Cards */
+.se-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; margin-bottom: 20px; overflow: hidden; }
+.se-card.is-danger { border-color: rgba(239,68,68,.35); }
+.se-card-head { padding: 20px 26px 16px; border-bottom: 1px solid var(--line-2); background: var(--hover); }
+.se-card-head h3 { font-size: 16px; font-weight: 700; letter-spacing: -0.005em; color: var(--ink); }
+.se-card-head p { margin-top: 4px; font-size: 13.5px; color: var(--ink-3); font-weight: 500; }
+.se-card.is-danger .se-card-head { background: rgba(239,68,68,.06); }
+.se-card.is-danger .se-card-head h3 { color: #DC2626; }
+.se-card-body { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 18px; }
+/* Rows */
+.se-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 26px; border-bottom: 1px solid var(--line-2); transition: background .18s; }
+.se-row:last-child { border-bottom: 0; }
+.se-row:hover { background: var(--hover); }
+.se-row-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.se-row-text strong { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.se-row-text span { font-size: 13px; color: var(--ink-3); font-weight: 500; line-height: 1.5; }
+.se-row-ctl { flex-shrink: 0; }
+/* Switch */
+.se-switch { position: relative; width: 46px; height: 26px; border-radius: 999px; border: 0; background: #CBD5E1; cursor: pointer; flex-shrink: 0; transition: background .25s; padding: 0; }
+.se-switch.on { background: var(--solid); }
+.se-switch.danger.on { background: #EF4444; }
+.se-switch span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.se-switch.on span { transform: translateX(20px); }
+.se-switch.danger.on span { background: #fff; }
+/* Fields */
+.se-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.se-field label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.se-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.se-input-wrap { position: relative; }
+.se-input { width: 100%; height: 46px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s, box-shadow .2s, background .2s; }
+.se-input.has-eye { padding-right: 46px; }
+.se-input:focus { background: var(--card); border-color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.se-input.has-error { border-color: #EF4444; }
+.se-input::placeholder { color: var(--ink-3); }
+.se-textarea { height: auto; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+.se-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: none; color: var(--ink-3); border-radius: 10px; display: grid; place-items: center; cursor: pointer; transition: color .15s, background .15s; }
+.se-eye:hover { color: var(--ink); background: var(--soft); }
+.se-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
+.se-hint { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+/* Logo */
+.se-logo { flex-direction: row; align-items: center; gap: 20px; flex-wrap: wrap; }
+.se-logo-tile { width: 72px; height: 72px; border-radius: 20px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; font-size: 24px; font-weight: 700; overflow: hidden; box-shadow: 0 0 0 1px var(--line); flex-shrink: 0; }
+.se-logo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.se-logo-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+/* Password */
+.se-strength { display: flex; align-items: center; gap: 12px; margin-top: -4px; }
+.se-bars { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.se-bars span { height: 6px; border-radius: 99px; background: var(--line); transition: background .3s; }
+.se-bars span.on.s1 { background: #EF4444; } .se-bars span.on.s2 { background: #F59E0B; } .se-bars span.on.s3 { background: #0EA5E9; } .se-bars span.on.s4 { background: #16A34A; }
+.se-strength strong { font-size: 13px; font-weight: 700; min-width: 52px; text-align: right; }
+.se-strength strong.s1 { color: #EF4444; } .se-strength strong.s2 { color: #D97706; } .se-strength strong.s3 { color: #0284C7; } .se-strength strong.s4 { color: #16A34A; }
+.se-rules { list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.se-rules li { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink-3); transition: color .2s; }
+.se-rules li span { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink-3); display: grid; place-items: center; color: #fff; transition: all .2s; }
+.se-rules li.ok { color: #15803D; }
+.se-rules li.ok span { background: #16A34A; border-color: #16A34A; }
+.se-card-body > .se-btn { align-self: flex-start; }
+.se-banner { display: flex; align-items: center; gap: 10px; margin: 0 26px 22px; padding: 14px 16px; border-radius: 14px; background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.3); color: #B91C1C; font-size: 13.5px; font-weight: 600; animation: seRise .3s ease both; }
+.se-banner svg { flex-shrink: 0; }
+/* Save bar */
+.se-savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center; padding: 0 16px 20px; pointer-events: none; transform: translateY(140%); opacity: 0; transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .25s; }
+.se-savebar.show { transform: none; opacity: 1; }
+.se-savebar-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: min(720px, 100%); background: #0F172A; color: #fff; padding: 12px 12px 12px 22px; border-radius: 16px; box-shadow: 0 20px 50px -12px rgba(15,23,42,.5); pointer-events: none; }
+.se-savebar.show .se-savebar-inner { pointer-events: auto; }
+.se-savebar-text { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.se-pulse { width: 8px; height: 8px; border-radius: 50%; background: #0EA5E9; animation: sePulse 2s infinite; }
+.se-savebar-actions { display: flex; gap: 8px; }
+.se-savebar .se-btn-ghost { background: rgba(255,255,255,.1); color: #fff; border-color: transparent; }
+.se-savebar .se-btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,.18); color: #fff; }
+/* Toast */
+.se-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 10px; background: #0F172A; color: #fff; font-size: 13.5px; font-weight: 600; padding: 12px 18px; border-radius: 14px; box-shadow: 0 16px 40px -10px rgba(15,23,42,.45); max-width: calc(100vw - 32px); animation: seToast .35s cubic-bezier(.2,.7,.2,1) both; }
+.se-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+.se-toast.error .se-toast-dot { background: #F87171; }
+/* Modal */
+.se-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: seFade .2s ease both; }
+.se-modal { background: var(--card); width: 100%; max-width: 440px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: sePop .3s cubic-bezier(.2,.7,.2,1) both; color: var(--ink); border: 1px solid var(--line); }
+.se-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
+.se-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.se-modal-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.se-danger-text { color: #EF4444; }
+.se-modal-body { padding: 4px 26px 22px; }
+.se-confirm { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
+.se-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
+.se-modal-foot .se-btn { height: 44px; padding: 0 22px; }
+.se-close { border: 0; background: var(--chip); color: var(--ink-2); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.se-close:hover { background: var(--line); }
+/* Dark mode */
+:root[data-theme="dark"] .se-page, :root[data-theme="dark"] .se-overlay {
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373; --line: #2C2C2C; --line-2: #242424;
+  --brand: #818CF8; --brand-dark: #6366F1; --brand-tint: rgba(129,140,248,.16);
+  --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
+  --solid: #F2F2F2; --on-solid: #0A0A0A; --modal-foot: #111111;
+}
+:root[data-theme="dark"] .se-btn-primary { background: #6366F1; }
+:root[data-theme="dark"] .se-btn-primary:hover:not(:disabled) { background: #5558E6; }
+:root[data-theme="dark"] .se-btn-danger { background: rgba(239,68,68,.12); }
+:root[data-theme="dark"] .se-btn-danger:hover:not(:disabled) { background: #EF4444; }
+:root[data-theme="dark"] .se-toast { background: #262626; }
+:root[data-theme="dark"] .se-overlay { background: rgba(0,0,0,.65); }
+:root[data-theme="dark"] .se-tabs button.is-danger:not(.on) { color: #F87171; }
+:root[data-theme="dark"] .se-card.is-danger .se-card-head h3 { color: #F87171; }
+:root[data-theme="dark"] .se-switch { background: #3A3A3A; }
+:root[data-theme="dark"] .se-switch.on span { background: #0A0A0A; }
+:root[data-theme="dark"] .se-switch.danger.on span { background: #fff; }
+:root[data-theme="dark"] .se-stat.tone-green { --c: #4ADE80; } :root[data-theme="dark"] .se-stat.tone-amber { --c: #FBBF24; }
+:root[data-theme="dark"] .se-banner { color: #F87171; }
+:root[data-theme="dark"] .se-rules li.ok { color: #4ADE80; }
+:root[data-theme="dark"] .se-savebar-inner { background: #1F1F1F; border: 1px solid #333333; }
+/* Animations */
+@keyframes seRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes seFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sePop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes seSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes seToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes sePulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+/* Responsive */
+@media (max-width: 1024px) { .se-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 640px) {
+  .se-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: 150px; }
+  .se-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
+  .se-title { font-size: 21px; } .se-subtitle { display: none; }
+  .se-tabs { display: flex; width: 100%; margin-bottom: 18px; }
+  .se-tabs button { padding: 0 14px; flex-shrink: 0; }
+  .se-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .se-stat { min-width: 0; padding: 10px 12px; gap: 8px; border-radius: 14px; } .se-stat-ic { display: none; } .se-stat-label { font-size: 11.5px; } .se-stat-val { font-size: 20px; }
+  .se-card { border-radius: 18px; }
+  .se-card-head { padding: 16px 18px 12px; }
+  .se-card-body { padding: 18px; }
+  .se-row { padding: 14px 18px; gap: 14px; }
+  .se-two { grid-template-columns: 1fr; }
+  .se-banner { margin: 0 18px 18px; }
+  .se-savebar { padding: 0 10px 12px; }
+  .se-savebar-inner { padding: 10px 10px 10px 16px; gap: 10px; }
+  .se-savebar-text { font-size: 13px; }
+  .se-savebar .se-btn { padding: 0 14px; }
+  .se-overlay { align-items: flex-end; padding: 0; }
+  .se-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: seSheet; }
+  .se-modal-head, .se-modal-body, .se-modal-foot { padding-left: 20px; padding-right: 20px; }
+  .se-modal-foot .se-btn { flex: 1; }
+}
+@media (max-width: 420px) {
+  .se-savebar-text { display: none; }
+  .se-savebar-inner { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .se-page *, .se-overlay *, .se-savebar { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+`;

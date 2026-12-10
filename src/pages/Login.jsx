@@ -2,80 +2,15 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hook/useAuth";
 
-// Diagonal geometric lines for left panel background
-function GeometricLines() {
-  return (
-    <svg
-      style={{
-        position: "absolute",
-        inset: 0,
-        width: "100%",
-        height: "100%",
-        pointerEvents: "none",
-        opacity: 0.18,
-      }}
-      viewBox="0 0 600 800"
-      preserveAspectRatio="xMidYMid slice"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect
-        x="60"
-        y="-80"
-        width="320"
-        height="420"
-        rx="18"
-        fill="none"
-        stroke="white"
-        strokeWidth="1.5"
-        transform="rotate(-15 200 200)"
-      />
-      <rect
-        x="180"
-        y="80"
-        width="280"
-        height="380"
-        rx="18"
-        fill="none"
-        stroke="white"
-        strokeWidth="1.2"
-        transform="rotate(-15 300 280)"
-      />
-      <rect
-        x="-40"
-        y="300"
-        width="260"
-        height="340"
-        rx="18"
-        fill="none"
-        stroke="white"
-        strokeWidth="1"
-        transform="rotate(-15 100 450)"
-      />
-      <rect
-        x="300"
-        y="400"
-        width="240"
-        height="320"
-        rx="18"
-        fill="none"
-        stroke="white"
-        strokeWidth="0.9"
-        transform="rotate(-15 420 560)"
-      />
-      <rect
-        x="120"
-        y="500"
-        width="300"
-        height="360"
-        rx="18"
-        fill="none"
-        stroke="white"
-        strokeWidth="0.7"
-        transform="rotate(-15 270 680)"
-      />
-    </svg>
-  );
-}
+/* ─────────────────────────────────────────────────────────
+   ASSETS — files live in src/assets and are imported.
+   Change the file names below if yours are different.
+   ───────────────────────────────────────────────────────── */
+import logoImg from "../assets/hero.png"; // your logo (top-left)
+import sideImg from "../assets/login.jpg"; // right-side image
+
+const LOGO_SRC = logoImg;
+const SIDE_IMAGE_SRC = sideImg;
 
 export default function LoginPage() {
   const { login, admin } = useAuth();
@@ -86,29 +21,17 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [focusedField, setFocusedField] = useState(null);
-  const [isMobile, setIsMobile] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     if (admin) navigate("/dashboard", { replace: true });
   }, [admin, navigate]);
 
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
-  useEffect(() => {
-    setTimeout(() => setMounted(true), 50);
-  }, []);
-
   const handleSubmit = async (e) => {
     e?.preventDefault();
     if (!email || !password) {
-      setError("Please enter email and password.");
+      setError("Please enter your email and password.");
       return;
     }
     setError("");
@@ -130,419 +53,288 @@ export default function LoginPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap');
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { height: 100%; }
-        body { font-family: 'DM Sans', sans-serif; overflow-x: hidden; }
-        #root { min-height: 100%; }
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-        @keyframes fadeInLeft { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes fadeInRight { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes fadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes scaleIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes waveHand {
-          0%,100% { transform: rotate(0deg); transform-origin: 70% 70%; }
-          15%      { transform: rotate(14deg); transform-origin: 70% 70%; }
-          30%      { transform: rotate(-8deg); transform-origin: 70% 70%; }
-          45%      { transform: rotate(14deg); transform-origin: 70% 70%; }
-          60%      { transform: rotate(-4deg); transform-origin: 70% 70%; }
-          75%      { transform: rotate(10deg); transform-origin: 70% 70%; }
+        .lp, .lp * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        .lp h1, .lp p { margin: 0; }
+
+        :root { --lp-blue: #2B3AE7; --lp-ink: #111827; --lp-muted: #6b7280; --lp-line: #e5e7eb; }
+
+        /* Blue page with a white card inset from the edges */
+        .lp {
+          display: flex; align-items: center; justify-content: center;
+          height: 100vh; height: 100dvh; width: 100%;
+          background: var(--lp-blue); padding: clamp(12px, 3.5vw, 52px);
         }
-        @keyframes float {
-          0%,100% { transform: translateY(0px) rotate(0deg); }
-          33%      { transform: translateY(-10px) rotate(3deg); }
-          66%      { transform: translateY(-5px) rotate(-2deg); }
-        }
-        @keyframes shimmerBtn { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
-        @keyframes inputSlideIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes badgePop {
-          0%   { opacity: 0; transform: scale(0.7) translateY(10px); }
-          70%  { transform: scale(1.05) translateY(-2px); }
-          100% { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        @keyframes glowPulse {
-          0%,100% { box-shadow: 0 0 0 0 rgba(59,72,212,0.0); }
-          50%      { box-shadow: 0 0 24px 6px rgba(59,72,212,0.18); }
+        .lp-card {
+          display: flex; width: 100%; max-width: 1240px; height: 100%; max-height: 860px;
+          background: #fff; overflow: hidden;
         }
 
-        .wave-emoji { display: inline-block; animation: waveHand 2.2s ease-in-out 0.8s 2; }
-
-        .login-input {
-          width: 100%;
-          padding: 14px 16px 14px 0;
-          font-size: 15px;
-          font-family: 'DM Sans', sans-serif;
-          border: none;
-          border-bottom: 2px solid #e5e7eb;
-          border-radius: 0;
-          background: transparent;
-          color: #111827;
-          outline: none;
-          transition: border-color 0.25s ease;
+        /* ───── Form column ───── */
+        .lp-left {
+          flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+          padding: 36px clamp(28px, 6vw, 88px); overflow-y: auto;
         }
-        .login-input::placeholder { color: #c4c8d4; }
-
-        .login-btn {
-          width: 100%;
-          padding: 16px 24px;
-          border-radius: 8px;
-          border: none;
-          background: linear-gradient(90deg, #111827 0%, #1a2ab8 50%, #111827 100%);
-          background-size: 200% auto;
-          color: #fff;
-          font-weight: 700;
-          font-size: 15px;
-          font-family: 'DM Sans', sans-serif;
-          cursor: pointer;
-          transition: transform 0.18s ease, box-shadow 0.18s ease;
-          letter-spacing: 0.02em;
-          animation: glowPulse 3s ease-in-out infinite;
+        .lp-logo-wrap { height: 48px; display: flex; align-items: center; flex-shrink: 0; }
+        .lp-logo-img { height: 100%; width: auto; max-width: 180px; object-fit: contain; display: block; }
+        .lp-logo-ph {
+          height: 100%; min-width: 140px; padding: 0 14px; border: 1.5px dashed #d1d5db;
+          border-radius: 6px; display: flex; align-items: center; justify-content: center;
+          font-size: 12px; font-weight: 500; color: var(--lp-muted);
         }
-        .login-btn:hover:not(:disabled) {
-          transform: translateY(-2px);
-          box-shadow: 0 8px 28px rgba(59,72,212,0.35);
-          animation: shimmerBtn 1.4s linear infinite, glowPulse 3s ease-in-out infinite;
-        }
-        .login-btn:active:not(:disabled) { transform: translateY(0); }
-        .login-btn:disabled { opacity: 0.65; cursor: not-allowed; animation: none; }
 
-        .left-panel  { animation: fadeInLeft  0.8s cubic-bezier(.22,1,.36,1) both; }
-        .right-panel { animation: fadeInRight 0.8s cubic-bezier(.22,1,.36,1) 0.1s both; }
-        .logo-anim   { animation: fadeInDown  0.6s cubic-bezier(.22,1,.36,1) 0.2s both; }
-        .hero-anim   { animation: fadeInUp    0.7s cubic-bezier(.22,1,.36,1) 0.35s both; }
-        .desc-anim   { animation: fadeInUp    0.7s cubic-bezier(.22,1,.36,1) 0.5s both; }
-        .foot-anim   { animation: fadeInUp    0.6s cubic-bezier(.22,1,.36,1) 0.65s both; }
-        .asterisk-icon { animation: float 4s ease-in-out infinite; }
+        .lp-center { flex: 1; display: flex; align-items: center; padding: 32px 0; }
+        .lp-form { width: 100%; max-width: 430px; }
 
-        .forgot-link {
-          color: #3b48d4; font-size: 13px; font-weight: 500;
-          text-decoration: underline; background: none; border: none;
-          cursor: pointer; font-family: 'DM Sans', sans-serif;
-          transition: color 0.15s;
+        .lp-title {
+          font-size: clamp(28px, 3vw, 36px); font-weight: 800; color: var(--lp-ink);
+          letter-spacing: -0.01em; line-height: 1.15; text-transform: uppercase;
         }
-        .forgot-link:hover { color: #2130a8; }
-        .create-link { color: #3b48d4; font-size: 13px; text-decoration: underline; cursor: pointer; transition: color 0.15s; }
-        .create-link:hover { color: #2130a8; }
+        .lp-sub { margin-top: 14px !important; font-size: 15px; line-height: 1.6; color: var(--lp-muted); }
+
+        .lp-fields { margin-top: 44px; display: flex; flex-direction: column; gap: 22px; }
+        .lp-field { display: flex; flex-direction: column; gap: 10px; }
+        .lp-label { font-size: 14px; font-weight: 500; color: var(--lp-muted); }
+
+        .lp-input-wrap { position: relative; }
+        .lp-input {
+          width: 100%; height: 54px; padding: 0 20px; font-size: 15px; font-weight: 500;
+          color: var(--lp-ink); background: #fff; border: 1px solid var(--lp-line);
+          border-radius: 6px; outline: none; transition: border-color .2s ease, box-shadow .2s ease;
+        }
+        .lp-input::placeholder { color: #a3a9b5; font-weight: 400; }
+        .lp-input:focus { border-color: var(--lp-blue); box-shadow: 0 0 0 3px rgba(43,58,231,.12); }
+        .lp-input--pw { padding-right: 52px; }
+
+        .lp-eye {
+          position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+          width: 40px; height: 40px; border: none; background: none; cursor: pointer;
+          color: #9ca3af; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+        }
+        .lp-eye:hover { color: var(--lp-ink); }
+        .lp-eye:focus-visible { outline: 2px solid var(--lp-blue); }
+
+        /* Button: constant blue, no hover colour change */
+        .lp-btn {
+          margin-top: 32px; width: 100%; height: 54px; border: none; border-radius: 999px;
+          background: var(--lp-blue); color: #fff; font-size: 15px; font-weight: 600;
+          letter-spacing: .01em; cursor: pointer;
+        }
+        .lp-btn:hover:not(:disabled), .lp-btn:active:not(:disabled) { background: var(--lp-blue); }
+        .lp-btn:focus-visible { outline: 3px solid rgba(43,58,231,.35); outline-offset: 3px; }
+        .lp-btn:disabled { opacity: .7; cursor: not-allowed; }
+
+        .lp-error {
+          margin-top: 24px; padding: 12px 14px; border-radius: 6px; background: #fef2f2;
+          border: 1px solid #fecaca; color: #b91c1c; font-size: 14px; line-height: 1.4;
+          display: flex; align-items: flex-start; gap: 8px;
+        }
+
+        .lp-foot { font-size: 13px; color: #9ca3af; flex-shrink: 0; }
+
+        @keyframes lpSpin { to { transform: rotate(360deg); } }
+
+        /* ───── Image column: fills the full height of the card, edge to edge ───── */
+        .lp-right { flex: 0 0 48%; position: relative; min-width: 0; background: #fff; }
+        .lp-side-img {
+          position: absolute; inset: 0; width: 100%; height: 100%;
+          padding: clamp(16px, 3vw, 48px);
+          /* contain = whole illustration always visible at any size.
+             For a full-bleed photo, change to: object-fit: cover; padding: 0; */
+          object-fit: contain; object-position: center; display: block;
+        }
+        .lp-side-ph {
+          position: absolute; inset: 0; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px;
+          border: 2px dashed #b9bffa; color: #5a66d6;
+        }
+        .lp-side-ph strong { font-size: 18px; font-weight: 700; }
+        .lp-side-ph span { font-size: 14px; color: #7b85dd; }
+
+        /* ───── Responsive ───── */
+        @media (max-width: 1024px) {
+          .lp-right { flex-basis: 44%; }
+          .lp-left { padding: 32px 32px; }
+        }
+        @media (max-width: 860px) {
+          .lp { height: auto; min-height: 100dvh; padding: 0; background: #fff; align-items: stretch; }
+          .lp-card { max-height: none; height: auto; min-height: 100dvh; }
+          .lp-right { display: none; }
+          .lp-left { padding: 24px 20px; overflow-y: visible; }
+          .lp-center { align-items: flex-start; padding-top: 40px; }
+          .lp-form { max-width: 440px; margin: 0 auto; }
+        }
+        @media (max-width: 480px) {
+          .lp-fields { margin-top: 32px; }
+          .lp-input, .lp-btn { height: 52px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .lp *, .lp *::before, .lp *::after { animation: none !important; transition-duration: .01ms !important; }
+        }
       `}</style>
 
-      <div
-        style={{
-          display: "flex",
-          flexDirection: isMobile ? "column" : "row",
-          minHeight: "100vh",
-          width: "100%",
-          fontFamily: "'DM Sans', sans-serif",
-          background: "#fff",
-          overflowY: isMobile ? "auto" : "hidden",
-          overflowX: "hidden",
-        }}
-      >
-        {/* ── LEFT PANEL ── */}
-        <div
-          className="left-panel"
-          style={{
-            flex: isMobile ? "none" : "0 0 58%",
-            background:
-              "linear-gradient(150deg, #4756e8 0%, #3040d8 35%, #1a2ab8 100%)",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            padding: isMobile ? "40px 28px 36px" : "56px 64px",
-            position: "relative",
-            overflow: "hidden",
-            minHeight: isMobile ? "auto" : "100vh",
-            height: isMobile ? "auto" : "100vh",
-          }}
-        >
-          <GeometricLines />
-
-          <div
-            className="logo-anim"
-            style={{ position: "relative", zIndex: 1 }}
-          >
-            <div className="asterisk-icon" style={{ display: "inline-block" }}>
-              <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
-                <line
-                  x1="21"
-                  y1="4"
-                  x2="21"
-                  y2="38"
-                  stroke="white"
-                  strokeWidth="4"
-                  strokeLinecap="round"
+      <div className="lp">
+        <div className="lp-card">
+          {/* ── LEFT: form ── */}
+          <div className="lp-left">
+            <div className="lp-logo-wrap">
+              {logoFailed ? (
+                <div className="lp-logo-ph">Logo not found</div>
+              ) : (
+                <img
+                  src={LOGO_SRC}
+                  alt="Accelia"
+                  className="lp-logo-img"
+                  onError={() => setLogoFailed(true)}
                 />
-                <line
-                  x1="4"
-                  y1="21"
-                  x2="38"
-                  y2="21"
-                  stroke="white"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="8"
-                  y1="8"
-                  x2="34"
-                  y2="34"
-                  stroke="white"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="34"
-                  y1="8"
-                  x2="8"
-                  y2="34"
-                  stroke="white"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-              </svg>
+              )}
             </div>
-          </div>
 
-          <div style={{ position: "relative", zIndex: 1 }}>
-            <h1
-              className="hero-anim"
-              style={{
-                fontFamily: "'DM Serif Display', serif",
-                fontWeight: 400,
-                color: "#fff",
-                lineHeight: 1.08,
-                margin: 0,
-                fontSize: isMobile ? 46 : 72,
-                letterSpacing: "-1.5px",
-              }}
-            >
-              Hello
-              <br />
-              <span>
-                Accelia! <span className="wave-emoji">👋</span>
-              </span>
-            </h1>
-            <p
-              className="desc-anim"
-              style={{
-                marginTop: 20,
-                color: "rgba(255,255,255,0.72)",
-                fontSize: isMobile ? 14 : 15,
-                lineHeight: 1.8,
-                maxWidth: 380,
-                fontWeight: 400,
-              }}
-            >
-              Secure, centralized control for clinical operations, trial
-              management, and advanced analytics — all in one place.
-            </p>
-          </div>
+            <div className="lp-center">
+              <div className="lp-form">
+                <h1 className="lp-title">Welcome back</h1>
+                <p className="lp-sub">Sign in to access your dashboard.</p>
 
-          <div
-            className="foot-anim"
-            style={{ position: "relative", zIndex: 1 }}
-          >
-            <p style={{ color: "rgba(255,255,255,0.38)", fontSize: 12 }}>
+                {error && (
+                  <div role="alert" className="lp-error">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="#dc2626"
+                      style={{ flexShrink: 0, marginTop: 2 }}
+                    >
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+                    </svg>
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} noValidate>
+                  <div className="lp-fields">
+                    <div className="lp-field">
+                      <label htmlFor="lp-email" className="lp-label">
+                        Email
+                      </label>
+                      <input
+                        id="lp-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setError("");
+                        }}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                        className="lp-input"
+                      />
+                    </div>
+
+                    <div className="lp-field">
+                      <label htmlFor="lp-password" className="lp-label">
+                        Password
+                      </label>
+                      <div className="lp-input-wrap">
+                        <input
+                          id="lp-password"
+                          type={showPw ? "text" : "password"}
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            setError("");
+                          }}
+                          placeholder="Enter your password"
+                          autoComplete="current-password"
+                          className="lp-input lp-input--pw"
+                        />
+                        <button
+                          type="button"
+                          className="lp-eye"
+                          aria-label={
+                            showPw ? "Hide password" : "Show password"
+                          }
+                          onClick={() => setShowPw(!showPw)}
+                        >
+                          {showPw ? (
+                            <svg
+                              width="20"
+                              height="20"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                            >
+                              <path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z" />
+                            </svg>
+                          ) : (
+                            <svg
+                              width="20"
+                              height="20"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                            >
+                              <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22" />
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="submit" disabled={loading} className="lp-btn">
+                    {loading ? (
+                      <span
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 10,
+                        }}
+                      >
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="white"
+                          strokeWidth="2.5"
+                          style={{ animation: "lpSpin .8s linear infinite" }}
+                        >
+                          <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                          <path d="M12 2a10 10 0 0110 10" />
+                        </svg>
+                        Signing in...
+                      </span>
+                    ) : (
+                      "Login"
+                    )}
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <p className="lp-foot">
               © 2026 Accelia Clinical Solutions. All rights reserved.
             </p>
           </div>
-        </div>
 
-        {/* ── RIGHT PANEL ── */}
-        <div
-          className="right-panel"
-          style={{
-            flex: 1,
-            background: "#fff",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
-            padding: isMobile ? "44px 28px 52px" : "52px 64px",
-            position: "relative",
-          }}
-        >
-          <div style={{ width: "100%", maxWidth: 400 }}>
-            <p
-              style={{
-                fontWeight: 800,
-                fontSize: 22,
-                color: "#111827",
-                marginBottom: 48,
-                letterSpacing: "-0.5px",
-              }}
-            >
-              Accelia Clinical Solutions
-            </p>
-
-            <h2
-              style={{
-                fontSize: isMobile ? 30 : 36,
-                fontWeight: 800,
-                color: "#111827",
-                letterSpacing: "-1px",
-                marginBottom: 8,
-                lineHeight: 1.1,
-              }}
-            >
-              Welcome Back!
-            </h2>
-            <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 36 }}>
-              Please sign in to access your dashboard.
-            </p>
-
-            {error && (
-              <div
-                style={{
-                  marginBottom: 20,
-                  padding: "12px 16px",
-                  borderRadius: 8,
-                  background: "#fef2f2",
-                  border: "1px solid #fecaca",
-                  color: "#dc2626",
-                  fontSize: 13,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  animation: "fadeInUp 0.3s ease both",
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#dc2626">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
-                </svg>
-                {error}
+          {/* ── RIGHT: image ── */}
+          <div className="lp-right" aria-hidden="true">
+            {imageFailed ? (
+              <div className="lp-side-ph">
+                <strong>Image placeholder</strong>
+                <span>Add your image to src/assets</span>
               </div>
+            ) : (
+              <img
+                src={SIDE_IMAGE_SRC}
+                alt=""
+                className="lp-side-img"
+                onError={() => setImageFailed(true)}
+              />
             )}
-
-            <form onSubmit={handleSubmit} noValidate>
-              {/* EMAIL */}
-              <div style={{ marginBottom: 28 }}>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setError("");
-                  }}
-                  onFocus={() => setFocusedField("email")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="Enter your email"
-                  autoComplete="email"
-                  className="login-input"
-                  style={{
-                    borderBottomColor:
-                      focusedField === "email" ? "#3b48d4" : "#e5e7eb",
-                  }}
-                />
-              </div>
-
-              {/* PASSWORD */}
-              <div style={{ marginBottom: 8 }}>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type={showPw ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError("");
-                    }}
-                    onFocus={() => setFocusedField("password")}
-                    onBlur={() => setFocusedField(null)}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                    className="login-input"
-                    style={{
-                      paddingRight: 44,
-                      borderBottomColor:
-                        focusedField === "password" ? "#3b48d4" : "#e5e7eb",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw(!showPw)}
-                    style={{
-                      position: "absolute",
-                      right: 2,
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      background: "none",
-                      border: "none",
-                      cursor: "pointer",
-                      color: "#9ca3af",
-                      lineHeight: 0,
-                      padding: 6,
-                    }}
-                  >
-                    {showPw ? (
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z" />
-                      </svg>
-                    ) : (
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path
-                          d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          fill="none"
-                        />
-                      </svg>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ marginTop: 32 }}>
-                <button type="submit" disabled={loading} className="login-btn">
-                  {loading ? (
-                    <span
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 10,
-                      }}
-                    >
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="white"
-                        strokeWidth="2.5"
-                        style={{ animation: "spin 0.8s linear infinite" }}
-                      >
-                        <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-                        <path d="M12 2a10 10 0 0110 10" />
-                      </svg>
-                      Signing in...
-                    </span>
-                  ) : (
-                    "Login Now"
-                  )}
-                </button>
-              </div>
-            </form>
-
-            <div style={{ marginTop: 20, textAlign: "center" }}>
-              <span style={{ color: "#6b7280", fontSize: 13 }}>
-                Forgot password?{" "}
-              </span>
-              <button type="button" className="forgot-link">
-                Click here
-              </button>
-            </div>
           </div>
         </div>
       </div>

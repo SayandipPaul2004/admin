@@ -1,41 +1,12 @@
-import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+// src/admin/Solutions.jsx — Admin panel (Plus Jakarta Sans, light + dark) — same design as Team.jsx
+import { useState, useRef, useEffect, useMemo } from "react";
+
 const API = "https://accelia-backend.onrender.com/api/solutions";
 const getToken = () => localStorage.getItem("token");
-const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600;700&display=swap');`;
-const T = {
-  bg: "#f5f7fb",
-  bg2: "#ffffff",
-  bg3: "#f1f4f9",
-  bg4: "#e9eef6",
-
-  accent: "#6c63ff",
-  accent2: "#8b7dff",
-
-  green: "#22c55e",
-  amber: "#f59e0b",
-  rose: "#ef4444",
-
-  text1: "#0f172a",
-  text2: "#64748b",
-  text3: "#94a3b8",
-
-  border: "#e2e8f0",
-  border2: "#cbd5e1",
-};
-
-const STATUS_META = {
-  Active: {
-    color: "#22d3a0",
-    bg: "rgba(34,211,160,0.10)",
-    border: "rgba(34,211,160,0.25)",
-  },
-  Inactive: {
-    color: "#f59e0b",
-    bg: "rgba(245,158,11,0.10)",
-    border: "rgba(245,158,11,0.25)",
-  },
-};
+const authHeaders = () => ({
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${getToken()}`,
+});
 
 const IMG_SEEDS = [
   "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=600&auto=format&fit=crop&q=80",
@@ -55,1018 +26,529 @@ const EMPTY_FORM = {
   isActive: true,
 };
 
-/* ── Small components ── */
-function StatusBadge({ active }) {
-  const m = active ? STATUS_META.Active : STATUS_META.Inactive;
-  const label = active ? "Active" : "Inactive";
-  return (
-    <span
-      style={{
-        fontSize: 10.5,
-        fontWeight: 600,
-        letterSpacing: "0.04em",
-        padding: "3px 9px",
-        borderRadius: 20,
-        background: m.bg,
-        color: m.color,
-        border: `1px solid ${m.border}`,
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-      }}
-    >
-      <span
-        style={{
-          width: 5,
-          height: 5,
-          borderRadius: "50%",
-          background: m.color,
-          display: "inline-block",
-        }}
-      />
-      {label}
-    </span>
-  );
-}
+const SORTS = [
+  { id: "order", label: "Display order" },
+  { id: "title", label: "Title (A–Z)" },
+  { id: "updated", label: "Recently updated" },
+];
 
-function StatChip({ label, value }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <span
-        style={{
-          fontSize: 10,
-          color: T.text3,
-          letterSpacing: "0.06em",
-          textTransform: "uppercase",
-        }}
-      >
-        {label}
-      </span>
-      <span
-        style={{
-          fontSize: 13,
-          fontWeight: 600,
-          color: T.text1,
-          fontFamily: "'Syne', sans-serif",
-        }}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function Field({ label, children, required }) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <label
-        style={{
-          display: "block",
-          fontSize: 11.5,
-          fontWeight: 500,
-          color: T.text2,
-          marginBottom: 6,
-          letterSpacing: "0.04em",
-        }}
-      >
-        {label}
-        {required && <span style={{ color: T.rose, marginLeft: 3 }}>*</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-const inputStyle = {
-  width: "100%",
-  padding: "9px 12px",
-  background: T.bg, // darkest — #0d1117
-  border: `1px solid ${T.border2}`,
-  borderRadius: 8,
-  color: T.text1,
-  fontSize: 13,
-  fontFamily: "'DM Sans', sans-serif",
-  outline: "none",
-  boxSizing: "border-box",
-  transition: "border-color 0.2s",
+const formatDate = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 };
 
-/* ── Modal ── */
-function SolutionModal({ open, onClose, onSave, editData, saving }) {
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [errors, setErrors] = useState({});
-  const [focusedField, setFocusedField] = useState(null);
-  const [imgPreview, setImgPreview] = useState("");
-  const fileRef = useRef();
+/* ───────────── Icons ───────────── */
+const Icon = ({ size = 16, stroke = 1.7, children }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={stroke}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+const SearchIcon = () => (
+  <Icon size={18}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Icon>
+);
+const EditIcon = () => (
+  <Icon size={15}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Icon>
+);
+const TrashIcon = () => (
+  <Icon size={15}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </Icon>
+);
+const PlusIcon = () => (
+  <Icon size={18} stroke={2.2}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+const CloseIcon = ({ size = 18 }) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);
+const ImageIcon = () => (
+  <Icon size={22} stroke={1.6}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-8 8" />
+  </Icon>
+);
+const SparkIcon = ({ size = 24 }) => (
+  <Icon size={size}>
+    <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+    <path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z" />
+  </Icon>
+);
+const CheckCircleIcon = () => (
+  <Icon size={18}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12.5l2.7 2.7L16 9.8" />
+  </Icon>
+);
+const EyeOffIcon = () => (
+  <Icon size={18}>
+    <path d="M17.9 17.9A10 10 0 0112 20C5 20 1 12 1 12a18 18 0 015-5.9M9.9 4.2A9 9 0 0112 4c7 0 11 8 11 8a18 18 0 01-2.2 3.2M1 1l22 22" />
+  </Icon>
+);
+const CalendarIcon = () => (
+  <Icon size={15}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </Icon>
+);
+const HashIcon = () => (
+  <Icon size={15}>
+    <path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16" />
+  </Icon>
+);
+const ChevronIcon = () => (
+  <Icon size={13} stroke={2.2}>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);
+const MoreIcon = () => (
+  <Icon size={18}>
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+  </Icon>
+);
+
+/* ───────────── "⋯" menu ───────────── */
+function RowMenu({ label, onEdit, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
   useEffect(() => {
-    if (open) {
-      if (editData) {
-        setForm({
+    if (!open) return;
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="sl-menu-wrap" ref={ref}>
+      <button
+        type="button"
+        className="sl-kebab"
+        aria-label={`Actions for ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreIcon />
+      </button>
+      {open && (
+        <div className="sl-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onEdit();
+            }}
+          >
+            <EditIcon /> Edit solution
+          </button>
+          <div className="sl-menu-sep" />
+          <button
+            type="button"
+            role="menuitem"
+            className="danger"
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+          >
+            <TrashIcon /> Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Card ───────────── */
+function SolutionCard({ sol, index, onEdit, onDelete }) {
+  const active = !!sol.isActive;
+  return (
+    <article
+      className={`sl-card ${active ? "" : "is-off"}`}
+      style={{ animationDelay: `${Math.min(index, 12) * 45}ms` }}
+    >
+      <div className={`sl-media ${sol.imageUrl ? "has-img" : ""}`}>
+        {sol.imageUrl ? (
+          <img src={sol.imageUrl} alt={sol.title} loading="lazy" />
+        ) : (
+          <span className="sl-art">{sol.icon || "🔬"}</span>
+        )}
+        <div className="sl-badges">
+          <span className="sl-icon-tile">{sol.icon || "🔬"}</span>
+          <span className={`sl-status ${active ? "st-on" : "st-off"}`}>
+            <span className="sl-dot" />
+            {active ? "Active" : "Hidden"}
+          </span>
+        </div>
+      </div>
+
+      <div className="sl-body">
+        <div className="sl-title-row">
+          <h3 className="sl-name">{sol.title}</h3>
+          <RowMenu
+            label={sol.title}
+            onEdit={() => onEdit(sol)}
+            onDelete={() => onDelete(sol)}
+          />
+        </div>
+        <p className="sl-desc">{sol.desc}</p>
+      </div>
+
+      <div className="sl-meta">
+        <div className="sl-meta-grid">
+          <div className="sl-meta-item">
+            <HashIcon />
+            <span>
+              Order <strong>{sol.order ?? 0}</strong>
+            </span>
+          </div>
+          {(sol.updatedAt || sol.createdAt) && (
+            <div className="sl-meta-item">
+              <CalendarIcon />
+              <span>{formatDate(sol.updatedAt || sol.createdAt)}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* ───────────── Add / Edit modal ───────────── */
+function SolutionModal({ onClose, onSave, editData, saving }) {
+  const [form, setForm] = useState(() =>
+    editData
+      ? {
           title: editData.title || "",
           icon: editData.icon || "🔬",
           desc: editData.desc || "",
           imageUrl: editData.imageUrl || "",
           order: editData.order ?? 0,
           isActive: editData.isActive ?? true,
-        });
-        setImgPreview(editData.imageUrl || "");
-      } else {
-        setForm(EMPTY_FORM);
-        setImgPreview("");
-      }
-      setErrors({});
-    }
-  }, [open, editData]);
+        }
+      : EMPTY_FORM,
+  );
+  const [errors, setErrors] = useState({});
+  const [imgBroken, setImgBroken] = useState(false);
+  const fileRef = useRef();
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const set = (k, v) => {
     setForm((f) => ({ ...f, [k]: v }));
     if (errors[k]) setErrors((e) => ({ ...e, [k]: "" }));
   };
 
+  const setImage = (v) => {
+    setImgBroken(false);
+    set("imageUrl", v);
+  };
+
   const handleFile = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
-      setImgPreview(ev.target.result);
-      set("imageUrl", ev.target.result);
-    };
+    reader.onload = (ev) => setImage(ev.target.result);
     reader.readAsDataURL(file);
   };
 
-  const validate = () => {
-    const e = {};
-    if (!form.title.trim()) e.title = "Title is required";
-    if (!form.desc.trim()) e.desc = "Description is required";
-    return e;
-  };
-
   const handleSave = () => {
-    const e = validate();
-    if (Object.keys(e).length) {
-      setErrors(e);
-      return;
-    }
-    onSave({ ...form, imageUrl: imgPreview || form.imageUrl || IMG_SEEDS[0] });
+    const e = {};
+    if (!form.title.trim()) e.title = "Title is required.";
+    if (!form.desc.trim()) e.desc = "Description is required.";
+    if (Object.keys(e).length) return setErrors(e);
+    onSave({
+      ...form,
+      title: form.title.trim(),
+      desc: form.desc.trim(),
+      imageUrl: form.imageUrl || IMG_SEEDS[0],
+    });
   };
 
-  const focusBorder = (name) => (focusedField === name ? T.accent : T.border2);
+  const showPreview = form.imageUrl && !imgBroken;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 100,
-            background: "rgba(0,0,0,0.78)",
-            backdropFilter: "blur(6px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-          }}
-          onClick={(e) => e.target === e.currentTarget && onClose()}
-        >
-          <motion.div
-            initial={{ scale: 0.93, y: 20, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            exit={{ scale: 0.93, y: 20, opacity: 0 }}
-            transition={{ type: "spring", damping: 24, stiffness: 280 }}
-            style={{
-              background: T.bg2, // #111720
-              border: `1px solid ${T.border2}`,
-              borderRadius: 16,
-              width: "100%",
-              maxWidth: 520,
-              maxHeight: "90vh",
-              overflow: "hidden",
-              display: "flex",
-              flexDirection: "column",
-              fontFamily: "'DM Sans', sans-serif",
-              boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
-            }}
-          >
-            {/* Header */}
-            <div
-              style={{
-                padding: "20px 24px 16px",
-                borderBottom: `1px solid ${T.border}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexShrink: 0,
-                background: T.bg2,
-              }}
-            >
-              <div>
-                <div
-                  style={{
-                    fontSize: 16,
-                    fontWeight: 700,
-                    color: T.text1,
-                    fontFamily: "'Syne', sans-serif",
-                  }}
-                >
-                  {editData ? "Edit Solution" : "Add Solution"}
-                </div>
-                <div style={{ fontSize: 12, color: T.text3, marginTop: 3 }}>
-                  {editData
-                    ? "Update solution details"
-                    : "Create a new solution for the frontend"}
-                </div>
-              </div>
-              <button
-                onClick={onClose}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: T.bg3,
-                  border: `1px solid ${T.border}`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  color: T.text2,
-                  padding: 0,
-                  transition: "background 0.15s",
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = T.bg4)}
-                onMouseLeave={(e) => (e.currentTarget.style.background = T.bg3)}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  style={{ width: 14, height: 14 }}
-                >
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+    <div
+      className="sl-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="sl-modal" role="dialog" aria-modal="true">
+        <div className="sl-modal-head">
+          <div>
+            <h2>{editData ? "Edit solution" : "Add solution"}</h2>
+            <p>
+              {editData
+                ? "Update the details shown on the website."
+                : "Create a new solution for your website."}
+            </p>
+          </div>
+          <button className="sl-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
 
-            {/* Body */}
-            <div
-              style={{
-                padding: "20px 24px",
-                overflowY: "auto",
-                flex: 1,
-                scrollbarWidth: "none",
-                background: T.bg2,
-              }}
-            >
-              {/* Image upload */}
-              <Field label="Cover Image (URL or Upload)">
-                <input
-                  value={form.imageUrl}
-                  onChange={(e) => {
-                    set("imageUrl", e.target.value);
-                    setImgPreview(e.target.value);
-                  }}
-                  placeholder="https://... or upload below"
-                  style={{ ...inputStyle, marginBottom: 8 }}
+        <div className="sl-modal-body">
+          {/* Cover image */}
+          <div className="sl-field">
+            <label>Cover image</label>
+            {showPreview ? (
+              <div className="sl-photo">
+                <img
+                  src={form.imageUrl}
+                  alt="Preview"
+                  onError={() => setImgBroken(true)}
                 />
-                <div
-                  onClick={() => fileRef.current.click()}
-                  style={{
-                    height: 110,
-                    borderRadius: 10,
-                    border: `1.5px dashed ${T.border2}`,
-                    background: T.bg3,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                    position: "relative",
-                    transition: "border-color 0.2s, background 0.2s",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = T.accent;
-                    e.currentTarget.style.background = T.bg4;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = T.border2;
-                    e.currentTarget.style.background = T.bg3;
-                  }}
-                >
-                  {imgPreview ? (
-                    <img
-                      src={imgPreview}
-                      alt="preview"
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                      onError={() => setImgPreview("")}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: 6,
-                      }}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke={T.text3}
-                        strokeWidth="1.5"
-                        style={{ width: 24, height: 24 }}
-                      >
-                        <path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                      <div style={{ fontSize: 11, color: T.text3 }}>
-                        Click to upload
-                      </div>
-                    </div>
-                  )}
-                </div>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFile}
-                  style={{ display: "none" }}
-                />
-                {/* Quick picks */}
-                <div
-                  style={{
-                    marginTop: 6,
-                    display: "flex",
-                    gap: 6,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  {IMG_SEEDS.slice(0, 4).map((src, i) => (
-                    <img
-                      key={i}
-                      src={src}
-                      alt=""
-                      onClick={() => {
-                        setImgPreview(src);
-                        set("imageUrl", src);
-                      }}
-                      style={{
-                        width: 44,
-                        height: 32,
-                        objectFit: "cover",
-                        borderRadius: 6,
-                        cursor: "pointer",
-                        border: `2px solid ${imgPreview === src ? T.accent : "transparent"}`,
-                        transition: "border-color 0.15s",
-                      }}
-                    />
-                  ))}
-                  <div
-                    style={{
-                      fontSize: 10.5,
-                      color: T.text3,
-                      alignSelf: "center",
-                    }}
-                  >
-                    Quick picks
-                  </div>
-                </div>
-              </Field>
-
-              {/* Title */}
-              <Field label="Title" required>
-                <input
-                  value={form.title}
-                  onChange={(e) => set("title", e.target.value)}
-                  onFocus={() => setFocusedField("title")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="e.g. Clinical Data Management"
-                  style={{
-                    ...inputStyle,
-                    borderColor: errors.title ? T.rose : focusBorder("title"),
-                  }}
-                />
-                {errors.title && (
-                  <div style={{ fontSize: 11, color: T.rose, marginTop: 4 }}>
-                    {errors.title}
-                  </div>
-                )}
-              </Field>
-
-              {/* Icon + Order row */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 12,
-                  marginBottom: 16,
-                }}
-              >
-                <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: 11.5,
-                      fontWeight: 500,
-                      color: T.text2,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Icon (emoji)
-                  </label>
-                  <input
-                    value={form.icon}
-                    onChange={(e) => set("icon", e.target.value)}
-                    placeholder="🔬"
-                    style={{ ...inputStyle, fontSize: 20, textAlign: "center" }}
-                  />
-                </div>
-                <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: 11.5,
-                      fontWeight: 500,
-                      color: T.text2,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Display Order
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.order}
-                    onChange={(e) =>
-                      set("order", parseInt(e.target.value) || 0)
-                    }
-                    style={inputStyle}
-                  />
-                </div>
-              </div>
-
-              {/* Description */}
-              <Field label="Description" required>
-                <textarea
-                  value={form.desc}
-                  onChange={(e) => set("desc", e.target.value)}
-                  onFocus={() => setFocusedField("desc")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="Describe what this solution provides…"
-                  rows={3}
-                  style={{
-                    ...inputStyle,
-                    resize: "vertical",
-                    borderColor: errors.desc ? T.rose : focusBorder("desc"),
-                  }}
-                />
-                {errors.desc && (
-                  <div style={{ fontSize: 11, color: T.rose, marginTop: 4 }}>
-                    {errors.desc}
-                  </div>
-                )}
-              </Field>
-
-              {/* Active toggle */}
-              <Field label="Visibility">
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div className="sl-photo-actions">
                   <button
                     type="button"
-                    onClick={() => set("isActive", !form.isActive)}
-                    style={{
-                      width: 46,
-                      height: 26,
-                      borderRadius: 13,
-                      border: "none",
-                      cursor: "pointer",
-                      background: form.isActive
-                        ? T.green
-                        : "rgba(255,255,255,0.08)",
-                      position: "relative",
-                      transition: "background 0.25s",
-                      flexShrink: 0,
-                      boxShadow: form.isActive
-                        ? `0 0 10px ${T.green}55`
-                        : "none",
-                    }}
+                    className="sl-chip sl-chip-main"
+                    onClick={() => fileRef.current?.click()}
                   >
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: 3,
-                        left: form.isActive ? 23 : 3,
-                        width: 20,
-                        height: 20,
-                        borderRadius: "50%",
-                        background: "#fff",
-                        transition: "left 0.22s",
-                        boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
-                      }}
-                    />
+                    <EditIcon /> Change
                   </button>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      color: form.isActive ? T.green : T.text2,
-                    }}
+                  <button
+                    type="button"
+                    className="sl-chip sl-chip-red"
+                    onClick={() => setImage("")}
                   >
-                    {form.isActive
-                      ? "Visible on frontend"
-                      : "Hidden from frontend"}
-                  </span>
+                    <TrashIcon /> Remove
+                  </button>
                 </div>
-              </Field>
-            </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="sl-drop"
+                onClick={() => fileRef.current?.click()}
+              >
+                <span className="sl-drop-icon">
+                  <ImageIcon />
+                </span>
+                <strong>Upload an image</strong>
+                <small>PNG or JPG, or paste a link below</small>
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handleFile}
+            />
 
-            {/* Footer */}
-            <div
-              style={{
-                padding: "14px 24px",
-                borderTop: `1px solid ${T.border}`,
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 10,
-                flexShrink: 0,
-                background: T.bg2,
-              }}
-            >
-              <button
-                onClick={onClose}
-                style={{
-                  padding: "9px 20px",
-                  borderRadius: 8,
-                  background: T.bg3,
-                  border: `1px solid ${T.border2}`,
-                  color: T.text2,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  fontFamily: "'DM Sans', sans-serif",
-                  transition: "background 0.15s, color 0.15s",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = T.bg4;
-                  e.currentTarget.style.color = T.text1;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = T.bg3;
-                  e.currentTarget.style.color = T.text2;
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                style={{
-                  padding: "9px 24px",
-                  borderRadius: 8,
-                  background: saving
-                    ? T.bg3
-                    : `linear-gradient(135deg, ${T.accent}, ${T.accent2})`,
-                  border: "none",
-                  color: saving ? T.text2 : "#fff",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: saving ? "not-allowed" : "pointer",
-                  fontFamily: "'DM Sans', sans-serif",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 7,
-                  boxShadow: saving
-                    ? "none"
-                    : "0 4px 16px rgba(79,156,249,0.3)",
-                  transition: "opacity 0.15s",
-                }}
-              >
-                {saving
-                  ? "Saving…"
-                  : editData
-                    ? "Save Changes"
-                    : "Create Solution"}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
+            <input
+              className="sl-input"
+              value={form.imageUrl.startsWith("data:") ? "" : form.imageUrl}
+              onChange={(e) => setImage(e.target.value)}
+              placeholder={
+                form.imageUrl.startsWith("data:")
+                  ? "Uploaded image in use"
+                  : "https://… paste an image link"
+              }
+            />
 
-/* ── Delete Confirm ── */
-function DeleteConfirm({ open, onClose, onConfirm, title }) {
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 110,
-            background: "rgba(0,0,0,0.75)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-          onClick={(e) => e.target === e.currentTarget && onClose()}
-        >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
-            transition={{ type: "spring", damping: 24, stiffness: 300 }}
-            style={{
-              background: T.bg2,
-              border: "1px solid rgba(244,63,94,0.25)",
-              borderRadius: 14,
-              padding: "28px 28px 22px",
-              width: 340,
-              fontFamily: "'DM Sans', sans-serif",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.6)",
-              margin: "0 16px",
-            }}
-          >
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                background: "rgba(244,63,94,0.10)",
-                border: "1px solid rgba(244,63,94,0.20)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: 16,
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={T.rose}
-                strokeWidth="2"
-                style={{ width: 20, height: 20 }}
-              >
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                <path d="M10 11v6M14 11v6M9 6V4h6v2" />
-              </svg>
+            <div className="sl-picks">
+              <span>Quick picks</span>
+              {IMG_SEEDS.slice(0, 4).map((src) => (
+                <button
+                  type="button"
+                  key={src}
+                  className={form.imageUrl === src ? "on" : ""}
+                  onClick={() => setImage(src)}
+                  aria-label="Use this image"
+                >
+                  <img src={src} alt="" />
+                </button>
+              ))}
             </div>
-            <div
-              style={{
-                fontSize: 16,
-                fontWeight: 700,
-                color: T.text1,
-                fontFamily: "'Syne', sans-serif",
-                marginBottom: 8,
-              }}
-            >
-              Delete Solution
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: T.text2,
-                lineHeight: 1.6,
-                marginBottom: 22,
-              }}
-            >
-              Are you sure you want to delete{" "}
-              <strong style={{ color: T.text1 }}>{title}</strong>? This cannot
-              be undone.
-            </div>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={onClose}
-                style={{
-                  flex: 1,
-                  padding: "9px 0",
-                  borderRadius: 8,
-                  background: T.bg3,
-                  border: `1px solid ${T.border}`,
-                  color: T.text2,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  fontFamily: "'DM Sans', sans-serif",
-                  transition: "background 0.15s",
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = T.bg4)}
-                onMouseLeave={(e) => (e.currentTarget.style.background = T.bg3)}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={onConfirm}
-                style={{
-                  flex: 1,
-                  padding: "9px 0",
-                  borderRadius: 8,
-                  background: "rgba(244,63,94,0.12)",
-                  border: "1px solid rgba(244,63,94,0.28)",
-                  color: T.rose,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  fontFamily: "'DM Sans', sans-serif",
-                  transition: "background 0.15s",
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = "rgba(244,63,94,0.22)")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = "rgba(244,63,94,0.12)")
-                }
-              >
-                Delete
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-/* ── Solution Card ── */
-function SolutionCard({ sol, onEdit, onDelete, index }) {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.18 } }}
-      transition={{
-        duration: 0.35,
-        delay: index * 0.05,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      layout
-      onHoverStart={() => setHovered(true)}
-      onHoverEnd={() => setHovered(false)}
-      style={{
-        background: T.bg2,
-        border: `1px solid ${hovered ? T.border2 : T.border}`,
-        borderRadius: 14,
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        cursor: "default",
-        transition: "border-color 0.2s, box-shadow 0.2s",
-        boxShadow: hovered
-          ? "0 8px 40px rgba(0,0,0,0.5)"
-          : "0 2px 8px rgba(0,0,0,0.25)",
-        fontFamily: "'DM Sans', sans-serif",
-      }}
-    >
-      {/* Image */}
-      <div
-        style={{
-          height: 150,
-          position: "relative",
-          overflow: "hidden",
-          flexShrink: 0,
-          background: T.bg3,
-        }}
-      >
-        {sol.imageUrl ? (
-          <motion.img
-            src={sol.imageUrl}
-            alt={sol.title}
-            animate={{ scale: hovered ? 1.05 : 1 }}
-            transition={{ duration: 0.5 }}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              display: "block",
-            }}
-            loading="lazy"
-          />
-        ) : (
-          <div
-            style={{
-              width: "100%",
-              height: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 40,
-            }}
-          >
-            {sol.icon || "🔬"}
           </div>
-        )}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background:
-              "linear-gradient(to top, rgba(13,17,23,0.88) 0%, transparent 55%)",
-          }}
-        />
-        {/* Badges */}
-        <div
-          style={{
-            position: "absolute",
-            top: 12,
-            left: 12,
-            display: "flex",
-            gap: 6,
-            alignItems: "center",
-          }}
-        >
-          <span style={{ fontSize: 20 }}>{sol.icon}</span>
-          <StatusBadge active={sol.isActive} />
-        </div>
-        {/* Action buttons */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: hovered ? 1 : 0 }}
-          transition={{ duration: 0.18 }}
-          style={{
-            position: "absolute",
-            top: 12,
-            right: 12,
-            display: "flex",
-            gap: 6,
-          }}
-        >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(sol);
-            }}
-            title="Edit"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              background: "rgba(13,17,23,0.85)",
-              border: `1px solid ${T.border2}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: T.accent,
-              padding: 0,
-              backdropFilter: "blur(4px)",
-              transition: "background 0.15s",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = T.bg4)}
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "rgba(13,17,23,0.85)")
-            }
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              style={{ width: 12, height: 12 }}
-            >
-              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-              <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-            </svg>
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(sol);
-            }}
-            title="Delete"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              background: "rgba(13,17,23,0.85)",
-              border: "1px solid rgba(244,63,94,0.25)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: T.rose,
-              padding: 0,
-              backdropFilter: "blur(4px)",
-              transition: "background 0.15s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(244,63,94,0.15)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "rgba(13,17,23,0.85)")
-            }
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              style={{ width: 12, height: 12 }}
-            >
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-            </svg>
-          </button>
-        </motion.div>
-      </div>
 
-      {/* Body */}
-      <div
-        style={{
-          padding: "14px 16px 16px",
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <h3
-          style={{
-            fontSize: 14,
-            fontWeight: 700,
-            color: T.text1,
-            fontFamily: "'Syne', sans-serif",
-            marginBottom: 6,
-            lineHeight: 1.3,
-          }}
-        >
-          {sol.title}
-        </h3>
-        <p
-          style={{
-            fontSize: 12.5,
-            color: T.text2,
-            lineHeight: 1.6,
-            marginBottom: 12,
-            flex: 1,
-          }}
-        >
-          {sol.desc}
-        </p>
-        <div
-          style={{
-            display: "flex",
-            gap: 16,
-            paddingTop: 12,
-            borderTop: `1px solid ${T.border}`,
-          }}
-        >
-          <StatChip label="Order" value={`#${sol.order}`} />
-          <div style={{ marginLeft: "auto", alignSelf: "flex-end" }}>
-            <span style={{ fontSize: 10.5, color: T.text3 }}>
-              {new Date(sol.updatedAt || sol.createdAt).toLocaleDateString()}
-            </span>
+          <div className="sl-field">
+            <label>
+              Title <span className="sl-req">*</span>
+            </label>
+            <input
+              className={`sl-input ${errors.title ? "has-error" : ""}`}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+              placeholder="e.g. Clinical Data Management"
+              autoFocus
+            />
+            {errors.title && <span className="sl-error">{errors.title}</span>}
+          </div>
+
+          <div className="sl-two">
+            <div className="sl-field">
+              <label>Icon (emoji)</label>
+              <input
+                className="sl-input sl-emoji"
+                value={form.icon}
+                onChange={(e) => set("icon", e.target.value)}
+                placeholder="🔬"
+              />
+            </div>
+            <div className="sl-field">
+              <label>Display order</label>
+              <input
+                className="sl-input"
+                type="number"
+                min="0"
+                value={form.order}
+                onChange={(e) => set("order", parseInt(e.target.value) || 0)}
+              />
+            </div>
+          </div>
+
+          <div className="sl-field">
+            <label>
+              Description <span className="sl-req">*</span>
+            </label>
+            <textarea
+              className={`sl-input sl-textarea ${errors.desc ? "has-error" : ""}`}
+              value={form.desc}
+              onChange={(e) => set("desc", e.target.value)}
+              placeholder="Describe what this solution provides…"
+              rows={3}
+            />
+            {errors.desc && <span className="sl-error">{errors.desc}</span>}
+          </div>
+
+          <div className="sl-switch-row">
+            <div>
+              <strong>
+                {form.isActive ? "Visible on website" : "Hidden from website"}
+              </strong>
+              <small>
+                Hidden solutions stay here but are not shown to visitors.
+              </small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.isActive}
+              className={`sl-switch ${form.isActive ? "on" : ""}`}
+              onClick={() => set("isActive", !form.isActive)}
+            >
+              <span />
+            </button>
           </div>
         </div>
+
+        <div className="sl-modal-foot">
+          <button
+            className="sl-btn sl-btn-ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button
+            className="sl-btn sl-btn-primary"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? "Saving…" : editData ? "Save changes" : "Create solution"}
+          </button>
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
-/* ── Toast ── */
-function Toast({ msg, type }) {
-  if (!msg) return null;
-  const color = type === "error" ? T.rose : T.green;
+/* ───────────── Delete confirm ───────────── */
+function DeleteConfirm({ target, onClose, onConfirm, loading }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 20 }}
-      style={{
-        position: "fixed",
-        bottom: 24,
-        right: 24,
-        zIndex: 200,
-        background: T.bg2,
-        border: `1px solid ${color}44`,
-        borderRadius: 10,
-        padding: "12px 18px",
-        color,
-        fontSize: 13,
-        fontWeight: 600,
-        fontFamily: "'DM Sans', sans-serif",
-        boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-      }}
+    <div
+      className="sl-overlay"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      {type === "error" ? "⚠️" : "✓"} {msg}
-    </motion.div>
+      <div className="sl-modal sl-modal-sm" role="dialog" aria-modal="true">
+        <div className="sl-modal-head">
+          <div>
+            <h2 className="sl-danger-text">Delete solution</h2>
+            <p>This action cannot be undone.</p>
+          </div>
+          <button className="sl-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="sl-modal-body">
+          <p className="sl-confirm">
+            Are you sure you want to delete <strong>“{target?.title}”</strong>?
+            It will be removed from the website immediately.
+          </p>
+        </div>
+        <div className="sl-modal-foot">
+          <button
+            className="sl-btn sl-btn-ghost"
+            onClick={onClose}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            className="sl-btn sl-btn-delete"
+            onClick={onConfirm}
+            disabled={loading}
+          >
+            {loading ? "Deleting…" : "Yes, delete"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
-/* ── MAIN PAGE ── */
+/* ───────────── Page ───────────── */
 export default function Solutions() {
   const [solutions, setSolutions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1074,14 +556,17 @@ export default function Solutions() {
   const [editData, setEditData] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
-  const [searchFocus, setSearchFocus] = useState(false);
-  const [toast, setToast] = useState({ msg: "", type: "success" });
+  const [sort, setSort] = useState("order");
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef();
 
   const showToast = (msg, type = "success") => {
+    clearTimeout(toastTimer.current);
     setToast({ msg, type });
-    setTimeout(() => setToast({ msg: "", type: "success" }), 3000);
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
   };
 
   const fetchSolutions = async () => {
@@ -1111,39 +596,25 @@ export default function Solutions() {
     setEditData(s);
     setShowModal(true);
   };
+  const closeModal = () => setShowModal(false);
 
   const handleSave = async (form) => {
     setSaving(true);
     try {
-      if (editData) {
-        const res = await fetch(`${API}/${editData._id}`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${getToken()}`,
-          },
-          body: JSON.stringify(form),
-        });
-        if (!res.ok) throw new Error();
-        const updated = await res.json();
-        setSolutions((s) =>
-          s.map((x) => (x._id === editData._id ? updated : x)),
-        );
-        showToast("Solution updated successfully");
-      } else {
-        const res = await fetch(API, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${getToken()}`,
-          },
-          body: JSON.stringify(form),
-        });
-        if (!res.ok) throw new Error();
-        const created = await res.json();
-        setSolutions((s) => [...s, created]);
-        showToast("Solution created successfully");
-      }
+      const isEdit = !!editData;
+      const res = await fetch(isEdit ? `${API}/${editData._id}` : API, {
+        method: isEdit ? "PUT" : "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error();
+      const saved = await res.json();
+      setSolutions((s) =>
+        isEdit
+          ? s.map((x) => (x._id === editData._id ? saved : x))
+          : [...s, saved],
+      );
+      showToast(isEdit ? "Solution updated." : "Solution created.");
       setShowModal(false);
     } catch {
       showToast("Failed to save solution", "error");
@@ -1154,6 +625,7 @@ export default function Solutions() {
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
+    setDeleting(true);
     try {
       const res = await fetch(`${API}/${deleteTarget._id}`, {
         method: "DELETE",
@@ -1161,389 +633,536 @@ export default function Solutions() {
       });
       if (!res.ok) throw new Error();
       setSolutions((s) => s.filter((x) => x._id !== deleteTarget._id));
-      showToast("Solution deleted");
+      showToast("Solution deleted.");
+      setDeleteTarget(null);
     } catch {
       showToast("Failed to delete", "error");
     } finally {
-      setDeleteTarget(null);
+      setDeleting(false);
     }
   };
 
-  const filtered = solutions.filter((s) => {
-    const matchSearch =
-      !search ||
-      s.title.toLowerCase().includes(search.toLowerCase()) ||
-      s.desc.toLowerCase().includes(search.toLowerCase());
-    const matchStatus =
-      filterStatus === "All" ||
-      (filterStatus === "Active" ? s.isActive : !s.isActive);
-    return matchSearch && matchStatus;
-  });
+  const total = solutions.length;
+  const activeCount = solutions.filter((s) => s.isActive).length;
+  const hiddenCount = total - activeCount;
 
-  const totalActive = solutions.filter((s) => s.isActive).length;
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const ts = (s) => new Date(s.updatedAt || s.createdAt || 0).getTime() || 0;
+    return solutions
+      .filter((s) => {
+        const matchSearch =
+          !q ||
+          s.title?.toLowerCase().includes(q) ||
+          s.desc?.toLowerCase().includes(q);
+        const matchStatus =
+          filterStatus === "All" ||
+          (filterStatus === "Active" ? s.isActive : !s.isActive);
+        return matchSearch && matchStatus;
+      })
+      .sort((a, b) => {
+        if (sort === "title")
+          return (a.title || "").localeCompare(b.title || "");
+        if (sort === "updated") return ts(b) - ts(a);
+        return (a.order ?? 99) - (b.order ?? 99);
+      });
+  }, [solutions, search, filterStatus, sort]);
+
+  const hasFilters = filterStatus !== "All" || !!search.trim();
+  const showAddPlaceholder = !loading && total > 0 && !hasFilters;
+
+  const stats = [
+    {
+      key: "All",
+      label: "Total solutions",
+      val: total,
+      tone: "neutral",
+      Ic: SparkIcon,
+    },
+    {
+      key: "Active",
+      label: "Active",
+      val: activeCount,
+      tone: "green",
+      Ic: CheckCircleIcon,
+    },
+    {
+      key: "Hidden",
+      label: "Hidden",
+      val: hiddenCount,
+      tone: "amber",
+      Ic: EyeOffIcon,
+    },
+  ];
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: T.bg, // ← #0d1117 everywhere
-        fontFamily: "'DM Sans', sans-serif",
-        color: T.text1,
-      }}
-    >
-      <style>{`
-        ${FONT_IMPORT}
-        * { box-sizing: border-box; }
-        ::placeholder { color: ${T.text3}; }
-        select option { background: ${T.bg2}; color: ${T.text1}; }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-track { background: ${T.bg}; }
-        ::-webkit-scrollbar-thumb { background: ${T.border2}; border-radius: 4px; }
-      `}</style>
+    <div className="sl-page">
+      <style>{CSS}</style>
 
-      <div style={{ maxWidth: 1280, margin: "0 auto", padding: "32px 24px" }}>
-        {/* ── Header ── */}
-        <motion.div
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 16,
-            marginBottom: 28,
-          }}
-        >
-          <div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                marginBottom: 6,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 11,
-                  color: T.text2,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                  fontWeight: 500,
-                }}
-              ></span>
-            </div>
-            <h1
-              style={{
-                fontSize: 28,
-                fontWeight: 800,
-                color: T.text1,
-                fontFamily: "'Syne', sans-serif",
-                lineHeight: 1.15,
-                margin: 0,
-              }}
-            >
-              Manage Your Solutions😎
-            </h1>
-          </div>
-          <button
-            onClick={openAdd}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "10px 22px",
-              borderRadius: 10,
-              background: `linear-gradient(135deg, ${T.accent} 0%, ${T.accent2} 100%)`,
-              border: "none",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              fontFamily: "'DM Sans', sans-serif",
-              boxShadow: `0 4px 20px rgba(79,156,249,0.28)`,
-              transition: "transform 0.15s, box-shadow 0.15s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = "translateY(-1px)";
-              e.currentTarget.style.boxShadow = `0 6px 24px rgba(79,156,249,0.38)`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "";
-              e.currentTarget.style.boxShadow = `0 4px 20px rgba(79,156,249,0.28)`;
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.5"
-              style={{ width: 14, height: 14 }}
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Add Solution
+      {toast && (
+        <div className={`sl-toast ${toast.type}`} role="status">
+          <span className="sl-toast-dot" />
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Header (sticky) */}
+      <header className="sl-header">
+        <div>
+          <h1 className="sl-title">Manage your solutions</h1>
+          <p className="sl-subtitle">
+            Control the solutions shown on your website.
+          </p>
+        </div>
+        <div className="sl-header-right">
+          <button className="sl-btn sl-btn-primary sl-add" onClick={openAdd}>
+            <PlusIcon /> Add solution
           </button>
-        </motion.div>
+        </div>
+      </header>
 
-        {/* ── KPI Strip ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.08 }}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-            gap: 10,
-            marginBottom: 24,
-          }}
-        >
-          {[
-            {
-              label: "Total Solutions",
-              value: solutions.length,
-              color: T.accent,
-            },
-            { label: "Active (Visible)", value: totalActive, color: T.green },
-            {
-              label: "Hidden",
-              value: solutions.length - totalActive,
-              color: T.amber,
-            },
-          ].map((k, i) => (
-            <div
-              key={i}
-              style={{
-                background: T.bg2,
-                border: `1px solid ${T.border}`,
-                borderRadius: 10,
-                padding: "14px 16px",
-                transition: "border-color 0.2s, box-shadow 0.2s",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = T.border2;
-                e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,0,0,0.3)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = T.border;
-                e.currentTarget.style.boxShadow = "none";
-              }}
+      {/* Stats (click to filter by status) */}
+      <section className="sl-stats">
+        {stats.map(({ key, label, val, tone, Ic }) => {
+          const on = filterStatus === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              className={`sl-stat tone-${tone} ${on ? "on" : ""} ${val === 0 ? "is-zero" : ""}`}
+              onClick={() => setFilterStatus(on || key === "All" ? "All" : key)}
             >
-              <div
-                style={{
-                  fontSize: 10.5,
-                  color: T.text3,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  marginBottom: 6,
-                }}
-              >
-                {k.label}
-              </div>
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 800,
-                  color: k.color,
-                  fontFamily: "'Syne', sans-serif",
-                }}
-              >
-                {k.value}
-              </div>
-            </div>
-          ))}
-        </motion.div>
+              <span className="sl-stat-ic">
+                <Ic size={18} />
+              </span>
+              <span className="sl-stat-text">
+                <span className="sl-stat-label">{label}</span>
+                <span className="sl-stat-val">{val}</span>
+              </span>
+            </button>
+          );
+        })}
+      </section>
 
-        {/* ── Filters ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.14 }}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-            marginBottom: 24,
-          }}
-        >
-          {/* Search */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              background: T.bg2,
-              border: `1px solid ${searchFocus ? T.accent : T.border2}`,
-              borderRadius: 9,
-              padding: "8px 12px",
-              flex: "1 1 200px",
-              minWidth: 180,
-              transition: "border-color 0.2s",
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke={T.text3}
-              strokeWidth="2"
-              style={{ width: 14, height: 14, flexShrink: 0 }}
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
+      {/* Toolbar */}
+      <section className="sl-toolbar">
+        <div className="sl-toolbar-row">
+          <div className="sl-search">
+            <SearchIcon />
             <input
-              type="text"
-              placeholder="Search solutions…"
+              placeholder="Search by title or description"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              onFocus={() => setSearchFocus(true)}
-              onBlur={() => setSearchFocus(false)}
-              style={{
-                background: "transparent",
-                border: "none",
-                outline: "none",
-                color: T.text1,
-                fontSize: 13,
-                flex: 1,
-                fontFamily: "'DM Sans', sans-serif",
-              }}
             />
             {search && (
-              <span
+              <button
+                className="sl-clear"
                 onClick={() => setSearch("")}
-                style={{ cursor: "pointer", color: T.text2, fontSize: 12 }}
+                aria-label="Clear search"
               >
-                ✕
-              </span>
+                <CloseIcon size={14} />
+              </button>
             )}
           </div>
+          <label className="sl-sort">
+            <span>Sort by</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              {SORTS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <ChevronIcon />
+          </label>
+        </div>
+      </section>
 
-          {/* Status filter */}
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            style={{
-              background: T.bg2,
-              border: `1px solid ${T.border2}`,
-              borderRadius: 9,
-              padding: "9px 12px",
-              color: filterStatus !== "All" ? T.accent : T.text2,
-              fontSize: 13,
-              cursor: "pointer",
-              fontFamily: "'DM Sans', sans-serif",
-              outline: "none",
-              transition: "border-color 0.2s",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = T.accent)}
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.borderColor = T.border2)
-            }
-          >
-            <option value="All">All</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </select>
+      {!loading && (
+        <p className="sl-count">
+          Showing <strong>{filtered.length}</strong> of {total} solutions
+          {filterStatus !== "All" && <> · {filterStatus}</>}
+          {search && (
+            <>
+              {" "}
+              matching “<strong>{search}</strong>”
+            </>
+          )}
+        </p>
+      )}
 
-          {/* Count chip */}
-          <div
-            style={{
-              marginLeft: "auto",
-              fontSize: 12,
-              color: T.text2,
-              background: T.bg2,
-              border: `1px solid ${T.border}`,
-              padding: "6px 12px",
-              borderRadius: 8,
-            }}
-          >
-            <span style={{ color: T.text1, fontWeight: 600 }}>
-              {filtered.length}
-            </span>{" "}
-            of {solutions.length}
+      {/* Content */}
+      {loading ? (
+        <div className="sl-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="sl-skel">
+              <div
+                className="sl-shimmer"
+                style={{ height: 160, borderRadius: 16 }}
+              />
+              <div
+                className="sl-shimmer"
+                style={{ height: 16, width: "60%" }}
+              />
+              <div
+                className="sl-shimmer"
+                style={{ height: 12, width: "90%" }}
+              />
+              <div
+                className="sl-shimmer"
+                style={{ height: 38, marginTop: 6 }}
+              />
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="sl-empty">
+          <div className="sl-empty-icon">
+            <SparkIcon />
           </div>
-        </motion.div>
+          <h3>{total === 0 ? "No solutions yet" : "No solutions found"}</h3>
+          <p>
+            {total === 0
+              ? "Add your first solution to show it on the website."
+              : "Try a different search or status."}
+          </p>
+          {total === 0 ? (
+            <button className="sl-btn sl-btn-primary" onClick={openAdd}>
+              <PlusIcon /> Add solution
+            </button>
+          ) : (
+            <button
+              className="sl-btn sl-btn-ghost"
+              onClick={() => {
+                setSearch("");
+                setFilterStatus("All");
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <section className="sl-grid">
+          {filtered.map((sol, i) => (
+            <SolutionCard
+              key={sol._id}
+              sol={sol}
+              index={i}
+              onEdit={openEdit}
+              onDelete={setDeleteTarget}
+            />
+          ))}
+          {showAddPlaceholder && (
+            <button type="button" className="sl-card-add" onClick={openAdd}>
+              <span className="sl-card-add-ic">
+                <PlusIcon />
+              </span>
+              <strong>Add solution</strong>
+              <span>Show another solution on your website</span>
+            </button>
+          )}
+        </section>
+      )}
 
-        {/* ── Grid ── */}
-        {loading ? (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "80px 20px",
-              color: T.text3,
-              fontSize: 14,
-            }}
-          >
-            Loading solutions…
-          </div>
-        ) : (
-          <motion.div
-            layout
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-              gap: 18,
-            }}
-          >
-            <AnimatePresence mode="popLayout">
-              {filtered.length === 0 ? (
-                <motion.div
-                  key="empty"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  style={{
-                    gridColumn: "1/-1",
-                    textAlign: "center",
-                    padding: "80px 20px",
-                    background: T.bg2,
-                    border: `1.5px dashed ${T.border2}`,
-                    borderRadius: 16,
-                    color: T.text3,
-                    fontSize: 14,
-                  }}
-                >
-                  No solutions found.{" "}
-                  <span
-                    onClick={openAdd}
-                    style={{ color: T.accent, cursor: "pointer" }}
-                  >
-                    Add one
-                  </span>
-                </motion.div>
-              ) : (
-                filtered.map((sol, i) => (
-                  <SolutionCard
-                    key={sol._id}
-                    sol={sol}
-                    index={i}
-                    onEdit={openEdit}
-                    onDelete={setDeleteTarget}
-                  />
-                ))
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-      </div>
-
-      <SolutionModal
-        open={showModal}
-        onClose={() => setShowModal(false)}
-        onSave={handleSave}
-        editData={editData}
-        saving={saving}
-      />
-      <DeleteConfirm
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={confirmDelete}
-        title={deleteTarget?.title}
-      />
-      <AnimatePresence>
-        <Toast key={toast.msg} msg={toast.msg} type={toast.type} />
-      </AnimatePresence>
+      {showModal && (
+        <SolutionModal
+          key={editData?._id || "new"}
+          onClose={closeModal}
+          onSave={handleSave}
+          editData={editData}
+          saving={saving}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteConfirm
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDelete}
+          loading={deleting}
+        />
+      )}
     </div>
   );
 }
+
+/* ───────────── Styles ───────────── */
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+html, body, #root { min-height: 100%; }
+.sl-page, .sl-page *, .sl-overlay, .sl-overlay *, .sl-drawer, .sl-drawer * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
+:where(.sl-page, .sl-overlay, .sl-drawer) :where(h1, h2, h3, h4, p) { margin: 0; }
+.sl-page, .sl-overlay, .sl-drawer {
+  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
+  --line: #E3E6EE; --line-2: #EEF0F5;
+  --brand: #4F46E5; --brand-dark: #4338CA; --brand-tint: #EEF0FF;
+  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --chip: #F1F5F9; --hover: #F8FAFC;
+  --solid: #0F172A; --on-solid: #FFFFFF; --modal-foot: #FCFCFE;
+}
+.sl-page {
+  --pad-x: 36px; --pad-t: 32px;
+  min-height: 100vh; height: auto; flex: 0 0 auto; width: 100%;
+  background: var(--bg);
+  box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
+  padding: var(--pad-t) var(--pad-x) 72px; color: var(--ink); position: relative; word-spacing: 0.04em;
+}
+/* Header (sticky) */
+.sl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 22px; padding: 20px var(--pad-x) 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.sl-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
+.sl-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+.sl-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+/* Buttons */
+.sl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; font-size: 13.5px; font-weight: 600; border-radius: 12px; padding: 0 16px; height: 40px; white-space: nowrap; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, opacity .18s; }
+.sl-btn:focus-visible, .sl-close:focus-visible, .sl-chips button:focus-visible, .sl-kebab:focus-visible, .sl-stat:focus-visible, .sl-card-add:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.sl-btn:disabled { opacity: .55; cursor: not-allowed; }
+.sl-btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -4px rgba(79,70,229,.45); }
+.sl-btn-primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 10px 22px -6px rgba(79,70,229,.55); }
+.sl-btn-primary:active:not(:disabled) { transform: scale(.98); }
+.sl-add { height: 46px; padding: 0 20px; font-size: 14px; border-radius: 14px; }
+.sl-btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+.sl-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.sl-btn-delete { background: #EF4444; color: #fff; box-shadow: 0 6px 16px -4px rgba(239,68,68,.45); }
+.sl-btn-delete:hover:not(:disabled) { background: #DC2626; transform: translateY(-1px); }
+.sl-btn-danger { background: rgba(239,68,68,.1); color: #EF4444; }
+.sl-btn-danger:hover:not(:disabled) { background: #EF4444; color: #fff; }
+.sl-sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.sl-grow { flex: 1; }
+.sl-square { width: 46px; padding: 0; flex-shrink: 0; }
+.sl-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.sl-link:hover { text-decoration: underline; }
+.sl-muted { color: var(--ink-3); font-style: italic; }
+/* Stats (compact, clickable filters) */
+.sl-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); justify-content: start; gap: 12px; margin-bottom: 20px; }
+.sl-stat { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s; }
+.sl-stat:hover { border-color: var(--ink-3); }
+.sl-stat.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.sl-stat-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--c); flex-shrink: 0; }
+.sl-stat-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sl-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
+.sl-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); }
+.sl-stat.tone-neutral { --c: var(--ink-2); } .sl-stat.tone-green { --c: #16A34A; } .sl-stat.tone-amber { --c: #D97706; } .sl-stat.tone-red { --c: #DC2626; } .sl-stat.tone-sky { --c: #0284C7; }
+.sl-stat.is-zero .sl-stat-ic, .sl-stat.is-zero .sl-stat-val { color: var(--ink-3); }
+/* Toolbar */
+.sl-toolbar { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.sl-toolbar-row { display: flex; gap: 12px; align-items: stretch; }
+.sl-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 16px; height: 52px; color: var(--ink-3); transition: border-color .2s, box-shadow .2s, color .2s; }
+.sl-search:focus-within { border-color: var(--ink-2); color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.sl-search svg { flex-shrink: 0; }
+.sl-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14.5px; font-weight: 500; color: var(--ink); height: 100%; }
+.sl-search input::placeholder { color: var(--ink-3); font-weight: 500; }
+.sl-clear { border: 0; background: var(--chip); color: var(--ink-2); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.sl-clear:hover { background: var(--line); }
+.sl-sort { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 38px 0 16px; height: 52px; color: var(--ink-3); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s; }
+.sl-sort:hover, .sl-sort:focus-within { border-color: var(--ink-3); }
+.sl-sort select { appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; height: 100%; cursor: pointer; padding-right: 4px; }
+.sl-sort select option, .sl-select option { color: var(--ink); background: var(--card); }
+.sl-sort svg { position: absolute; right: 16px; pointer-events: none; color: var(--ink-2); }
+.sl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sl-chips button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; height: 38px; padding: 0 8px 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, border-color .2s, opacity .2s; }
+.sl-chips button:hover:not(.on):not(:disabled) { border-color: var(--ink-3); color: var(--ink); }
+.sl-chips button.on { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+.sl-chips button:disabled { opacity: .45; cursor: default; }
+.sl-chip-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--chip); color: var(--ink-2); font-size: 11.5px; font-weight: 700; }
+.sl-chips button.on .sl-chip-n { background: rgba(127,127,127,.28); color: var(--on-solid); }
+.sl-count { font-size: 13px; color: var(--ink-3); font-weight: 500; margin: 0 0 16px; }
+.sl-count strong { color: var(--ink-2); }
+/* Grid + cards */
+.sl-grid { display: grid; grid-template-columns: repeat(auto-fill, 320px); justify-content: start; gap: 20px; align-items: stretch; }
+.sl-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, opacity .2s, background .2s; animation: slRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.sl-card:hover { transform: translateY(-2px); border-color: var(--ink-3); box-shadow: 0 16px 32px -20px rgba(0,0,0,.35); }
+.sl-card:has(.sl-menu) { z-index: 6; }
+.sl-name { font-size: 17px; font-weight: 700; letter-spacing: -0.005em; color: var(--ink); line-height: 1.3; }
+.sl-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.sl-status.st-on { color: #15803D; } .sl-status.st-off { color: #B45309; }
+.sl-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.sl-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--ink-2); white-space: nowrap; }
+.sl-pill.dp-violet { background: #EDE9FE; color: #6D28D9; } .sl-pill.dp-blue { background: #DBEAFE; color: #1D4ED8; } .sl-pill.dp-green { background: #D1FAE5; color: #047857; } .sl-pill.dp-amber { background: #FEF3C7; color: #B45309; } .sl-pill.dp-teal { background: #CCFBF1; color: #0F766E; }
+.sl-meta { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.sl-meta-grid { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.sl-meta-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; min-width: 0; }
+.sl-meta-item svg { color: var(--ink-3); flex-shrink: 0; }
+.sl-meta-item strong { color: var(--ink); font-weight: 700; }
+.sl-meta-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-avatar { border-radius: 16px; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; color: var(--av); background: color-mix(in srgb, var(--av) 14%, var(--card)); box-shadow: 0 0 0 1px var(--line); }
+/* "⋯" menu */
+.sl-menu-wrap { position: relative; flex-shrink: 0; }
+.sl-kebab { width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; opacity: .75; transition: background .15s, color .15s, opacity .15s; }
+.sl-card:hover .sl-kebab, .sl-kebab[aria-expanded="true"], .sl-kebab:focus-visible { opacity: 1; }
+.sl-kebab:hover, .sl-kebab[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
+.sl-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 170px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.35); z-index: 40; animation: slFade .12s ease both; }
+.sl-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; background: transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+.sl-menu button:hover { background: var(--soft); color: var(--ink); }
+.sl-menu button.danger { color: #EF4444; }
+.sl-menu button.danger:hover { background: rgba(239,68,68,.1); color: #EF4444; }
+.sl-menu-sep { height: 1px; background: var(--line-2); margin: 4px 2px; }
+/* "+ Add" placeholder */
+.sl-card-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; padding: 24px; background: transparent; border: 1.5px dashed var(--line); border-radius: 20px; color: var(--ink-2); cursor: pointer; text-align: center; transition: border-color .2s, background .2s, color .2s; animation: slRise .45s cubic-bezier(.2,.7,.2,1) both; }
+.sl-card-add:hover { border-color: var(--ink-3); background: var(--card); color: var(--ink); }
+.sl-card-add strong { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.sl-card-add > span:last-child { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+.sl-card-add-ic { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; margin-bottom: 6px; }
+/* States */
+.sl-skel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.sl-shimmer { background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%); background-size: 200% 100%; animation: slShimmer 1.4s infinite; border-radius: 10px; }
+.sl-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 20px; background: var(--card); border: 1px dashed var(--line); border-radius: 22px; }
+.sl-empty-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 16px; }
+.sl-empty h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.sl-empty p { margin: 0 0 20px; font-size: 14px; color: var(--ink-2); max-width: 340px; line-height: 1.6; }
+.sl-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 10px; background: #0F172A; color: #fff; font-size: 13.5px; font-weight: 600; padding: 12px 18px; border-radius: 14px; box-shadow: 0 16px 40px -10px rgba(15,23,42,.45); max-width: calc(100vw - 32px); animation: slToast .35s cubic-bezier(.2,.7,.2,1) both; }
+.sl-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+.sl-toast.error .sl-toast-dot { background: #F87171; }
+/* Forms */
+.sl-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sl-field label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.sl-req { color: #EF4444; }
+.sl-hint { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.sl-error { font-size: 12.5px; color: #EF4444; font-weight: 500; }
+.sl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sl-input { width: 100%; height: 46px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); background: var(--hover); border: 1.5px solid var(--line); border-radius: 12px; outline: 0; transition: border-color .2s, box-shadow .2s, background .2s; }
+.sl-input:focus { background: var(--card); border-color: var(--ink-2); box-shadow: 0 0 0 4px rgba(148,163,184,.18); }
+.sl-input.has-error { border-color: #EF4444; }
+.sl-input::placeholder { color: var(--ink-3); }
+.sl-textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+.sl-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.sl-pills button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--hover); color: var(--ink-3); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.sl-pills button:hover:not(.on) { border-color: var(--ink-3); color: var(--ink-2); }
+.sl-pills button.on { border-color: currentColor; }
+.sl-pills button.on.p-on { background: #DCFCE7; color: #15803D; }
+.sl-pills button.on.p-off { background: var(--chip); color: var(--ink-2); }
+/* Modal */
+.sl-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.5); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: slFade .2s ease both; }
+.sl-modal { background: var(--card); width: 100%; max-width: 560px; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(15,23,42,.45); animation: slPop .3s cubic-bezier(.2,.7,.2,1) both; max-height: calc(100vh - 32px); display: flex; flex-direction: column; color: var(--ink); border: 1px solid var(--line); }
+.sl-modal-sm { max-width: 420px; }
+.sl-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 24px 26px 16px; }
+.sl-modal-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.sl-modal-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.sl-danger-text { color: #EF4444; }
+.sl-modal-body { padding: 4px 26px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.sl-confirm { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); font-weight: 500; }
+.sl-confirm strong { color: var(--ink); }
+.sl-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px 22px; border-top: 1px solid var(--line-2); background: var(--modal-foot); }
+.sl-modal-foot .sl-btn { height: 44px; padding: 0 22px; }
+.sl-close { border: 0; background: var(--chip); color: var(--ink-2); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+.sl-close:hover { background: var(--line); }
+/* Drawer */
+.sl-scrim { position: fixed; inset: 0; z-index: 998; background: rgba(15,23,42,.45); backdrop-filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.sl-scrim.open { opacity: 1; pointer-events: auto; }
+.sl-drawer { position: fixed; top: 0; right: 0; height: 100%; z-index: 999; width: min(540px, 100vw); background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s linear .38s; box-shadow: -24px 0 60px -20px rgba(15,23,42,.25); color: var(--ink); }
+.sl-drawer.open { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+.sl-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 26px 18px; border-bottom: 1px solid var(--line-2); flex-shrink: 0; }
+.sl-drawer-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.sl-drawer-head p { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.sl-drawer-body { flex: 1; overflow-y: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; }
+.sl-drawer-foot { display: flex; gap: 10px; padding: 16px 26px 20px; border-top: 1px solid var(--line-2); background: var(--modal-foot); flex-shrink: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.sl-drawer-foot .sl-btn { height: 46px; flex: 1; }
+.sl-drawer-foot .sl-square { flex: none; }
+/* Dark mode */
+:root[data-theme="dark"] .sl-page, :root[data-theme="dark"] .sl-overlay, :root[data-theme="dark"] .sl-drawer {
+  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373; --line: #2C2C2C; --line-2: #242424;
+  --brand: #818CF8; --brand-dark: #6366F1; --brand-tint: rgba(129,140,248,.16);
+  --bg: #050505; --card: #151515; --soft: #202020; --chip: #202020; --hover: #1B1B1B;
+  --solid: #F2F2F2; --on-solid: #0A0A0A; --modal-foot: #111111;
+}
+:root[data-theme="dark"] .sl-btn-primary { background: #6366F1; }
+:root[data-theme="dark"] .sl-btn-primary:hover:not(:disabled) { background: #5558E6; }
+:root[data-theme="dark"] .sl-btn-danger { background: rgba(239,68,68,.12); }
+:root[data-theme="dark"] .sl-btn-danger:hover:not(:disabled) { background: #EF4444; }
+:root[data-theme="dark"] .sl-toast { background: #262626; }
+:root[data-theme="dark"] .sl-overlay, :root[data-theme="dark"] .sl-scrim { background: rgba(0,0,0,.65); }
+:root[data-theme="dark"] .sl-card:hover { box-shadow: 0 16px 32px -20px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .sl-menu { box-shadow: 0 18px 40px -12px rgba(0,0,0,.8); }
+:root[data-theme="dark"] .sl-stat.tone-green { --c: #4ADE80; } :root[data-theme="dark"] .sl-stat.tone-amber { --c: #FBBF24; } :root[data-theme="dark"] .sl-stat.tone-red { --c: #F87171; } :root[data-theme="dark"] .sl-stat.tone-sky { --c: #7DD3FC; }
+:root[data-theme="dark"] .sl-status.st-on { color: #4ADE80; } :root[data-theme="dark"] .sl-status.st-off { color: #FBBF24; }
+:root[data-theme="dark"] .sl-pill.dp-violet { background: rgba(139,92,246,.18); color: #C4B5FD; }
+:root[data-theme="dark"] .sl-pill.dp-blue { background: rgba(59,130,246,.18); color: #93C5FD; }
+:root[data-theme="dark"] .sl-pill.dp-green { background: rgba(16,185,129,.16); color: #6EE7B7; }
+:root[data-theme="dark"] .sl-pill.dp-amber { background: rgba(245,158,11,.14); color: #FBBF24; }
+:root[data-theme="dark"] .sl-pill.dp-teal { background: rgba(20,184,166,.16); color: #5EEAD4; }
+:root[data-theme="dark"] .sl-pills button.on.p-on { background: rgba(34,197,94,.14); color: #4ADE80; }
+:root[data-theme="dark"] .sl-sort select option, :root[data-theme="dark"] .sl-select option { background: #151515; color: #F2F2F2; }
+/* Animations */
+@keyframes slRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes slFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slPop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes slSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slToast { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes slShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes slSpin { to { transform: rotate(360deg); } }
+/* Responsive */
+@media (max-width: 1024px) { .sl-page { --pad-x: 24px; --pad-t: 28px; } }
+@media (max-width: 640px) {
+  .sl-page { --pad-x: 14px; --pad-t: 16px; }
+  .sl-header { padding-top: 14px; padding-bottom: 12px; margin-bottom: 16px; }
+  .sl-title { font-size: 21px; } .sl-subtitle { display: none; }
+  .sl-add { height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+  .sl-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+  .sl-stat { padding: 10px 12px; gap: 8px; border-radius: 14px; } .sl-stat-ic { display: none; } .sl-stat-label { font-size: 11.5px; } .sl-stat-val { font-size: 20px; }
+  .sl-toolbar-row { flex-wrap: wrap; }
+  .sl-search { height: 48px; border-radius: 14px; flex-basis: 100%; }
+  .sl-sort { width: 100%; height: 46px; border-radius: 14px; } .sl-sort select { flex: 1; }
+  .sl-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad-x) * -1); padding: 2px var(--pad-x) 6px; scrollbar-width: none; }
+  .sl-chips::-webkit-scrollbar { display: none; }
+  .sl-grid { grid-template-columns: 1fr; gap: 14px; }
+  .sl-card { padding: 18px; border-radius: 18px; }
+  .sl-overlay { align-items: flex-end; padding: 0; }
+  .sl-modal { max-width: 100%; border-radius: 24px 24px 0 0; animation-name: slSheet; }
+  .sl-two { grid-template-columns: 1fr; }
+  .sl-modal-head, .sl-modal-body, .sl-modal-foot { padding-left: 20px; padding-right: 20px; }
+  .sl-modal-foot .sl-btn { flex: 1; }
+  .sl-drawer { width: 100vw; }
+  .sl-drawer-head, .sl-drawer-body, .sl-drawer-foot { padding-left: 18px; padding-right: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .sl-page *, .sl-overlay *, .sl-drawer *, .sl-scrim { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+
+/* Solutions-specific */
+.sl-emoji { font-family: 'Plus Jakarta Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif !important; }
+.sl-card { padding: 10px; gap: 14px; }
+.sl-card.is-off .sl-body { opacity: .65; }
+.sl-card.is-off .sl-media img { filter: grayscale(.6); opacity: .85; }
+.sl-media { position: relative; height: 160px; border-radius: 14px; overflow: hidden; background: var(--soft); display: grid; place-items: center; }
+.sl-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s ease, filter .3s, opacity .3s; }
+.sl-card:hover .sl-media img { transform: scale(1.05); }
+.sl-media.has-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.3), transparent 50%); pointer-events: none; }
+.sl-art, .sl-icon-tile { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif !important; }
+.sl-art { font-size: 54px; line-height: 1; }
+.sl-badges { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; justify-content: space-between; z-index: 1; pointer-events: none; }
+.sl-icon-tile { width: 38px; height: 38px; border-radius: 12px; background: var(--card); display: grid; place-items: center; font-size: 20px; box-shadow: 0 2px 8px -2px rgba(0,0,0,.25); }
+.sl-badges .sl-status { padding: 5px 11px; border-radius: 999px; background: var(--card); box-shadow: 0 2px 8px -2px rgba(0,0,0,.2); }
+.sl-body { flex: 1; padding: 0 10px; display: flex; flex-direction: column; gap: 6px; transition: opacity .2s; }
+.sl-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sl-title-row .sl-menu-wrap { margin: -4px -6px 0 0; }
+.sl-desc { font-size: 14px; line-height: 1.6; color: var(--ink-2); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sl-card .sl-meta { margin: 0 10px 4px; }
+
+/* Image upload */
+.sl-drop { width: 100%; border: 1.5px dashed var(--line); background: var(--hover); border-radius: 16px; padding: 22px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: var(--ink-2); transition: border-color .2s; }
+.sl-drop:hover { border-color: var(--ink-3); }
+.sl-drop-icon { width: 48px; height: 48px; border-radius: 14px; background: var(--soft); color: var(--ink-2); display: grid; place-items: center; margin-bottom: 6px; }
+.sl-drop strong { font-size: 14px; color: var(--ink); font-weight: 700; }
+.sl-drop small { font-size: 12.5px; font-weight: 500; }
+.sl-photo { position: relative; height: 170px; border-radius: 16px; overflow: hidden; }
+.sl-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sl-photo-actions { position: absolute; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; gap: 10px; opacity: 0; transition: opacity .2s; }
+.sl-photo:hover .sl-photo-actions, .sl-photo:focus-within .sl-photo-actions { opacity: 1; }
+@media (hover: none) { .sl-photo-actions { opacity: 1; background: rgba(0,0,0,.35); } }
+.sl-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; height: 36px; padding: 0 14px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sl-chip-main { background: #6366F1; } .sl-chip-red { background: #EF4444; }
+.sl-picks { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sl-picks span { font-size: 12.5px; color: var(--ink-3); font-weight: 500; margin-right: 4px; }
+.sl-picks button { width: 52px; height: 38px; padding: 0; border-radius: 10px; overflow: hidden; border: 2px solid transparent; background: none; cursor: pointer; transition: border-color .15s, transform .15s; }
+.sl-picks button:hover { transform: translateY(-1px); }
+.sl-picks button.on { border-color: var(--ink); }
+.sl-picks img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sl-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border-radius: 16px; background: var(--hover); border: 1px solid var(--line-2); }
+.sl-switch-row strong { display: block; font-size: 14px; font-weight: 700; }
+.sl-switch-row small { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
+.sl-switch { position: relative; width: 46px; height: 26px; border-radius: 999px; border: 0; background: #CBD5E1; cursor: pointer; flex-shrink: 0; transition: background .25s; }
+.sl-switch.on { background: #16A34A; }
+.sl-switch span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.sl-switch.on span { transform: translateX(20px); }
+.sl-switch:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+:root[data-theme="dark"] .sl-switch { background: #3A3A3A; }
+:root[data-theme="dark"] .sl-switch.on { background: #22C55E; }
+`;
