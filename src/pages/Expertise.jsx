@@ -1200,7 +1200,7 @@ html, body, #root { min-height: 100%; }
   .ex-preview { padding: 0; width: 46px; }
 }
 @media (max-width: 640px) {
-  .ex-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px)); }
+  .ex-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
   /* Header: bold title, compact controls */
   .ex-header { flex-direction: column; align-items: stretch; gap: 12px; padding-top: 14px; padding-bottom: 12px; margin-bottom: 14px; }
@@ -1210,12 +1210,9 @@ html, body, #root { min-height: 100%; }
   .ex-view { height: 40px; padding: 3px; border-radius: 12px; }
   .ex-view button { width: 34px; border-radius: 9px; }
   .ex-preview { width: 40px; height: 40px; border-radius: 12px; }
-  /* "Add expertise": floating pill above the bottom nav */
-  .ex-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg); }
-  .ex-add { position: fixed; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); height: 48px; padding: 0 20px 0 6px; gap: 10px; font-size: 14px; border-radius: 999px; box-shadow: 0 10px 24px -6px rgba(79,70,229,.5); }
-  .ex-btn-primary.ex-add:hover:not(:disabled), .ex-btn-primary.ex-add:active:not(:disabled) { transform: none; }
-  .ex-add-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.18); }
-  .ex-page:has(.ex-menu) .ex-add { visibility: hidden; }
+  /* "Add expertise": pill at the right of the header row, never over the cards */
+  .ex-add { margin-left: auto; height: 42px; padding: 0 16px 0 5px; gap: 8px; font-size: 13px; border-radius: 999px; box-shadow: 0 6px 14px -6px rgba(79,70,229,.5); }
+  .ex-add-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.18); }
 
   /* Stats and toolbar */
   .ex-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -1275,6 +1272,11 @@ html, body, #root { min-height: 100%; }
 }
 @media (max-width: 380px) {
   .ex-stat-val { font-size: 18px; }
+  .ex-header-right { gap: 6px; }
+  .ex-view button { width: 30px; }
+  .ex-preview { width: 38px; }
+  .ex-add { padding: 0 12px 0 4px; gap: 6px; font-size: 12.5px; }
+  .ex-add-ic { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ex-page *, .ex-overlay * { animation-duration: .01ms !important; transition-duration: .01ms !important; }

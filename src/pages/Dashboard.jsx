@@ -1,7 +1,3 @@
-/**
- * Dashboard.jsx — Accelia Clinical Solutions
- * Overview of everything on the public website.
- */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hook/useAuth";
@@ -40,7 +36,7 @@ function extractArray(data) {
 export { ThemeContext, ThemeProvider, useTheme } from "../context/ThemeContext";
 
 /* ══════════ ICONS ══════════ */
-const Svg = ({ size = 18, sw = 1.8, className, children }) => (
+const Svg = ({ size = 20, sw = 1.8, className, children }) => (
   <svg
     width={size}
     height={size}
@@ -106,11 +102,6 @@ const Ic = {
       <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
     </Svg>
   ),
-  arrow: (p) => (
-    <Svg {...p} sw={2.2}>
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </Svg>
-  ),
   refresh: (p) => (
     <Svg {...p}>
       <path d="M21 12a9 9 0 11-3-6.7L21 8" />
@@ -128,15 +119,9 @@ const Ic = {
       <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />
     </Svg>
   ),
-  plus: (p) => (
+  chevron: (p) => (
     <Svg {...p} sw={2.2}>
-      <path d="M12 5v14M5 12h14" />
-    </Svg>
-  ),
-  inbox: (p) => (
-    <Svg {...p}>
-      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
-      <path d="M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z" />
+      <path d="M6 9l6 6 6-6" />
     </Svg>
   ),
   alert: (p) => (
@@ -148,18 +133,6 @@ const Ic = {
 };
 
 /* ══════════ HELPERS ══════════ */
-const PALETTE = [
-  "#4F46E5",
-  "#0D9488",
-  "#D97706",
-  "#E11D48",
-  "#7C3AED",
-  "#0284C7",
-  "#16A34A",
-  "#DB2777",
-];
-const pc = (i) => PALETTE[i % PALETTE.length];
-
 function str(val) {
   if (val == null) return "";
   if (typeof val === "string") return val;
@@ -167,25 +140,9 @@ function str(val) {
   if (typeof val === "object") return val.name || val.title || val.label || "";
   return String(val);
 }
-const fmtDate = (val) => {
-  if (!val) return "";
-  const d = new Date(val);
-  return isNaN(d)
-    ? ""
-    : d.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-};
-const initials = (name = "?") =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase() || "?";
+
+const isNewContact = (c) =>
+  c?.isRead === false || String(c?.status || "").toLowerCase() === "new";
 
 function useCountUp(target, go) {
   const [n, setN] = useState(0);
@@ -193,7 +150,7 @@ function useCountUp(target, go) {
     if (!go || target == null) return;
     let raf;
     const t0 = performance.now();
-    const dur = 1100;
+    const dur = 900;
     const tick = (now) => {
       const p = Math.min((now - t0) / dur, 1);
       setN(Math.round((1 - Math.pow(1 - p, 3)) * target));
@@ -206,369 +163,334 @@ function useCountUp(target, go) {
 }
 
 /* ══════════ CONFIG ══════════ */
-const GROUPS = [
-  {
-    id: "content",
-    title: "Content",
-    sub: "Events and news published on your website",
-  },
-  {
-    id: "people",
-    title: "Careers & team",
-    sub: "Open roles and the people behind Accelia",
-  },
-  {
-    id: "network",
-    title: "Business network",
-    sub: "Services, expertise, offices and enquiries",
-  },
-];
-
+// One entry per data source. Order = order of the stat tiles (2×4 grid).
 const PANELS = [
   {
     key: "events",
-    group: "content",
+    tone: "#4F46B8",
+    zeroHint: "Add first event",
     title: "Events",
-    sub: "Upcoming and past events",
     Icon: Ic.calendar,
     route: "/events",
-    tone: "#4F46E5",
     path: "events?admin=true",
-    empty: "No events yet.",
+    emptyText: "No events published",
   },
   {
     key: "news",
-    group: "content",
+    tone: "#2563A8",
+    zeroHint: "Add first post",
     title: "News",
-    sub: "Latest articles and updates",
     Icon: Ic.news,
     route: "/news",
-    tone: "#0284C7",
     path: "news?limit=100&page=1&admin=true",
-    empty: "No news yet.",
+    emptyText: "No news published",
   },
   {
     key: "jobs",
-    group: "people",
+    tone: "#2F7A45",
+    zeroHint: "Add first job",
     title: "Jobs",
-    sub: "Current job openings",
     Icon: Ic.briefcase,
     route: "/jobs",
-    tone: "#16A34A",
     path: "jobs",
-    empty: "No job posts yet.",
+    emptyText: "No open jobs",
   },
   {
     key: "team",
-    group: "people",
+    tone: "#C2410C",
+    zeroHint: "Add first member",
     title: "Team",
-    sub: "People shown on the website",
     Icon: Ic.users,
     route: "/team",
-    tone: "#2563EB",
     path: "team",
-    empty: "No team members yet.",
+    emptyText: "No team members",
   },
   {
     key: "solutions",
-    group: "network",
+    tone: "#7A3FA0",
+    zeroHint: "Add first solution",
     title: "Solutions",
-    sub: "Services we offer",
     Icon: Ic.bulb,
     route: "/solutions",
-    tone: "#7C3AED",
     path: "solutions",
-    empty: "No solutions yet.",
+    emptyText: "No solutions listed",
   },
   {
     key: "expertise",
-    group: "network",
+    tone: "#0E7C86",
+    zeroHint: "Add first area",
     title: "Expertise",
-    sub: "Therapeutic areas",
     Icon: Ic.award,
     route: "/expertise",
-    tone: "#0D9488",
     path: "expertise",
-    empty: "No expertise areas yet.",
+    emptyText: "No expertise listed",
   },
   {
     key: "locations",
-    group: "network",
+    tone: "#A16207",
+    zeroHint: "Add first location",
     title: "Locations",
-    sub: "Office and site locations",
     Icon: Ic.pin,
     route: "/locations",
-    tone: "#D97706",
     path: "locations",
-    empty: "No locations yet.",
+    emptyText: "No locations added",
   },
   {
     key: "contacts",
-    group: "network",
+    tone: "#B4234F",
+    zeroHint: "No enquiries yet",
     title: "Contacts",
-    sub: "Recent enquiries",
     Icon: Ic.mail,
     route: "/contacts",
-    tone: "#E11D48",
     path: "contacts",
-    empty: "No contacts yet.",
   },
 ];
+const PANEL = Object.fromEntries(PANELS.map((p) => [p.key, p]));
 
-/* ══════════ ROW BUILDERS ══════════ */
-const activeBadge = (v, on = "Active", off = "Hidden") =>
-  v === true
-    ? { label: on, tone: "green" }
-    : v === false
-      ? { label: off, tone: "slate" }
-      : null;
-
-const Lead = ({ Icon, color }) => (
-  <span className="dx-lead" style={{ "--c": color }}>
-    <Icon size={18} />
-  </span>
-);
-const Avatar = ({ name, color }) => (
-  <span className="dx-av" style={{ "--c": color }}>
-    {initials(name)}
-  </span>
-);
-
-const ROW = {
-  events: (e, i) => ({
-    lead: <Lead Icon={Ic.calendar} color={pc(i)} />,
-    title: str(e.title || e.name) || "Event",
-    meta: [
-      str(e.location || e.venue || e.city),
-      fmtDate(e.date || e.eventDate || e.startDate || e.createdAt),
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    badge:
-      activeBadge(e.isActive, "Upcoming", "Past") ||
-      (e.status ? { label: str(e.status), tone: "indigo" } : null),
-  }),
-  news: (n, i) => {
-    const live = n.published ?? n.isPublished ?? n.isActive;
-    return {
-      lead: <Lead Icon={Ic.news} color={pc(i + 1)} />,
-      title: str(n.title || n.headline) || "News",
-      meta: [
-        str(n.category || n.type),
-        fmtDate(n.publishedAt || n.date || n.createdAt),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      badge:
-        activeBadge(live, "Published", "Draft") ||
-        (n.status ? { label: str(n.status), tone: "indigo" } : null),
-    };
+// Cards that list items. Rows: icon, one-line title, optional status pill.
+const LISTS = {
+  jobs: {
+    title: "Open jobs",
+    Icon: Ic.briefcase,
+    text: (j) => str(j.title || j.position) || "Job",
   },
-  jobs: (j, i) => ({
-    lead: <Lead Icon={Ic.briefcase} color={pc(i + 2)} />,
-    title: str(j.title || j.position) || "Job",
-    meta: [
-      str(j.department || j.dept),
-      str(j.type || j.employmentType),
-      str(j.location),
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    badge:
-      activeBadge(j.isActive, "Open", "Closed") ||
-      (j.status ? { label: str(j.status), tone: "indigo" } : null),
-  }),
-  team: (m, i) => {
-    const name = str(m.name || m.fullName) || "Member";
-    return {
-      lead: <Avatar name={name} color={pc(i)} />,
-      title: name,
-      meta: str(m.department || m.dept || m.designation || m.role),
-      badge: activeBadge(m.isActive),
-    };
+  solutions: {
+    title: "Solutions",
+    Icon: Ic.bulb,
+    text: (s) => str(s.title || s.name) || "Solution",
   },
-  solutions: (s, i) => ({
-    lead: <Lead Icon={Ic.bulb} color={pc(i + 4)} />,
-    title: str(s.title || s.name) || "Solution",
-    meta: str(s.category || s.type),
-    badge: activeBadge(s.isActive),
-  }),
-  expertise: (e, i) => ({
-    lead: e.icon ? (
-      <span className="dx-lead dx-emoji" style={{ "--c": pc(i + 1) }}>
-        {str(e.icon)}
-      </span>
-    ) : (
-      <Lead Icon={Ic.award} color={pc(i + 1)} />
-    ),
-    title: str(e.title || e.name) || "Expertise",
-    meta: str(e.desc),
-    clamp: true,
-    badge: activeBadge(e.isActive),
-  }),
-  locations: (l, i) => ({
-    lead: <Lead Icon={Ic.pin} color={pc(i + 3)} />,
-    title: str(l.name || l.title || l.city || l.locationName) || "Location",
-    meta: [l.city, l.state, l.country].map(str).filter(Boolean).join(", "),
-    badge: activeBadge(l.isActive),
-  }),
-  contacts: (c, i) => {
-    const name =
-      str(c.name || c.fullName) ||
-      `${str(c.firstName)} ${str(c.lastName)}`.trim() ||
-      "Contact";
-    return {
-      lead: <Avatar name={name} color={pc(i + 5)} />,
-      title: name,
-      meta: str(c.email || c.phone || c.organization),
-      badge: c.status
-        ? { label: str(c.status), tone: "indigo" }
-        : c.isRead === false
-          ? { label: "New", tone: "indigo" }
-          : null,
-    };
+  expertise: {
+    title: "Expertise",
+    Icon: Ic.award,
+    text: (e) => str(e.title || e.name) || "Expertise",
+    emoji: (e) => (e.icon ? str(e.icon) : ""),
+  },
+  locations: {
+    title: "Locations",
+    Icon: Ic.pin,
+    text: (l) =>
+      str(l.name || l.title || l.city || l.locationName) || "Location",
   },
 };
+const GROUP_KEYS = ["solutions", "expertise", "locations"];
 
 /* ══════════ SMALL COMPONENTS ══════════ */
-const Badge = ({ label, tone = "slate" }) => (
-  <span className={`dx-badge b-${tone}`}>{label}</span>
-);
-
-function Row({ lead, title, meta, clamp, badge, onClick }) {
+/* Decorative hero illustration (inline SVG, no image file needed) */
+function HeroArt() {
   return (
-    <button type="button" className="dx-row" onClick={onClick}>
-      {lead}
-      <span className="dx-row-main">
-        <span className="dx-row-title">{title}</span>
-        {meta && (
-          <span className={`dx-row-meta ${clamp ? "clamp" : ""}`}>{meta}</span>
-        )}
-      </span>
-      {badge && <Badge {...badge} />}
-    </button>
+    <svg
+      className="dx-hero-art"
+      viewBox="0 0 220 160"
+      width="220"
+      height="160"
+      aria-hidden="true"
+    >
+      <path
+        d="M150 160C118 120 124 60 176 16C192 70 186 122 150 160Z"
+        fill="#6C8CFF"
+        opacity=".7"
+      />
+      <path
+        d="M178 160C160 122 170 82 206 52C217 92 207 132 178 160Z"
+        fill="#9DB4FF"
+        opacity=".55"
+      />
+      <path
+        d="M112 52C112 34 124 26 132 26C146 26 152 38 150 56C150 68 146 72 142 72H118C114 66 112 60 112 52Z"
+        fill="#1F2A44"
+      />
+      <rect x="123" y="68" width="16" height="16" rx="6" fill="#F2B994" />
+      <ellipse cx="131" cy="54" rx="13" ry="15" fill="#F6C9A8" />
+      <path
+        d="M117 52C118 36 140 30 147 46C138 42 128 44 117 52Z"
+        fill="#1F2A44"
+      />
+      <path
+        d="M96 160V106C96 92 106 82 120 82H142C156 82 166 92 166 106V160Z"
+        fill="#fff"
+      />
+      <rect x="84" y="110" width="50" height="32" rx="3" fill="#CBD2E0" />
+      <rect x="88" y="114" width="42" height="24" rx="2" fill="#E5E9F2" />
+      <path
+        d="M134 120C146 118 154 124 156 134"
+        stroke="#F6C9A8"
+        strokeWidth="7"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
   );
 }
 
-// Compact stat: icon + label + number (muted when zero)
-function StatCard({ spec, value, idx, go, onClick }) {
+function StatTile({ spec, value, error, go, onClick }) {
   const n = useCountUp(value ?? 0, go);
   const Icon = spec.Icon;
+  const zero = value === 0;
+  // Only tiles with real data are filled; zero / loading / error stay quiet
+  const idle = !(value > 0);
   return (
     <button
       type="button"
-      className={`dx-stat ${value === 0 ? "is-zero" : ""}`}
-      style={{ "--c": spec.tone, animationDelay: `${idx * 40}ms` }}
+      className={`dx-tile ${idle ? "is-idle" : ""}`}
+      style={{ "--c": spec.tone }}
       onClick={onClick}
     >
-      <span className="dx-tile">
-        <Icon size={19} />
+      <span className="dx-tile-chip">
+        <Icon size={20} />
       </span>
-      <span className="dx-stat-text">
-        <span className="dx-stat-label">{spec.title}</span>
-        <span className="dx-stat-val">
-          {value == null ? (
-            <span className="dx-shimmer dx-num-skel" />
+      <span className="dx-tile-text">
+        <span className="dx-tile-label">{spec.title}</span>
+        <span className="dx-tile-val">
+          {zero ? (
+            <span className="dx-tile-hint">{spec.zeroHint}</span>
+          ) : value == null ? (
+            error ? (
+              "–"
+            ) : (
+              <span className="dx-shimmer dx-num-skel" />
+            )
           ) : (
             n.toLocaleString()
           )}
         </span>
       </span>
-      <span className="dx-stat-arrow">
-        <Ic.arrow size={15} />
-      </span>
     </button>
   );
 }
 
-function Panel({ spec, items, error, navigate, delay }) {
-  const Icon = spec.Icon;
-  const loading = items === null;
-  const limit = 5;
-  const shown = (items || []).slice(0, limit);
-  const go = () => navigate(spec.route);
+function ListRow({ lead, title, pill, onClick }) {
+  return (
+    <button type="button" className="dx-row" onClick={onClick}>
+      <span className="dx-lead">{lead}</span>
+      <span className="dx-row-title">{title}</span>
+      {pill && <span className={`dx-pill p-${pill.tone}`}>{pill.label}</span>}
+    </button>
+  );
+}
+
+function SkeletonRows() {
+  return Array.from({ length: 3 }).map((_, i) => (
+    <div key={i} className="dx-skel-row">
+      <span className="dx-shimmer" style={{ width: 20, height: 20 }} />
+      <span
+        className="dx-shimmer"
+        style={{ height: 12, flex: 1, maxWidth: "60%" }}
+      />
+    </div>
+  ));
+}
+
+function ListCard({ listKey, items, loading, navigate, collapsible = false }) {
+  const cfg = LISTS[listKey];
+  const [open, setOpen] = useState(!collapsible);
+  const shown = (items || []).slice(0, 3);
+  const goTo = () => navigate(PANEL[listKey].route);
+
+  const heading = (
+    <>
+      <span className="dx-card-title">{cfg.title}</span>
+      {loading ? (
+        <span className="dx-shimmer dx-count-skel" />
+      ) : (
+        <span className="dx-count">{items.length}</span>
+      )}
+    </>
+  );
 
   return (
-    <section
-      className="dx-panel"
-      style={{ "--c": spec.tone, animationDelay: `${delay}ms` }}
-    >
-      <header className="dx-panel-head">
-        <span className="dx-tile">
-          <Icon size={19} />
-        </span>
-        <div className="dx-panel-title">
-          <h3>{spec.title}</h3>
-          <p>{spec.sub}</p>
-        </div>
-        {!loading && !error && <span className="dx-count">{items.length}</span>}
+    <section className="dx-card">
+      <header className="dx-card-head">
+        {collapsible ? (
+          <button
+            type="button"
+            className="dx-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {heading}
+            <Ic.chevron
+              size={16}
+              className={`dx-chev ${open ? "is-open" : ""}`}
+            />
+          </button>
+        ) : (
+          <div className="dx-toggle is-static">{heading}</div>
+        )}
         <button
           type="button"
-          className="dx-viewall"
-          onClick={go}
-          aria-label={`View all ${spec.title}`}
+          className="dx-link"
+          onClick={goTo}
+          aria-label={`View all ${cfg.title.toLowerCase()}`}
         >
-          <span>View all</span>
-          <Ic.arrow size={14} />
+          View all
         </button>
       </header>
 
-      <div className="dx-panel-body">
-        {loading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="dx-skel-row">
-              <span
-                className="dx-shimmer"
-                style={{ width: 38, height: 38, borderRadius: 12 }}
-              />
-              <span
-                style={{
-                  flex: 1,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
-                <span
-                  className="dx-shimmer"
-                  style={{ height: 12, width: "62%" }}
+      {open && (
+        <div className="dx-card-body">
+          {loading ? (
+            <SkeletonRows />
+          ) : (
+            shown.map((it, i) => {
+              const emoji = cfg.emoji?.(it);
+              const Icon = cfg.Icon;
+              return (
+                <ListRow
+                  key={it._id || i}
+                  lead={
+                    emoji ? (
+                      <span className="dx-emoji">{emoji}</span>
+                    ) : (
+                      <Icon size={20} />
+                    )
+                  }
+                  title={cfg.text(it)}
+                  // Show a pill only for the exception (hidden), never for the default
+                  pill={
+                    it.isActive === false
+                      ? { label: "Hidden", tone: "slate" }
+                      : null
+                  }
+                  onClick={goTo}
                 />
-                <span
-                  className="dx-shimmer"
-                  style={{ height: 10, width: "40%" }}
-                />
-              </span>
-            </div>
-          ))
-        ) : error ? (
-          <div className="dx-empty">
-            <span className="dx-empty-icon warn">
-              <Ic.alert size={20} />
-            </span>
-            <strong>Couldn't load {spec.title.toLowerCase()}</strong>
-            <small>Check your connection and try Refresh.</small>
-          </div>
-        ) : shown.length === 0 ? (
-          <div className="dx-empty">
-            <span className="dx-empty-icon">
-              <Ic.inbox size={20} />
-            </span>
-            <strong>{spec.empty}</strong>
-            <small>Add some from the {spec.title.toLowerCase()} page.</small>
-          </div>
-        ) : (
-          shown.map((it, i) => (
-            <Row key={it._id || i} {...ROW[spec.key](it, i)} onClick={go} />
-          ))
-        )}
-      </div>
-
-      {!loading && !error && items.length > limit && (
-        <button type="button" className="dx-more" onClick={go}>
-          View {items.length - limit} more
-          <Ic.arrow size={14} />
-        </button>
+              );
+            })
+          )}
+        </div>
       )}
+    </section>
+  );
+}
+
+function AttentionCard({ rows, navigate }) {
+  return (
+    <section className="dx-card">
+      <header className="dx-card-head">
+        <div className="dx-toggle is-static">
+          <h2 className="dx-card-title">Needs attention</h2>
+          <span className="dx-count">{rows.length}</span>
+        </div>
+      </header>
+      <div className="dx-card-body">
+        {rows.map((r) => {
+          const Icon = r.Icon;
+          return (
+            <div key={r.id} className="dx-att">
+              <span className="dx-lead is-warn">
+                <Icon size={20} />
+              </span>
+              <span className="dx-att-text">{r.text}</span>
+              <button
+                type="button"
+                className="dx-link"
+                onClick={() => navigate(r.route)}
+              >
+                {r.action}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -586,33 +508,52 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [updated, setUpdated] = useState(null);
   const [go, setGo] = useState(false);
+  const [toast, setToast] = useState("");
   const alive = useRef(true);
+  const busy = useRef(false);
+  const toastTimer = useRef(null);
 
-  const loadAll = useCallback(async () => {
-    setRefreshing(true);
-    await Promise.all(
-      PANELS.map(async (p) => {
-        try {
-          const res = await fetch(`${API_URL}/${p.path}`, {
-            headers: getAuthHeaders(),
-          });
-          if (!res.ok) throw new Error(String(res.status));
-          const arr = extractArray(await res.json());
-          if (!alive.current) return;
-          setData((d) => ({ ...d, [p.key]: arr }));
-          setErrors((e) => ({ ...e, [p.key]: false }));
-        } catch {
-          if (!alive.current) return;
-          setData((d) => ({ ...d, [p.key]: d[p.key] ?? [] }));
-          setErrors((e) => ({ ...e, [p.key]: true }));
-        }
-      }),
-    );
-    if (alive.current) {
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  const loadAll = useCallback(
+    async (manual = false) => {
+      if (busy.current) return;
+      busy.current = true;
+      setRefreshing(true);
+      let failed = 0;
+      await Promise.all(
+        PANELS.map(async (p) => {
+          try {
+            const res = await fetch(`${API_URL}/${p.path}`, {
+              headers: getAuthHeaders(),
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            const arr = extractArray(await res.json());
+            if (!alive.current) return;
+            setData((d) => ({ ...d, [p.key]: arr }));
+            setErrors((e) => ({ ...e, [p.key]: false }));
+          } catch {
+            failed += 1;
+            if (!alive.current) return;
+            setErrors((e) => ({ ...e, [p.key]: true }));
+          }
+        }),
+      );
+      busy.current = false;
+      if (!alive.current) return;
       setRefreshing(false);
       setUpdated(new Date());
-    }
-  }, []);
+      if (manual)
+        showToast(
+          failed ? "Some sections failed to load" : "Dashboard refreshed",
+        );
+    },
+    [showToast],
+  );
 
   useEffect(() => {
     alive.current = true;
@@ -621,6 +562,27 @@ export default function Dashboard() {
     return () => {
       alive.current = false;
       clearTimeout(t);
+      clearTimeout(toastTimer.current);
+    };
+  }, [loadAll]);
+
+  // Pull-to-refresh (touch devices): swipe down from the top of the page
+  useEffect(() => {
+    let startY = null;
+    const onStart = (e) => {
+      startY = window.scrollY <= 0 ? e.touches[0].clientY : null;
+    };
+    const onEnd = (e) => {
+      if (startY == null) return;
+      const dy = e.changedTouches[0].clientY - startY;
+      startY = null;
+      if (dy > 80) loadAll(true);
+    };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchend", onEnd);
     };
   }, [loadAll]);
 
@@ -628,335 +590,358 @@ export default function Dashboard() {
   const greeting =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = admin?.name?.split(" ")[0] || "there";
-  const todayStr = new Date().toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const allLoaded = PANELS.every((p) => data[p.key] !== null);
-  const total = PANELS.reduce((sum, p) => sum + (data[p.key]?.length || 0), 0);
   const timeStr = updated?.toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
   });
 
+  /* ── derived state ── */
+  const loadingOf = (k) => data[k] === null && !errors[k];
+  const openJobs = (data.jobs || []).filter((j) => j.isActive !== false);
+  const newEnquiries = (data.contacts || []).filter(isNewContact).length;
+  const failed = PANELS.filter((p) => errors[p.key]);
+
+  // Needs attention: new enquiries first, then empty sections
+  const attention = [];
+  if (newEnquiries > 0) {
+    attention.push({
+      id: "enquiries",
+      Icon: Ic.mail,
+      text: `${newEnquiries} new ${newEnquiries === 1 ? "enquiry" : "enquiries"}`,
+      action: "View",
+      route: "/contacts",
+    });
+  }
+  PANELS.forEach((p) => {
+    if (!p.emptyText || data[p.key] === null) return;
+    const empty =
+      p.key === "jobs" ? openJobs.length === 0 : data[p.key].length === 0;
+    if (empty) {
+      attention.push({
+        id: p.key,
+        Icon: Ic.alert,
+        text: p.emptyText,
+        action: "Add",
+        route: p.route,
+      });
+    }
+  });
+
+  const allLoaded = PANELS.every((p) => data[p.key] !== null || errors[p.key]);
+  const reviewRoute = attention[0]?.route;
+  const heroText = !allLoaded
+    ? "Checking your website…"
+    : newEnquiries > 0
+      ? `You have ${newEnquiries} new ${newEnquiries === 1 ? "enquiry" : "enquiries"}. Let’s start.`
+      : attention.length > 0
+        ? `${attention.length} ${attention.length === 1 ? "section needs" : "sections need"} attention. Let’s start.`
+        : "Everything is up to date.";
+
+  const showJobs = loadingOf("jobs") || openJobs.length > 0;
+  // Empty or failed groups are not drawn: "needs attention" / the banner covers them
+  const visibleGroups = GROUP_KEYS.filter(
+    (k) => loadingOf(k) || (data[k] && data[k].length > 0),
+  );
+
   return (
     <div className="dx-page" data-theme={dark ? "dark" : "light"}>
-      <style>{CSS(dark)}</style>
+      <style>{CSS}</style>
 
-      {/* Header (sticky) */}
+      {/* 1. Header */}
       <header className="dx-header">
         <div className="dx-header-in">
-          <div>
-            <p className="dx-eyebrow">{todayStr}</p>
+          <div className="dx-greet">
             <h1 className="dx-title">Dashboard</h1>
-            <p className="dx-subtitle">Your Accelia website at a glance.</p>
+            <p className="dx-meta">
+              {updated ? `Updated ${timeStr}` : "Syncing…"}
+            </p>
           </div>
           <div className="dx-header-btns">
             <button
               type="button"
-              className="dx-btn dx-btn-ghost"
-              onClick={loadAll}
+              className="dx-icon-btn"
+              onClick={() => loadAll(true)}
               disabled={refreshing}
               aria-label="Refresh data"
             >
-              <Ic.refresh size={16} className={refreshing ? "dx-spin" : ""} />
-              <span className="dx-btn-label">
-                {refreshing ? "Refreshing" : "Refresh"}
-              </span>
+              <Ic.refresh size={20} className={refreshing ? "dx-spin" : ""} />
             </button>
             <button
               type="button"
-              className="dx-btn dx-btn-ghost"
+              className="dx-icon-btn"
               onClick={toggle}
-              aria-label="Toggle theme"
+              aria-label={
+                dark ? "Switch to light theme" : "Switch to dark theme"
+              }
             >
-              {dark ? <Ic.sun size={16} /> : <Ic.moon size={16} />}
-              <span className="dx-btn-label">{dark ? "Light" : "Dark"}</span>
+              {dark ? <Ic.sun size={20} /> : <Ic.moon size={20} />}
             </button>
           </div>
         </div>
       </header>
 
-      <div className="dx-inner">
-        {/* Welcome */}
+      <main className="dx-inner">
+        {/* 2. Hero */}
         <section className="dx-hero">
           <div className="dx-hero-text">
-            <span className="dx-kicker">
-              <span className="dx-dot" />
-              {updated ? `Updated ${timeStr}` : "Syncing data…"}
-            </span>
             <h2>
-              {greeting}, {firstName} 👋
+              {greeting}, {firstName}
             </h2>
-            <p>Here is what is happening across your website today.</p>
-          </div>
-          <div className="dx-hero-side">
-            {allLoaded && (
-              <div className="dx-total">
-                <strong>{total.toLocaleString()}</strong>
-                <span>total records</span>
-              </div>
+            <p>{heroText}</p>
+            {reviewRoute && (
+              <button type="button" onClick={() => navigate(reviewRoute)}>
+                Review
+              </button>
             )}
-            <div className="dx-quick">
-              <button
-                type="button"
-                className="primary"
-                onClick={() => navigate("/news")}
-              >
-                <Ic.plus size={15} /> Post news
-              </button>
-              <button type="button" onClick={() => navigate("/events")}>
-                <Ic.plus size={15} /> Post event
-              </button>
-              <button type="button" onClick={() => navigate("/jobs")}>
-                <Ic.plus size={15} /> Add job
-              </button>
-            </div>
           </div>
+          <HeroArt />
         </section>
 
-        {/* Overview */}
-        <div className="dx-section-head">
-          <h2>Overview</h2>
-          <p>Tap a card to manage it</p>
-        </div>
+        {/* Errors: inline banner with Retry */}
+        {failed.length > 0 && (
+          <div className="dx-banner" role="alert">
+            <Ic.alert size={20} />
+            <span className="dx-banner-text">
+              Couldn’t load{" "}
+              {failed.map((p) => p.title.toLowerCase()).join(", ")}.
+            </span>
+            <button
+              type="button"
+              className="dx-link"
+              onClick={() => loadAll(true)}
+              disabled={refreshing}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* 3. Stat tiles (counts live here, once) */}
         <div className="dx-stats">
-          {PANELS.map((p, i) => (
-            <StatCard
+          {PANELS.map((p) => (
+            <StatTile
               key={p.key}
               spec={p}
               value={data[p.key]?.length ?? null}
-              idx={i}
+              error={errors[p.key]}
               go={go}
               onClick={() => navigate(p.route)}
             />
           ))}
         </div>
 
-        {/* Grouped panels */}
-        {GROUPS.map((g) => (
-          <div key={g.id} className="dx-group">
-            <div className="dx-section-head">
-              <h2>{g.title}</h2>
-              <p>{g.sub}</p>
-            </div>
-            <div className="dx-grid">
-              {PANELS.filter((p) => p.group === g.id).map((p, i) => (
-                <Panel
-                  key={p.key}
-                  spec={p}
-                  items={data[p.key]}
-                  error={errors[p.key]}
+        {/* 4 + 5. Needs attention, Open jobs */}
+        {(attention.length > 0 || showJobs) && (
+          <div className="dx-pair">
+            {attention.length > 0 && (
+              <AttentionCard rows={attention} navigate={navigate} />
+            )}
+            {showJobs && (
+              <ListCard
+                listKey="jobs"
+                items={openJobs}
+                loading={loadingOf("jobs")}
+                navigate={navigate}
+              />
+            )}
+          </div>
+        )}
+
+        {/* 6. Collapsible groups (collapsed by default) */}
+        {visibleGroups.length > 0 && (
+          <section className="dx-section">
+            <h2 className="dx-label">More</h2>
+            <div className="dx-stack">
+              {visibleGroups.map((k) => (
+                <ListCard
+                  key={k}
+                  listKey={k}
+                  items={data[k]}
+                  loading={loadingOf(k)}
                   navigate={navigate}
-                  delay={i * 70}
+                  collapsible
                 />
               ))}
             </div>
-          </div>
-        ))}
+          </section>
+        )}
+        <div className="dx-nav-space" aria-hidden="true" />
+      </main>
+
+      {/* Feedback after actions */}
+      <div role="status" aria-live="polite">
+        {toast && <div className="dx-toast">{toast}</div>}
       </div>
     </div>
   );
 }
 
 /* ══════════ STYLES ══════════ */
-const CSS = (dark) => `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+/*
+  Tokens: spacing 4/8/12/16/24/32 · type 12/13/14/20/24 · weights 400/600
+  One accent (primary button only). Dark mode = token swap below.
+*/
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap');
 
 html, body, #root { min-height: 100%; }
 
 .dx-page, .dx-page * { font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif !important; box-sizing: border-box; }
-.dx-page h1, .dx-page h2, .dx-page h3, .dx-page p { margin: 0; }
-.dx-page button { font: inherit; }
+.dx-page h1, .dx-page h2, .dx-page p { margin: 0; }
+.dx-page button { font: inherit; color: inherit; }
 
 .dx-page {
-  --bg: #F3F4F8; --card: #FFFFFF; --soft: #F1F3F8; --line: #E3E6EE; --line-2: #EEF0F5;
-  --ink: #0F172A; --ink-2: #475569; --ink-3: #94A3B8;
-  --brand: #4F46E5; --brand-dark: #4338CA;
-  --solid: #0F172A; --on-solid: #FFFFFF;
-  --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px -16px rgba(15,23,42,.12);
-  --shadow-h: 0 16px 32px -20px rgba(15,23,42,.3);
-  --pad-x: 36px; --pad-t: 32px;
-  min-height: 100vh; width: 100%; background: var(--bg); color: var(--ink);
+  --bg: #F7F8FA; --card: #FFFFFF; --soft: #F3F4F6; --line: #E5E7EB;
+  --ink: #111827; --muted: #646B78;
+  --accent: #4F46E5; --accent-dark: #4338CA;
+  --solid: #111827; --on-solid: #FFFFFF;
+  --amber: #B45309; --amber-bg: #FEF3C7;
+  --red: #B91C1C; --red-bg: #FEE2E2;
+  --pad-x: 16px; --pad-t: 16px;
+  min-height: 100vh; min-height: 100dvh; width: 100%; background: var(--bg); color: var(--ink);
   box-shadow: 0 100vh 0 0 var(--bg), 0 200vh 0 0 var(--bg), 0 300vh 0 0 var(--bg);
-  padding: var(--pad-t) var(--pad-x) 72px; position: relative;
-  word-spacing: 0.04em;
+  padding: var(--pad-t) var(--pad-x) 32px; position: relative;
+  font-size: 14px; line-height: 1.4;
 }
-/* Dark: darker page, lighter cards with a 1px border; purple only on primary actions */
 .dx-page[data-theme="dark"] {
-  --bg: #050505; --card: #151515; --soft: #202020; --line: #2C2C2C; --line-2: #242424;
-  --ink: #F2F2F2; --ink-2: #A8A8A8; --ink-3: #737373;
-  --brand: #6366F1; --brand-dark: #5558E6;
+  --bg: #050505; --card: #151515; --soft: #202020; --line: #2C2C2C;
+  --ink: #F2F2F2; --muted: #A3A3A3;
   --solid: #F2F2F2; --on-solid: #0A0A0A;
-  --shadow: none;
-  --shadow-h: 0 16px 32px -20px rgba(0,0,0,.8);
+  --amber: #FBBF24; --amber-bg: rgba(245,158,11,.14);
+  --red: #F87171; --red-bg: rgba(239,68,68,.16);
 }
-.dx-inner { max-width: 1400px; margin: 0 auto; }
+.dx-nav-space { display: none; }
+.dx-inner { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
 
-/* Header (sticky) */
+/* Focus */
+.dx-page button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.dx-page button:disabled { opacity: .6; cursor: not-allowed; }
+
+/* 1. Header */
 .dx-header {
   position: sticky; top: 0; z-index: 30;
   margin: calc(var(--pad-t) * -1) calc(var(--pad-x) * -1) 24px;
-  padding: 18px var(--pad-x) 14px;
+  padding: 12px var(--pad-x);
   background: color-mix(in srgb, var(--bg) 90%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
-.dx-header-in { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.dx-eyebrow { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
-.dx-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
-.dx-subtitle { margin-top: 4px; font-size: 14px; color: var(--ink-2); font-weight: 500; }
-.dx-header-btns { display: flex; gap: 10px; flex-shrink: 0; }
-.dx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 13px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
-.dx-btn:hover:not(:disabled) { background: var(--soft); color: var(--ink); border-color: var(--ink-3); }
-.dx-btn:disabled { opacity: .7; cursor: not-allowed; }
-.dx-btn:focus-visible, .dx-stat:focus-visible, .dx-row:focus-visible, .dx-viewall:focus-visible, .dx-quick button:focus-visible, .dx-more:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.dx-header-in { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dx-greet { min-width: 0; }
+.dx-title { font-size: 20px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.dx-header-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.dx-icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }
+.dx-icon-btn:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
 .dx-spin { animation: dxSpin .8s linear infinite; }
 
-/* Welcome (neutral card) */
-.dx-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; box-shadow: var(--shadow); margin-bottom: 28px; animation: dxRise .5s cubic-bezier(.2,.7,.2,1) both; }
-.dx-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--soft); border-radius: 999px; padding: 5px 12px; margin-bottom: 12px; }
-.dx-dot { width: 7px; height: 7px; border-radius: 50%; background: #22C55E; animation: dxPulse 2s ease-in-out infinite; }
-.dx-hero h2 { font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; margin-bottom: 6px; }
-.dx-hero p { font-size: 14px; color: var(--ink-2); font-weight: 500; line-height: 1.6; max-width: 460px; }
-.dx-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
-.dx-total { text-align: right; }
-.dx-total strong { display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-.dx-total span { font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
-.dx-quick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.dx-quick button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s, color .18s, border-color .18s, transform .18s; }
-.dx-quick button:hover { background: var(--soft); color: var(--ink); border-color: var(--ink-3); }
-.dx-quick button.primary { background: var(--brand); border-color: transparent; color: #fff; box-shadow: 0 6px 16px -6px rgba(79,70,229,.55); }
-.dx-quick button.primary:hover { background: var(--brand-dark); transform: translateY(-1px); }
+/* 2. Hero */
+.dx-hero { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 160px; padding: 24px; border-radius: 12px; background: #3B5BDB; color: #fff; }
+.dx-hero-text { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 420px; }
+.dx-hero h2 { font-size: 24px; font-weight: 600; line-height: 1.3; }
+.dx-hero p { font-size: 14px; line-height: 1.5; color: #fff; }
+.dx-hero button { margin-top: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #fff; color: #2F4BC0; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.dx-hero button:hover { background: #E7ECFF; }
+.dx-hero button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dx-hero-art { display: none; flex-shrink: 0; align-self: flex-end; margin: 0 0 -24px; }
 
-/* Section heading */
-.dx-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-.dx-section-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-.dx-section-head p { font-size: 13px; color: var(--ink-3); font-weight: 500; }
-.dx-group { margin-top: 32px; }
+/* Error banner */
+.dx-banner { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 8px 4px 16px; border-radius: 12px; background: var(--red-bg); color: var(--red); border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); }
+.dx-banner-text { flex: 1; min-width: 0; font-size: 14px; }
+.dx-banner .dx-link { color: var(--red); }
 
-/* Stat cards (compact) */
-.dx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.dx-stat { text-align: left; display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; cursor: pointer; color: inherit; transition: border-color .2s, box-shadow .2s, transform .2s; animation: dxRise .45s cubic-bezier(.2,.7,.2,1) both; }
-.dx-stat:hover { border-color: var(--ink-3); box-shadow: var(--shadow-h); }
-.dx-stat:active { transform: scale(.985); }
-.dx-tile, .dx-lead, .dx-av { background: var(--soft); color: var(--c); }
-.dx-page[data-theme="dark"] .dx-tile, .dx-page[data-theme="dark"] .dx-lead, .dx-page[data-theme="dark"] .dx-av { color: color-mix(in srgb, var(--c) 60%, #fff); }
-.dx-tile { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
-.dx-stat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.dx-stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); line-height: 1.2; }
-.dx-stat-val { font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink); min-height: 22px; display: flex; align-items: center; }
+/* 3. Stat tiles */
+.dx-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dx-tile { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 72px; padding: 12px 16px; text-align: left; background: var(--c); border: 1px solid var(--c); border-radius: 12px; cursor: pointer; transition: filter .15s, border-color .15s, transform .1s; }
+.dx-page .dx-tile { color: #fff; }
+.dx-tile:hover { filter: brightness(1.08); }
+.dx-tile:active { filter: brightness(.94); transform: scale(.98); }
+.dx-tile:focus-visible { outline-color: var(--ink); }
+/* Icon: solid white square with a coloured icon (no glass / blur) */
+.dx-tile-chip { width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; border-radius: 12px; background: #fff; color: var(--c); }
+.dx-tile-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+.dx-tile-label { max-width: 100%; font-size: 12px; line-height: 16px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-tile-val { font-size: 24px; font-weight: 600; line-height: 28px; min-height: 28px; display: flex; align-items: center; }
+/* Quiet state: zero, loading, error */
+.dx-tile.is-idle { background: var(--card); border: 1px dashed var(--line); }
+.dx-page .dx-tile.is-idle { color: var(--ink); }
+.dx-tile.is-idle:hover { filter: none; border-color: var(--c); }
+.dx-tile.is-idle .dx-tile-chip { background: color-mix(in srgb, var(--c) 14%, var(--card)); }
+.dx-page[data-theme="dark"] .dx-tile.is-idle .dx-tile-chip { color: color-mix(in srgb, var(--c) 55%, #fff); }
+.dx-tile.is-idle .dx-tile-label { color: var(--muted); }
+.dx-tile-hint { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dx-num-skel { width: 40px; height: 20px; }
-.dx-stat-arrow { color: var(--ink-3); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s, color .2s; }
-.dx-stat:hover .dx-stat-arrow { opacity: 1; transform: none; color: var(--ink); }
-@media (hover: none) { .dx-stat-arrow { opacity: 1; transform: none; } }
-.dx-stat.is-zero .dx-tile { color: var(--ink-3); }
-.dx-stat.is-zero .dx-stat-val { color: var(--ink-3); }
 
-/* Panels */
-.dx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
-.dx-panel { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; transition: border-color .25s ease, box-shadow .25s ease; animation: dxRise .5s cubic-bezier(.2,.7,.2,1) both; }
-.dx-panel:hover { border-color: var(--ink-3); }
-.dx-panel-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line-2); }
-.dx-panel-title { flex: 1; min-width: 0; }
-.dx-panel-title h3 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.005em; }
-.dx-panel-title p { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dx-count { font-size: 11.5px; font-weight: 700; background: var(--soft); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; }
-.dx-viewall { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .18s, color .18s, border-color .18s; }
-.dx-viewall:hover { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
-.dx-panel-body { flex: 1; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+/* Layout helpers */
+.dx-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.dx-pair > .dx-card { display: flex; flex-direction: column; }
+.dx-pair > .dx-card > .dx-card-body { flex: 1; }
+.dx-stack { display: flex; flex-direction: column; gap: 12px; }
+.dx-section { display: flex; flex-direction: column; gap: 12px; }
+.dx-label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 
-/* Rows */
-.dx-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 10px; border: 0; border-radius: 14px; background: transparent; text-align: left; cursor: pointer; color: inherit; transition: background .15s ease, transform .15s ease; }
-.dx-row:hover { background: var(--soft); transform: translateX(2px); }
-.dx-lead, .dx-av { width: 38px; height: 38px; display: grid; place-items: center; flex-shrink: 0; }
-.dx-lead { border-radius: 12px; }
-.dx-emoji { font-size: 19px; }
-.dx-av { border-radius: 50%; font-size: 12px; font-weight: 700; box-shadow: 0 0 0 1px var(--line); }
-.dx-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dx-row-title { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dx-row-meta { font-size: 12.5px; font-weight: 500; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dx-row-meta.clamp { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; word-break: break-word; }
+/* Cards */
+.dx-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.dx-card-head { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 8px 0 16px; }
+.dx-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.dx-toggle.is-static { cursor: default; }
+.dx-card-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-count { font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px; background: var(--soft); color: var(--ink); }
+.dx-count-skel { width: 28px; height: 24px; border-radius: 999px; }
+.dx-chev { margin-left: auto; color: var(--muted); transition: transform .2s; }
+.dx-chev.is-open { transform: rotate(180deg); }
+.dx-link { min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; transition: color .15s; }
+.dx-link:hover:not(:disabled) { color: var(--ink); }
+.dx-card-body { padding: 4px 8px 8px; border-top: 1px solid var(--line); }
 
-/* Badges */
-.dx-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; background: var(--pb); color: var(--pt); }
-.dx-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.b-green { --pb: #DCFCE7; --pt: #15803D; }
-.b-amber { --pb: #FEF3C7; --pt: #B45309; }
-.b-slate { --pb: #F1F5F9; --pt: #475569; }
-.b-indigo { --pb: #EEF0FF; --pt: #4338CA; }
-.b-red { --pb: #FEE2E2; --pt: #B91C1C; }
-.dx-page[data-theme="dark"] .b-green { --pb: rgba(34,197,94,.14); --pt: #4ADE80; }
-.dx-page[data-theme="dark"] .b-amber { --pb: rgba(245,158,11,.14); --pt: #FBBF24; }
-.dx-page[data-theme="dark"] .b-slate { --pb: rgba(148,163,184,.14); --pt: #A3AED0; }
-.dx-page[data-theme="dark"] .b-indigo { --pb: rgba(99,102,241,.2); --pt: #A5B4FC; }
-.dx-page[data-theme="dark"] .b-red { --pb: rgba(239,68,68,.16); --pt: #F87171; }
+/* Rows (44px, one line) */
+.dx-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; color: inherit; transition: background .15s; }
+.dx-row:hover { background: var(--soft); }
+.dx-lead { width: 20px; height: 20px; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); }
+.dx-lead.is-warn { color: var(--amber); }
+.dx-emoji { font-size: 14px; line-height: 1; }
+.dx-row-title { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Footer link, empty, skeleton */
-.dx-more { display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-top: 1px solid var(--line-2); background: transparent; padding: 14px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; transition: background .15s, color .15s; }
-.dx-more:hover { background: var(--soft); color: var(--ink); }
-.dx-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 34px 16px; }
-.dx-empty-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--soft); color: var(--ink-2); margin-bottom: 8px; }
-.dx-empty-icon.warn { background: #FEF3C7; color: #B45309; }
-.dx-page[data-theme="dark"] .dx-empty-icon.warn { background: rgba(245,158,11,.14); color: #FBBF24; }
-.dx-empty strong { font-size: 14px; font-weight: 700; }
-.dx-empty small { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
-.dx-skel-row { display: flex; align-items: center; gap: 12px; padding: 11px 10px; }
+/* Needs attention rows */
+.dx-att { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 0 0 8px; }
+.dx-att-text { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Status pill (text label always present) */
+.dx-pill { font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; background: var(--soft); color: var(--ink); }
+
+/* Skeleton */
+.dx-skel-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; }
 .dx-shimmer { display: block; background: linear-gradient(90deg, var(--soft) 25%, var(--line) 50%, var(--soft) 75%); background-size: 200% 100%; animation: dxShimmer 1.4s infinite; border-radius: 8px; }
 
-/* Animations */
-@keyframes dxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* Toast */
+.dx-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 12px; background: var(--solid); color: var(--on-solid); font-size: 14px; animation: dxToast .2s ease both; }
+
 @keyframes dxShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes dxSpin { to { transform: rotate(360deg); } }
-@keyframes dxPulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+@keyframes dxToast { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
-/* Responsive */
-@media (max-width: 1100px) {
-  .dx-page { --pad-x: 24px; --pad-t: 28px; }
+/* Tablet: 2-column lists, 24px page padding */
+@media (min-width: 640px) {
+  .dx-page { --pad-x: 24px; --pad-t: 24px; }
+  .dx-hero-art { display: block; }
+  .dx-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 960px) {
-  .dx-grid { grid-template-columns: 1fr; }
+/* Desktop: 4 tiles per row */
+@media (min-width: 1024px) {
+  .dx-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (max-width: 900px) {
-  .dx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dx-hero-side { align-items: flex-start; width: 100%; }
-  .dx-total { text-align: left; }
-  .dx-quick { justify-content: flex-start; }
+/* Phones: tighter tiles so labels and hints fit */
+@media (max-width: 639px) {
+  .dx-hero { min-height: 0; padding: 16px; }
+  .dx-hero h2 { font-size: 20px; }
+  .dx-tile { padding: 12px; gap: 8px; }
+  .dx-tile-chip { width: 40px; height: 40px; }
 }
+/* Room for the mobile bottom tab bar */
 @media (max-width: 767px) {
-  .dx-page { padding-bottom: 96px; }
-}
-@media (max-width: 640px) {
-  .dx-page { --pad-x: 14px; --pad-t: 16px; padding-bottom: 96px; }
-  .dx-header { padding-top: 12px; padding-bottom: 12px; margin-bottom: 16px; }
-  .dx-eyebrow, .dx-subtitle { display: none; }
-  .dx-title { font-size: 21px; }
-  .dx-btn { height: 42px; padding: 0 13px; }
-  .dx-btn-label { display: none; }
-  .dx-hero { padding: 18px; border-radius: 18px; margin-bottom: 22px; gap: 16px; }
-  .dx-total strong { font-size: 26px; }
-  .dx-quick { width: 100%; }
-  .dx-quick button { flex: 1; justify-content: center; padding: 0 10px; min-width: 0; }
-  .dx-section-head h2 { font-size: 16px; }
-  .dx-stats { gap: 10px; }
-  .dx-stat { padding: 10px 12px; gap: 10px; border-radius: 14px; }
-  .dx-stat-arrow { display: none; }
-  .dx-tile { width: 34px; height: 34px; border-radius: 10px; }
-  .dx-stat-val { font-size: 20px; }
-  .dx-group { margin-top: 26px; }
-  .dx-grid { gap: 14px; }
-  .dx-panel { border-radius: 18px; }
-  .dx-panel-head { padding: 14px; gap: 10px; }
-  .dx-viewall { width: 34px; padding: 0; justify-content: center; }
-  .dx-viewall span { display: none; }
-  .dx-panel-body { padding: 6px 6px; }
-  .dx-row { padding: 10px 8px; gap: 10px; }
-}
-@media (max-width: 380px) {
-  .dx-stat-val { font-size: 18px; }
-  .dx-badge { font-size: 10.5px; padding: 3px 8px; }
+  .dx-page { padding-bottom: 16px; }
+  .dx-nav-space { display: block; height: calc(96px + env(safe-area-inset-bottom, 0px)); flex-shrink: 0; }
+  .dx-toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .dx-page *, .dx-page *::before, .dx-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
